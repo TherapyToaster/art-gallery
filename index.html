@@ -176,6 +176,11 @@ body.touring #prompt,body.touring #tview{display:none!important}
 #card.spec #cprev,#card.spec #cnext{display:none}
 #rooms .wh{grid-column:1/-1;margin:10px 0 4px;padding:4px 8px;border-left:6px solid var(--wc);font:400 18px Anton,Impact,sans-serif;color:var(--wc);letter-spacing:.04em}#rooms .wh small{display:block;font:400 10px 'Space Mono',monospace;color:#bbb;letter-spacing:.06em}
 #lobby .door.main{border-width:3px}#lobby .door.main .chain{display:block;padding-right:96px}#lobby .door.wing{opacity:.86;min-height:60px}#lobby .door.wing h2{font-size:clamp(14px,1.8vw,19px)}
+html,body{width:100%;height:100%;height:100dvh;overflow:hidden}
+*{scrollbar-width:none;-ms-overflow-style:none}*::-webkit-scrollbar{display:none;width:0;height:0}
+.ttmin #hud .top,.ttmin #hud #roomnav{transition:opacity .5s}
+.ttmin.ttidle #hud .top,.ttmin.ttidle #hud #roomnav{opacity:0;pointer-events:none}.ttmin.ttidle #hud .top>*,.ttmin.ttidle #hud #roomnav>*{pointer-events:none!important}
+#menu .btns #mFs{display:block}.nofs #mFs{display:none}
 </style>
 </head>
 <body>
@@ -212,7 +217,7 @@ body.touring #prompt,body.touring #tview{display:none!important}
 
 <div id="hint" class="hide"><div class="hbox"><h4 id="hh"></h4><div id="hb"></div><div class="tiny" id="ht"></div><button class="hx" id="hx">Got it</button></div></div>
 <div id="dragdot" class="hide"></div>
-<div id="menu" class="ovl hide"><div class="box"><h3>Paused</h3><div class="btns"><button class="pri" id="mResume">▶ Resume</button><button id="mRooms">☰ Rooms &amp; other galleries</button><button id="mHelp">? Controls</button><button id="mExit">⏏ Exit to the street</button></div></div></div>
+<div id="menu" class="ovl hide"><div class="box"><h3>Paused</h3><div class="btns"><button class="pri" id="mResume">▶ Resume</button><button id="mRooms">☰ Rooms &amp; other galleries</button><button id="mFs">⛶ Full screen</button><button id="mHelp">? Controls</button><button id="mExit">⏏ Exit to the street</button></div></div></div>
 <div id="rooms" class="ovl hide"><div class="box"><button class="xx" id="rClose">✕</button><h3>Rooms</h3><div class="sw" id="rSw"></div><div class="list" id="rList"></div></div></div>
 <div id="card" class="hide">
   <div class="box">
@@ -2351,8 +2356,17 @@ $('cnext').onclick=()=>openCard((cardK+1)%world.items.length,true);
 
 // ---------- enter / switch ----------
 function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.opacity=0,2400)}
-function tellParent(m){try{if(window.parent&&window.parent!==window)window.parent.postMessage({ttag:m},'*')}catch(_){}}
-function enterGallery(key){tellParent('enter');
+// parent messaging: {type:'tt-gallery',state:'enter'|'exit',v:1} (+ legacy ttag:state). Sent only to a validated parent origin, never '*'.
+const TT_OK=/^https:\/\/([a-z0-9-]+\.)*(therapytoaster\.com|squarespace\.com)$/i,TT_FALLBACK=['https://www.therapytoaster.com','https://therapytoaster.com'];
+let ttLast='',ttTimer=0,ttOut=false;
+function ttTargets(){const t=new Set();try{const ao=location.ancestorOrigins;if(ao&&ao.length&&TT_OK.test(ao[0]))t.add(ao[0])}catch(_){}
+  try{if(document.referrer){const o=new URL(document.referrer).origin;if(TT_OK.test(o))t.add(o)}}catch(_){}
+  if(!t.size)TT_FALLBACK.forEach(o=>t.add(o));return [...t]}
+function ttPost(m,force){if(!force&&m===ttLast)return;ttLast=m;if(!window.parent||window.parent===window)return;
+  const msg={type:'tt-gallery',state:m,v:1,ttag:m};for(const o of ttTargets()){try{window.parent.postMessage(msg,o)}catch(_){}}}
+function tellParent(m,delay){clearTimeout(ttTimer);if(delay)ttTimer=setTimeout(()=>ttPost(m),delay);else ttPost(m)}
+addEventListener('pagehide',()=>ttPost('exit',true));
+function enterGallery(key){ttOut=false;tellParent('enter');ttAutoFs();
   closeCard();hideMenu(false);$('rooms').classList.add('hide');hideHint(false);resetInputs();lastRoom=-1;
   if(!UNI_KEYS.includes(key))key='hub';
   if(!UNI.act){for(const q of UNI_KEYS)uniLayout(q)}
@@ -2429,8 +2443,8 @@ function userMoved(){if(hintOn&&!hintModal)hideHint(true)}
 $('hx').onclick=e=>{e.stopPropagation();hideHint(true)};
 $('hint').addEventListener('pointerdown',e=>{if(hintModal&&e.target===$('hint'))hideHint(true)});
 // ----- menus -----
-function showMenu(){if(!world||menuOpen)return;menuOpen=true;unlockPtr();resetInputs();$('menu').classList.remove('hide')}
-function hideMenu(relock){menuOpen=false;$('menu').classList.add('hide');if(relock&&!touchMode)lock()}
+function showMenu(){if(!world||menuOpen)return;menuOpen=true;tellParent('exit',250);unlockPtr();resetInputs();$('menu').classList.remove('hide')}
+function hideMenu(relock){const was=menuOpen;menuOpen=false;if(was&&!ttOut)tellParent('enter');$('menu').classList.add('hide');if(relock&&!touchMode)lock()}
 $('mResume').onclick=e=>{e.stopPropagation();hideMenu(true)};
 $('mRooms').onclick=e=>{e.stopPropagation();hideMenu(false);showRooms()};
 $('mHelp').onclick=e=>{e.stopPropagation();hideMenu(false);showHint(true)};
@@ -2467,7 +2481,20 @@ $('bLobby').onclick=e=>{e.stopPropagation();toOutside(world&&world.key)};
 $('bMap').onclick=e=>{e.stopPropagation();setMap(!mapOn)};
 const FS_OK=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
 if(!FS_OK)document.documentElement.classList.add('nofs');
-$('bFs').onclick=e=>{e.stopPropagation();const d=document,el=d.documentElement;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else (el.requestFullscreen||el.webkitRequestFullscreen||(()=>{})).call(el)};
+const ttFsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+let ttAutoOn=false,ttFsRetry=false;
+function ttFsReq(){const el=document.documentElement,f=el.requestFullscreen||el.webkitRequestFullscreen;if(!FS_OK||!f)return Promise.resolve(false);
+  try{const r=f.call(el,{navigationUI:'hide'});return r&&r.then?r.then(()=>true,()=>false):Promise.resolve(true)}catch(_){return Promise.resolve(false)}}
+function ttFsToggle(){const d=document;if(ttFsEl()){ttAutoOn=false;try{(d.exitFullscreen||d.webkitExitFullscreen).call(d)}catch(_){}}else ttFsReq().then(ok=>{if(!ok)toast('Full screen is not available here')})}
+function ttFsSync(){const on=!!ttFsEl();$('bFs').textContent=on?'Exit full screen':'Full screen';const m=document.getElementById('mFs');if(m)m.textContent=on?'\u26F6 Exit full screen':'\u26F6 Full screen';if(!on)ttAutoOn=false}
+document.addEventListener('fullscreenchange',ttFsSync);document.addEventListener('webkitfullscreenchange',ttFsSync);
+// Android: walking in goes full screen by itself (needs allow="fullscreen" on the iframe); if the browser wants a fresh tap, the first tap inside does it
+function ttAutoFs(){if(!FS_OK||!/Android/i.test(navigator.userAgent)||qs.has('nofs')||ttFsEl())return;
+  ttFsReq().then(ok=>{if(ok)ttAutoOn=true;else if(!ttFsRetry){ttFsRetry=true;addEventListener('pointerup',function f(){removeEventListener('pointerup',f,true);if(world&&!ttFsEl()&&FS_OK)ttFsReq().then(o=>{if(o)ttAutoOn=true})},true)}})}
+function ttLeaveFs(){if(ttAutoOn&&ttFsEl()){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(_){}}ttAutoOn=false}
+$('bFs').onclick=e=>{e.stopPropagation();ttFsToggle()};
+{const b=document.getElementById('mFs');if(b){if(!FS_OK)b.classList.add('hide');b.onclick=e=>{e.stopPropagation();ttFsToggle()}}}
+addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&world&&cardK<0&&!menuOpen&&FS_OK&&!(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))){ttFsToggle()}});
 setMap(!isTouch);
 // minimap: tap to jump
 $('map').addEventListener('pointerdown',e=>{
@@ -2888,7 +2915,7 @@ function goDoor(k){
   const p=camera.position.clone();
   OUT.trans={t:0,k,from:p,fromYaw:camera.rotation.y};
 }
-function toOutside(fromKey){tellParent('exit');renderer.toneMapping=THREE.NoToneMapping;
+function toOutside(fromKey){ttOut=true;tellParent('exit');ttLeaveFs();renderer.toneMapping=THREE.NoToneMapping;
   closeCard();if(document.pointerLockElement)document.exitPointerLock();
   disposeWorld();hideMenu(false);$('rooms').classList.add('hide');hideHint(false);resetInputs();
   $('hud').classList.add('hide');$('lobby').classList.remove('hide');
@@ -3368,6 +3395,21 @@ let EXT=null;try{EXT=initExterior({THREE,scene:outScene,OUT,renderer,camera,qs,i
 const extHint=()=>$('lhint').textContent=touchMode?'Tap the main entrance to walk in · swipe to look along the street':'Click the main entrance to walk in · move the mouse to look around · or press Enter';extHint();window.__extHint=extHint;
 function setDbh(){document.documentElement.style.setProperty('--dbh',($('doors').offsetHeight||90)+'px')}setDbh();addEventListener('resize',setDbh);
 setTimeout(()=>$('load').classList.add('hide'),150);setTbh();
+{const TTMIN=(window.parent&&window.parent!==window)||qs.has('immersive');
+let act=performance.now(),travel=0,dx0=0,dy0=0,t0=0,told=false;const root=document.documentElement;
+if(TTMIN)root.classList.add('ttmin');
+const wake=()=>{act=performance.now();root.classList.remove('ttidle')};
+if(TTMIN){
+addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!document.pointerLockElement&&(e.movementX||e.movementY))wake()},true);
+addEventListener('pointerdown',e=>{dx0=e.clientX;dy0=e.clientY;t0=performance.now()},true);
+addEventListener('pointerup',e=>{if(Math.hypot(e.clientX-dx0,e.clientY-dy0)<10&&performance.now()-t0<500)wake()},true);
+addEventListener('keydown',e=>{if(!/^(Key[WASD]|Arrow|Shift)/.test(e.code))wake()},true);
+document.addEventListener('pointerlockchange',wake);
+setInterval(()=>{const idle=world&&!overlayOpen()&&cardK<0&&$('enter').classList.contains('hide')&&performance.now()-act>4500;
+  if(idle&&!root.classList.contains('ttidle')){root.classList.add('ttidle');if(touchMode&&!told){told=true;toast('Tap the screen to bring the menu back')}}
+  else if(!idle&&root.classList.contains('ttidle'))root.classList.remove('ttidle')},400);
+}
+window.__ttImm={wake,idle:()=>root.classList.contains('ttidle'),post:ttPost};}
 const m0=qs.get('m');if(m0&&GAL[m0])enterGallery(m0);else if(qs.has('enter'))enterGallery('hub');
 window.__tt={UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
 </script>
