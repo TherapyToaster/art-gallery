@@ -1526,17 +1526,44 @@ function boardTex(kind,L,W,th,M){
   },{nomip:false});
 }
 
+function farCenterSlot(r){
+  const far=OPP[r.ch.entry||'S'],sl=(r.ch.slots||[]).filter(s=>s.wall===far&&!s.part);
+  if(!sl.length)return null;
+  const cx=r.ch.x,cz=r.ch.z;
+  return sl.slice().sort((a,b)=>Math.hypot(a.x-cx,a.z-cz)-Math.hypot(b.x-cx,b.z-cz))[0];
+}
+function slotClearOfDoor(s,r,half){
+  half=half||1.3;
+  for(const d of (r.ch.doorList||[])){
+    const si=d.si;if(!si)continue;
+    const onWall=(si.ax==='x'&&Math.abs(s.z-si.fixed)<0.45)||(si.ax!=='x'&&Math.abs(s.x-si.fixed)<0.45);
+    if(!onWall)continue;
+    const along=si.ax==='x'?Math.abs(s.x-(si.c+d.o)):Math.abs(s.z-(si.c+d.o));
+    if(along<d.w/2+half+0.6)return false;
+  }
+  return true;
+}
+// For Eth/Tez rooms that open through the far wall, prefer a long side-wall centre piece so the rope never sits in a doorway.
+function bestRopeSlot(r){
+  const entry=r.ch.entry||'S',far=OPP[entry],doors=r.ch.doorList||[];
+  const hasFarDoor=doors.some(d=>d.side===far);
+  const order=hasFarDoor
+    ?((entry==='E'||entry==='W')?['N','S',far]:['E','W',far])
+    :[far,...((entry==='E'||entry==='W')?['N','S']:['E','W'])];
+  const slots=(r.ch.slots||[]).filter(s=>!s.part);
+  const cx=r.ch.x,cz=r.ch.z;
+  for(const wall of order){
+    const sl=slots.filter(s=>s.wall===wall);if(!sl.length)continue;
+    const ranked=sl.slice().sort((a,b)=>Math.hypot(a.x-cx,a.z-cz)-Math.hypot(b.x-cx,b.z-cz));
+    for(const s of ranked)if(slotClearOfDoor(s,r,1.3))return s;
+  }
+  return null;
+}
 function pickSolRopes(L){
   const rooms=L.rooms.filter(r=>r.art&&r.g);
   const titled=t=>rooms.filter(r=>(r.g.title||'')===t);
-  const farCenter=r=>{
-    const far=OPP[r.ch.entry||'S'],sl=(r.ch.slots||[]).filter(s=>s.wall===far);
-    if(!sl.length)return null;
-    const cx=r.ch.x,cz=r.ch.z;
-    return sl.slice().sort((a,b)=>Math.hypot(a.x-cx,a.z-cz)-Math.hypot(b.x-cx,b.z-cz))[0];
-  };
   const want=[];
-  const add=r=>{if(!r||want.some(q=>q.ri===r.ri))return;const sl=farCenter(r);if(sl)want.push({r,s:sl,ri:r.ri,label:r.label})};
+  const add=r=>{if(!r||want.some(q=>q.ri===r.ri))return;const sl=farCenterSlot(r);if(sl)want.push({r,s:sl,ri:r.ri,label:r.label})};
   // hero / first bay of each big collection
   for(const t of ['SKULRZ WORLD','MESSED AND MIXED','Vault Runners']){const rs=titled(t);add(rs.find(r=>r.k===0)||rs[0])}
   // far-wall pieces in the two bays that face the dock / gate on the first aisle
@@ -1548,15 +1575,51 @@ function pickSolRopes(L){
   add(rooms.find(r=>r.g.title==='Mad Labs'));
   return want;
 }
-// Solana hall only: a short gold-and-red museum barrier in front of a handful of standout paintings.
-// Posts reuse the Eth showpiece stanchion (polished gold, round base, ball top); the velvet rope is the same red, but as a two-post span in front of the frame instead of a four-post ring around a statue.
-function buildSolRopes(W,L,th,items){
-  const picks=pickSolRopes(L);if(!picks.length)return;
-  const OUT=0.92;
-  // own materials: the shared MATS gold/velvet go black in this dark hall (metals only show the dim environment). Eth keeps its own.
-  const gold=new THREE.MeshStandardMaterial({color:0xf0c65a,roughness:.34,metalness:.7,envMap:envTex(),envMapIntensity:1.15,emissive:0x6a4a10,emissiveIntensity:.55});
-  const velv=new THREE.MeshStandardMaterial({color:0xd10e28,roughness:.85,metalness:0,envMap:envTex(),envMapIntensity:.15,emissive:0x5a0610,emissiveIntensity:.4});
-
+function pickEthRopes(L){
+  const rooms=L.rooms.filter(r=>r.art&&r.g);
+  const titled=t=>rooms.filter(r=>(r.g.title||'')===t);
+  const want=[];
+  const add=r=>{if(!r||want.some(q=>q.ri===r.ri))return;const sl=bestRopeSlot(r);if(sl)want.push({r,s:sl,ri:r.ri,label:r.label})};
+  add(rooms.find(r=>r.own)); // MR. TOASTY, first room off the nave
+  add(rooms.find(r=>r.g.title==='scamart.eth'));
+  add(rooms.find(r=>r.g.title==='cinziagabrielph.eth'));
+  {const rs=titled('ACID CULT').sort((a,b)=>a.k-b.k);add(rs[0]);if(rs.length>3)add(rs[(rs.length/2)|0])}
+  add(rooms.find(r=>r.g.title==='WEThBandits'));
+  add(rooms.find(r=>r.g.title==='Unsaid Thoughts'));
+  add(rooms.find(r=>/^PUNK SKULLS/i.test(r.g.title||'')));
+  {const rs=titled('COLLECTED WORKS').sort((a,b)=>a.k-b.k);add(rs[0])}
+  return want;
+}
+function pickTezRopes(L){
+  const rooms=L.rooms.filter(r=>r.art&&r.g);
+  const titled=t=>rooms.filter(r=>(r.g.title||'')===t);
+  const want=[];
+  const add=r=>{if(!r||want.some(q=>q.ri===r.ri))return;const sl=bestRopeSlot(r);if(sl)want.push({r,s:sl,ri:r.ri,label:r.label})};
+  for(const t of ['SD','SoLjinN','Grims.','Vesper','Custom Horror','VYDRØ','hic et nunc'])add(rooms.find(r=>r.g.title===t));
+  {const rs=titled('COLLECTED WORKS').sort((a,b)=>a.k-b.k);add(rs[0])}
+  return want;
+}
+// Gold stanchions + red velvet catenary in front of a handful of standout paintings.
+// Posts reuse the Eth showpiece stanchion shape (round base, ball top). Eth's existing four-post
+// rings around statues are untouched (they still use MATS().gold / MATS().velvet).
+function paintingRopeMats(key){
+  // per-hall so the gold and red actually read in that room's light
+  if(key==='tez')return{
+    gold:new THREE.MeshStandardMaterial({color:0xc9a24a,roughness:.28,metalness:.85,envMap:envTex(),envMapIntensity:1.05,emissive:0x3a2a08,emissiveIntensity:.16}),
+    velv:new THREE.MeshStandardMaterial({color:0xb10e24,roughness:.85,metalness:0,envMap:envTex(),envMapIntensity:.2,emissive:0x4a040c,emissiveIntensity:.18})
+  };
+  if(key==='eth')return{
+    gold:new THREE.MeshStandardMaterial({color:0xe0b84a,roughness:.32,metalness:.72,envMap:envTex(),envMapIntensity:1.1,emissive:0x5a3e0c,emissiveIntensity:.35}),
+    velv:new THREE.MeshStandardMaterial({color:0xc70e26,roughness:.85,metalness:0,envMap:envTex(),envMapIntensity:.15,emissive:0x4a0610,emissiveIntensity:.28})
+  };
+  return{
+    gold:new THREE.MeshStandardMaterial({color:0xf0c65a,roughness:.34,metalness:.7,envMap:envTex(),envMapIntensity:1.15,emissive:0x6a4a10,emissiveIntensity:.55}),
+    velv:new THREE.MeshStandardMaterial({color:0xd10e28,roughness:.85,metalness:0,envMap:envTex(),envMapIntensity:.15,emissive:0x5a0610,emissiveIntensity:.4})
+  };
+}
+function buildPaintingRopes(W,L,th,items,key){
+  const picks=(key==='sol'?pickSolRopes:key==='eth'?pickEthRopes:pickTezRopes)(L);if(!picks.length)return;
+  const OUT=0.92,mats=paintingRopeMats(key);
   const postG=lathe([[0,0],[.19,0],[.19,.025],[.12,.06],[.05,.1],[.03,.16],[.03,.92],[.045,.95],[.045,.98],[0,.98]],28);
   const ballG=new THREE.SphereGeometry(.065,20,14);
   const ropePts=[];for(let j=0;j<=8;j++){const t=j/8;ropePts.push([-1+2*t,.9-Math.sin(t*Math.PI)*.22,0])}
@@ -1574,7 +1637,7 @@ function buildSolRopes(W,L,th,items){
     W.boxes.push({cx,cz,hx,hz,a:0,r:Math.hypot(hx,hz),rope:true});
     p.k=k;p.name=it?it[0]:'';p.x=cx;p.z=cz;
   }
-  addIM(postG,gold,postM);addIM(ballG,gold,ballM);addIM(ropeG,velv,ropeM);
+  addIM(postG,mats.gold,postM);addIM(ballG,mats.gold,ballM);addIM(ropeG,mats.velv,ropeM);
   const bg=new THREE.PlaneGeometry(1,1);bg.rotateX(-Math.PI/2);addIM(bg,MATS().blob,blobM);
   W.ropes=picks;
 }
@@ -1787,7 +1850,7 @@ function buildWorld(key){
   for(const bd of L.boards){const t=boardTex(bd.kind,L,W,th,M);const m=new THREE.Mesh(planeG,new THREE.MeshBasicMaterial({map:t,transparent:th.sign==='vinyl',depthWrite:th.sign!=='vinyl',polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));
     m.position.set(bd.x,bd.y,bd.z);m.rotation.y=bd.ry;m.scale.set(bd.w,bd.h,1);scene.add(m)}
   buildProps(W,L,th,key);
-  if(key==='sol')buildSolRopes(W,L,th,items);
+  if(key==='sol'||key==='eth'||key==='tez')buildPaintingRopes(W,L,th,items,key);
   // moving pool of real spotlights that follows you: the nearest paintings get true picture lighting (hi tier only)
   W.spots=[];if(QHI){for(let i=0;i<4;i++){const sp=new THREE.SpotLight(th.lampCol,0,8,0.42,0.75,1.5);sp.userData.p=null;sp.userData.v=0;scene.add(sp,sp.target);W.spots.push(sp)}}
   scene.traverse(o=>{const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms)if(m.isMeshBasicMaterial)m.toneMapped=false});
