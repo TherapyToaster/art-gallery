@@ -176,7 +176,8 @@ body.touring #prompt,body.touring #tview{display:none!important}
 #card.spec #cprev,#card.spec #cnext{display:none}
 #rooms .wh{grid-column:1/-1;margin:10px 0 4px;padding:4px 8px;border-left:6px solid var(--wc);font:400 18px Anton,Impact,sans-serif;color:var(--wc);letter-spacing:.04em}#rooms .wh small{display:block;font:400 10px 'Space Mono',monospace;color:#bbb;letter-spacing:.06em}
 #lobby .door.main{border-width:3px}#lobby .door.main .chain{display:block;padding-right:96px}#lobby .door.wing{opacity:.86;min-height:60px}#lobby .door.wing h2{font-size:clamp(14px,1.8vw,19px)}
-html,body{width:100%;height:100%;height:100dvh;overflow:hidden}
+html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 *{scrollbar-width:none;-ms-overflow-style:none}*::-webkit-scrollbar{display:none;width:0;height:0}
 .ttmin #hud .top,.ttmin #hud #roomnav{transition:opacity .5s}
 .ttmin.ttidle #hud .top,.ttmin.ttidle #hud #roomnav{opacity:0;pointer-events:none}.ttmin.ttidle #hud .top>*,.ttmin.ttidle #hud #roomnav>*{pointer-events:none!important}
@@ -308,8 +309,38 @@ const SCENE0=new THREE.Scene();let scene=SCENE0;
 const camera=new THREE.PerspectiveCamera(isTouch?70:64,1,0.05,80);
 camera.rotation.order='YXZ';
 function interiorFov(){return innerWidth<innerHeight?70:(isTouch?66:64)}
-function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
-addEventListener('resize',resize);resize();
+function viewportSize(){const html=document.documentElement,vv=window.visualViewport;
+  const w=Math.max(1,Math.round(Math.max(innerWidth||0,html.clientWidth||0,(vv&&vv.width)||0)));
+  const h=Math.max(1,Math.round(Math.max(innerHeight||0,html.clientHeight||0,(vv&&vv.height)||0)));
+  return [w,h]}
+let appliedW=0,appliedH=0,resizeRaf=0,resizeUntil=0;
+function resize(){
+  const [w,h]=viewportSize();
+  if(w===appliedW&&h===appliedH)return;
+  appliedW=w;appliedH=h;
+  renderer.setPixelRatio(PR_CUR);
+  renderer.setSize(w,h,false);
+  camera.aspect=w/h;camera.updateProjectionMatrix();
+  try{if(typeof setTbh==='function')setTbh()}catch(_){}
+  try{if(typeof setDbh==='function')setDbh()}catch(_){}
+}
+function requestResize(hold){
+  if(hold)resizeUntil=Math.max(resizeUntil,performance.now()+hold);
+  if(resizeRaf)return;
+  const tick=()=>{resizeRaf=0;resize();if(performance.now()<resizeUntil)resizeRaf=requestAnimationFrame(tick)};
+  resizeRaf=requestAnimationFrame(tick);
+}
+addEventListener('resize',()=>requestResize(0));
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>requestResize(0));
+if(window.ResizeObserver){
+  const ro=new ResizeObserver(()=>requestResize(0));
+  try{ro.observe(document.documentElement)}catch(_){}
+  try{ro.observe(document.body)}catch(_){}
+  try{if(canvas)ro.observe(canvas.parentElement||canvas)}catch(_){}
+}
+document.addEventListener('fullscreenchange',()=>requestResize(800));
+document.addEventListener('webkitfullscreenchange',()=>requestResize(800));
+requestResize(0);
 const MAXANI=renderer.capabilities.getMaxAnisotropy();
 
 // ---------- world state ----------
@@ -2362,7 +2393,7 @@ let ttLast='',ttTimer=0,ttOut=false;
 function ttTargets(){const t=new Set();try{const ao=location.ancestorOrigins;if(ao&&ao.length&&TT_OK.test(ao[0]))t.add(ao[0])}catch(_){}
   try{if(document.referrer){const o=new URL(document.referrer).origin;if(TT_OK.test(o))t.add(o)}}catch(_){}
   if(!t.size)TT_FALLBACK.forEach(o=>t.add(o));return [...t]}
-function ttPost(m,force){if(!force&&m===ttLast)return;ttLast=m;if(!window.parent||window.parent===window)return;
+function ttPost(m,force){try{requestResize(1200)}catch(_){}if(!force&&m===ttLast)return;ttLast=m;if(!window.parent||window.parent===window)return;
   const msg={type:'tt-gallery',state:m,v:1,ttag:m};for(const o of ttTargets()){try{window.parent.postMessage(msg,o)}catch(_){}}}
 function tellParent(m,delay){clearTimeout(ttTimer);if(delay)ttTimer=setTimeout(()=>ttPost(m),delay);else ttPost(m)}
 addEventListener('pagehide',()=>ttPost('exit',true));
