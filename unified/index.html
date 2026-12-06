@@ -264,6 +264,7 @@ const isTouch=matchMedia('(pointer:coarse)').matches||('ontouchstart' in window&
 const UNI={on:true,W:{},act:null,body:null,place:{},queue:[],fogA:null,mapBoxes:[],mapRooms:[],calls:0,tris:0,cap:isTouch?420:900,lay:{}};
 const UNI_KEYS=['hub','eth','tez','sol'];
 const WING_SHORT={hub:'ATRIUM',eth:'GLITCH CHAMBER',tez:'ARCHIVE',sol:'SKULL VAULT'};
+const WING_DIR={hub:'CENTRE',eth:'NORTH',tez:'WEST',sol:'EAST'};
 const WING_SUB={hub:'Lobby · directory',eth:'Multi-chain + Ethereum / Base artists',tez:'Tezos artists',sol:"Mr. Toasty's Solana collections + Solana artists"};
 const HUB={HW:34,HD:30,P:{eth:{side:'N',o:0,w:6,top:5.0},tez:{side:'E',o:-2,w:4,top:3.6},sol:{side:'W',o:-8,w:6,top:5.0}}};
 const CHAIN_TAG={'Ethereum':'ETH','Base':'BASE','Robinhood Chain':'RBH','Optimism':'OP','Tezos':'TEZ','Solana':'SOL'};
@@ -287,7 +288,7 @@ const cnt=DATA._meta.counts;
 const nAnim={};for(const k of ['eth','tez','sol'])nAnim[k]=DATA[k].items.filter(r=>r[11]).length;
 {const nAll=['eth','tez','sol'].reduce((s,k)=>s+DATA[k].items.length,0),nA=['eth','tez','sol'].reduce((s,k)=>s+nAnim[k],0);
  $('doors').innerHTML=`<button class="door main" data-m="tez" style="--dc:#FFD400" aria-label="Enter the gallery through the main entrance"><span class="go">ENTER ▶</span><span class="chain">Main entrance · one building</span><h2>The Toaster Art Gallery</h2><span class="ct">${nAll} pieces · ${nA} animated · Ethereum · Base · Tezos · Solana</span></button>`+
-  ['eth','tez','sol'].map(k=>`<button class="door wing" data-jump="${k}" style="--dc:${GAL[k].ac}" aria-label="Go straight to ${GAL[k].name}"><span class="chain">${WING_SHORT[k]} wing</span><h2>${GAL[k].name}</h2><span class="ct">${DATA[k].items.length} pieces · ${WING_SUB[k]}</span></button>`).join('')}
+  ['eth','tez','sol'].map(k=>`<button class="door wing" data-jump="${k}" style="--dc:${GAL[k].ac}" aria-label="Go straight to ${GAL[k].name}"><span class="chain">${WING_DIR[k]} wing · ${WING_SHORT[k]}</span><h2>${GAL[k].name}</h2><span class="ct">${DATA[k].items.length} pieces · ${WING_SUB[k]}</span></button>`).join('')}
 $('bootct').textContent=`${(cnt.eth.own+cnt.eth.collected)+(cnt.tez.own+cnt.tez.collected)+(cnt.sol.own+cnt.sol.collected)} paintings hung inside ...... OK`;
 
 // ---------- renderer ----------
@@ -1071,7 +1072,7 @@ function placeProps(L,th,key){
 }
 
 function buildProps(W,L,th,key){
-  const list=placeProps(L,th,key);W.propList=list;const MT=MATS(),T={key};
+  const list=placeProps(L,th,key);if(UNI.on)uniDecorFilter(L,list);W.propList=list;const MT=MATS(),T={key};
   const Mx=new THREE.Matrix4(),Qx=new THREE.Quaternion(),Ex=new THREE.Euler(),Vx=new THREE.Vector3(),Sx=new THREE.Vector3(1,1,1);
   W.cull=[];
   const place=(geos,inst)=>{const G={n:inst.length,x:inst.map(p=>p.x),z:inst.map(p=>p.z),mats:inst.map(p=>{Ex.set(0,p.ry,0);Qx.setFromEuler(Ex);return new THREE.Matrix4().compose(Vx.set(p.x,0,p.z),Qx,Sx)}),ims:[]};
@@ -2096,6 +2097,15 @@ function uniBenchFix(L){const zs=[];for(const r of L.rooms)for(const s of (r.ch&
     if(!hit(b,w.hx,w.hz))continue;if(!hit(b,w.hz,w.hx)){b.a+=Math.PI/2;const t=w.hx;w.hx=w.hz;w.hz=t;turned++}else{L.benches.splice(i,1);L.walls.splice(L.walls.indexOf(w),1);dropped++}}
   L.benchFix=[turned,dropped]}
 
+// decor that would sit 0.3-1.2 m off a wall (a sliver), or stare straight into one, is dropped (runs on the final wall list)
+function uniDecorFilter(L,out){const ws=L.walls.filter(w=>w.solid&&(w.y0||0)===0&&!w.bench&&!w.noRender);
+  const gap=(x,z,hx,hz)=>{let g=9;for(const w of ws){let ux=x-w.cx,uz=z-w.cz,ex=hx,ez=hz;if(w.a){const c=Math.cos(w.a),sn=Math.sin(w.a),lx=ux*c-uz*sn,lz=ux*sn+uz*c;ux=lx;uz=lz;ex=hx*Math.abs(c)+hz*Math.abs(sn);ez=hx*Math.abs(sn)+hz*Math.abs(c)}
+    const dx=Math.max(Math.abs(ux)-w.hx-ex,0),dz=Math.max(Math.abs(uz)-w.hz-ez,0);g=Math.min(g,Math.hypot(dx,dz))}return g};
+  let dropped=0;for(let i=out.length-1;i>=0;i--){const p=out[i];if(STAT[p.t]||p.ring||p.t==='plant'||p.t==='column')continue;const g=gap(p.x,p.z,p.hx||p.R,p.hz||p.R);
+    if(g>0.3&&g<1.2){out.splice(i,1);dropped++;continue}
+    if(p.t==='mono'||p.t==='knot'||p.t==='torus'){const fx=-Math.sin(p.ry),fz=-Math.cos(p.ry);if(gap(p.x+fx*(p.R+.9),p.z+fz*(p.R+.9),.05,.05)<0.05){out.splice(i,1);dropped++}}}
+  L.decorDropped=dropped}
+
 // ---------- player ----------
 const P={x:0,z:0,yaw:0,pitch:0,vx:0,vz:0};
 const keys={};
@@ -2141,21 +2151,37 @@ function loadTex(p,W0){
   texLoader.load(W.items[p.k][5],t=>{
     if(W.dead){t.dispose();return}
     t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,MAXANI);t.minFilter=THREE.LinearMipmapLinearFilter;
-    p.mesh.material=new THREE.MeshBasicMaterial({map:t,fog:true,toneMapped:false});p.state=2;W.loading--;W.loaded++;
-  },undefined,()=>{if(W.dead)return;p.state=3;W.loading--;p.mesh.material=new THREE.MeshBasicMaterial({color:0x330000,toneMapped:false})});
+    const m=new THREE.MeshBasicMaterial({map:t,fog:true,toneMapped:false});if(p.vstate===2)p.still=m;else p.mesh.material=m;p.state=2;W.loading--;W.loaded++;
+  },undefined,()=>{if(W.dead)return;p.state=3;W.loading--;const m=new THREE.MeshBasicMaterial({color:0x330000,toneMapped:false});if(p.vstate===2)p.still=m;else p.mesh.material=m});
 }
 
 // ---------- animated paintings (video textures, only near / in view) ----------
-const MAXV=isTouch?4:8, VRAD=isTouch?11:15;
-const VP=[];let vBlocked=false,vLast=0;
+// Up to 6 (phone) / 12 (desktop) muted looping clips play at once, only for paintings near you and in view;
+// everything else shows its still poster. Clips live in a tiny on-screen host (not autoplay-attributed, not
+// offscreen) so mobile browsers don't pause them as "invisible"; the first tap/click blesses every pooled
+// <video> inside the gesture so Low Power Mode / in-app browsers can still play; failures and stalls retry.
+const MAXV=isTouch?6:12, VRAD=isTouch?14:18, VSTARTS=3, VSTALL=9000;
+const VPRIMER='../preview/v/_primer.mp4'; // 1.4 KB black frame, used only to bless <video> elements inside the first gesture
+const VP=[];let vBlocked=false,vLast=0,vPrimed=false,vToasted=false,vHost=null;
+const vFr=new THREE.Frustum(),vMat=new THREE.Matrix4();
+function vHostEl(){
+  if(!vHost){vHost=document.createElement('div');vHost.id='vhost';vHost.setAttribute('aria-hidden','true');
+    vHost.style.cssText='position:fixed;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;overflow:hidden;opacity:0.01;pointer-events:none;z-index:-1';
+    document.body.appendChild(vHost)}
+  return vHost;
+}
 function vMake(){
   const v=document.createElement('video');
-  v.muted=true;v.defaultMuted=true;v.loop=true;v.playsInline=true;v.autoplay=true;v.preload='auto';v.crossOrigin='anonymous';v.disablePictureInPicture=true;
-  v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');
-  v.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1';
-  document.body.appendChild(v);
+  v.muted=true;v.defaultMuted=true;v.loop=true;v.playsInline=true;v.preload='auto';v.crossOrigin='anonymous';v.disablePictureInPicture=true;
+  v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.setAttribute('disableremoteplayback','');
+  v.style.cssText='position:absolute;left:0;top:0;width:24px;height:24px;pointer-events:none';
+  vHostEl().appendChild(v);
   const tex=new THREE.VideoTexture(v);tex.colorSpace=THREE.SRGBColorSpace;tex.minFilter=THREE.LinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=false;
-  return {v,tex,mat:new THREE.MeshBasicMaterial({map:tex,fog:true,toneMapped:false}),p:null,gen:0};
+  const e={v,tex,mat:new THREE.MeshBasicMaterial({map:tex,fog:true,toneMapped:false}),p:null,gen:0,t0:0,kick:0};
+  // a browser may pause a clip on its own (tab switch, power saving); nudge it back while it's still wanted
+  v.addEventListener('pause',()=>{const p=e.p;if(!p||document.hidden||vBlocked)return;
+    setTimeout(()=>{if(e.p===p&&v.paused&&!document.hidden&&!vBlocked){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}},300)});
+  return e;
 }
 function vRelease(e){
   const p=e.p;e.gen++;
@@ -2165,43 +2191,66 @@ function vRelease(e){
   e.v.removeAttribute('src');try{e.v.load()}catch(_){}
 }
 function vReleaseAll(){for(const e of VP)if(e.p)vRelease(e)}
+function vRetry(e,p){ // transient network / decode hiccup: back off and try again, give up after 3 tries
+  p.vtry=(p.vtry||0)+1;if(p.vtry>=3)p.vfail=true;else p.vretry=performance.now()+2500*p.vtry;vRelease(e);
+}
 function vStart(e,p,W){
-  e.p=p;p.ve=e;p.vstate=1;const g=++e.gen,v=e.v;
-  const ok=()=>{if(e.gen!==g||e.p!==p||p.vstate!==1||world!==W)return;p.vstate=2;p.still=p.mesh.material;p.mesh.material=e.mat;p.vplayed=(p.vplayed||0)+1};
-  const fail=()=>{if(e.gen!==g)return;p.vfail=true;vRelease(e)};
+  e.p=p;p.ve=e;p.vstate=1;e.t0=performance.now();const g=++e.gen,v=e.v;
+  const ok=()=>{if(e.gen!==g||e.p!==p||p.vstate!==1||world!==W)return;p.vstate=2;p.still=p.mesh.material;p.mesh.material=e.mat;p.vplayed=(p.vplayed||0)+1;p.vtry=0};
+  const fail=()=>{if(e.gen!==g||e.p!==p)return;vRetry(e,p)};
   v.onerror=fail;
   v.src=p.vsrc;
   let shown=false;const show=()=>{if(shown)return;shown=true;ok()};
   if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(()=>show());
   v.onplaying=()=>{setTimeout(show,v.requestVideoFrameCallback?400:60)};
   const pr=v.play();
-  if(pr&&pr.catch)pr.catch(err=>{if(e.gen!==g)return;if(err&&err.name==='NotAllowedError'){vBlocked=true;p.vstate=0;vRelease(e)}else if(err&&err.name==='AbortError'){}else fail()});
+  if(pr&&pr.catch)pr.catch(err=>{if(e.gen!==g)return;if(err&&err.name==='NotAllowedError'){vBlocked=true;vPrimed=false;p.vstate=0;vRelease(e);vHint()}else if(err&&err.name==='AbortError'){}else fail()});
 }
+function vHint(){if(vToasted)return;vToasted=true;try{toast('TAP ANYWHERE TO ANIMATE THE ART')}catch(_){}}
 function updateVideos(now){
   if(now-vLast<150)return;vLast=now;
   const W=world;if(!W||!W.hasVid)return;
   const want=[];
   if(!document.hidden&&cardK<0&&!vBlocked){
     const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),R2=VRAD*VRAD;
+    camera.updateMatrixWorld();vMat.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);vFr.setFromProjectionMatrix(vMat);
     for(const p of W.pieces){
-      if(!p.vsrc||p.vfail||p.state!==2||p.d2>R2)continue;
+      if(!p.vsrc||p.vfail||p.d2>R2)continue; // clips don't wait for the still poster to load
+      if(p.vretry&&now<p.vretry&&!p.ve)continue;
       const dx=p.pos.x-P.x,dz=p.pos.z-P.z,d=Math.sqrt(p.d2)||1e-3;
       if(p.d2>9){if((dx*fx+dz*fz)/d<0.25)continue;if(-(dx*p.nrm.x+dz*p.nrm.z)<=0)continue}
-      want.push([p.d2*(p.ve?0.7:1),p]);
+      // on-screen paintings get the slots first; just-off-screen ones only fill spare slots (smooth turning)
+      const onScr=vFr.intersectsObject(p.mesh);
+      want.push([(onScr?p.d2:p.d2+900)*(p.ve?0.7:1),p]);
     }
     want.sort((a,b)=>a[0]-b[0]);want.length=Math.min(want.length,MAXV);
   }
   const set=new Set(want.map(w=>w[1]));
-  for(const e of VP)if(e.p&&!set.has(e.p))vRelease(e);
+  for(const e of VP){
+    if(!e.p)continue;
+    if(!set.has(e.p)){vRelease(e);continue}
+    if(e.p.vstate===1&&now-e.t0>VSTALL){vRetry(e,e.p);continue}           // stuck loading
+    if(e.v.paused&&e.p.vstate===2&&now-e.kick>1500){e.kick=now;const pr=e.v.play();if(pr&&pr.catch)pr.catch(()=>{})} // resume after tab switch etc.
+  }
   let starts=0;
   for(const [,p] of want){
-    if(p.ve||starts>=2)continue;
+    if(p.ve||starts>=VSTARTS)continue;
     let e=VP.find(x=>!x.p);if(!e&&VP.length<MAXV){e=vMake();VP.push(e)}
     if(!e)break;vStart(e,p,W);starts++;
   }
 }
-function vUnlock(){if(vBlocked){vBlocked=false;vLast=0}}
-['pointerdown','touchstart','keydown','click'].forEach(t=>addEventListener(t,vUnlock,{passive:true,capture:true}));
+// First gesture: fill the pool and play() every <video> synchronously inside the gesture (primer clip for idle
+// ones), which lifts per-element autoplay restrictions on iOS Low Power Mode and strict in-app browsers.
+function vUnlock(){
+  if(!vPrimed){vPrimed=true;
+    try{while(VP.length<MAXV)VP.push(vMake());
+      for(const e of VP){const v=e.v;
+        if(e.p){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}
+        else{v.src=VPRIMER;const pr=v.play();if(pr&&pr.then)pr.then(()=>{if(!e.p){v.pause();v.removeAttribute('src');v.load()}}).catch(()=>{})}}
+    }catch(_){}}
+  if(vBlocked){vBlocked=false;vLast=0}
+}
+['pointerdown','touchstart','touchend','keydown','click'].forEach(t=>addEventListener(t,vUnlock,{passive:true,capture:true}));
 document.addEventListener('visibilitychange',()=>{vLast=0});
 
 // ---------- picking ----------
@@ -2241,7 +2290,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 function activate(p){if(!p)return;if(p.special){p.act();return}if(p.exit)toOutside(world.key);else openCard(p.k)}
 // ---------- card ----------
 let cardK=-1;
-const GWS=['https://gateway.pinata.cloud/ipfs/','https://ipfs.io/ipfs/','https://dweb.link/ipfs/','https://w3s.link/ipfs/'];
+const GWS=['https://gateway.pinata.cloud/ipfs/','https://ipfs.filebase.io/ipfs/','https://ipfs.io/ipfs/','https://dweb.link/ipfs/','https://w3s.link/ipfs/'];
 function alts(u){const i=u.indexOf('/ipfs/');if(i<0)return[u];const p=u.slice(i+6);const out=[u];for(const g of GWS){const v=g+p;if(!out.includes(v))out.push(v)}return out}
 function mkLabel(u){if(/opensea/.test(u))return'View on OpenSea';if(/magiceden/.test(u))return'View on Magic Eden';if(/objkt/.test(u))return'View on objkt';if(/blockscout/.test(u))return'View on explorer';return'View listing'}
 let cardOrigin=-1,cardWasLocked=false;
@@ -2696,7 +2745,7 @@ function buildOutside(){
       g.save();g.beginPath();g.arc(170,170,104,0,7);g.clip();artOr(g,a,66,66,208,208,150);g.fillStyle='rgba(0,0,0,.22)';g.fillRect(66,66,208,208);g.restore();
       g.strokeStyle='#FFD400';g.lineWidth=12;g.beginPath();g.arc(170,170,108,0,7);g.stroke();g.strokeStyle='#000';g.lineWidth=3;g.beginPath();g.arc(170,170,116,0,7);g.stroke();
       g.fillStyle='#FFD400';g.fillRect(140,300,10,90);g.fillRect(190,300,10,90);
-      g.fillStyle='#000';g.fillRect(60,404,220,54);g.strokeStyle='#14f195';g.lineWidth=3;g.strokeRect(60,404,220,54);g.textAlign='center';g.fillStyle='#FFD400';g.font='700 28px "Space Mono",monospace';g.shadowColor='#FFD400';g.shadowBlur=12;g.font='700 22px "Space Mono",monospace';g.fillText('WEST WING',170,442);g.shadowBlur=0}
+      g.fillStyle='#000';g.fillRect(60,404,220,54);g.strokeStyle='#14f195';g.lineWidth=3;g.strokeRect(60,404,220,54);g.textAlign='center';g.fillStyle='#FFD400';g.font='700 28px "Space Mono",monospace';g.shadowColor='#FFD400';g.shadowBlur=12;g.font='700 22px "Space Mono",monospace';g.fillText('EAST WING',170,442);g.shadowBlur=0}
   };
   const oakImg=()=>oak.image;
   const labelDraw={
@@ -3007,7 +3056,7 @@ function sndTick(dt){const ac=SND.ac;if(!ac)return;const t=ac.currentTime,W=worl
     if(R.mode==='synth')sndSynthTick();else if(R.on&&SND.want)sndRadioPlay();else if(R.el&&!R.el.paused&&d>70)R.el.pause()}}
 // ---------------------------------------------------------------- Toaster Radio prop
 function buildRadio(W){const L=W.L;let ri=W.rooms.findIndex(r=>r.own&&r.art);if(ri<0)ri=W.rooms.findIndex(r=>r.art);if(ri<0)return;
-  const r=W.rooms[ri],q=r.rect,cand=[];for(const sx of [-1,1])for(const sz of [-1,1])for(const ins of [1.7,2.4])cand.push([q.x+sx*(q.w/2-ins),q.z+sz*(q.d/2-ins)]);
+  const r=W.rooms[ri],q=r.rect,cand=[];for(const sx of [-1,1])for(const sz of [-1,1])for(const ins of (UNI.on?[2.4]:[1.7,2.4]))cand.push([q.x+sx*(q.w/2-ins),q.z+sz*(q.d/2-ins)]);
   cand.push([q.x,q.z+q.d/4],[q.x,q.z-q.d/4]);
   const free=(x,z)=>{for(const b of W.boxes){const dx=x-b.cx,dz=z-b.cz;if(Math.abs(dx)<b.hx+b.r*0+.9&&Math.abs(dz)<b.hz+.9&&!b.a)return false;if(b.a&&Math.hypot(dx,dz)<b.r+.9)return false}
     for(const p of W.pieces){if(Math.hypot(p.pos.x-x,p.pos.z-z)<1.6)return false}for(const p of (W.propList||[]))if(Math.hypot(p.x-x,p.z-z)<p.R+1.9)return false;
