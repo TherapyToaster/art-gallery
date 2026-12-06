@@ -310,8 +310,8 @@ const TH={
   exp:1.0,floorRough:.5,floorEnv:.5,floorTint:0xd8bb94,floorMetal:0,wallRough:.95,
   bench:{L:3.2,W:0.55,seat:0xd9b98a,leg:0x151515,h:0.44},signY:4.6,bannerY:4.55,glow:'#2c7bff',font:'700 {s}px "Helvetica Neue", Helvetica, Arial, sans-serif',sign:'vinyl'},
  sol:{H:8.4,DH:0,SP:2.8,maxW:1.8,maxH:1.8,cy:2.05,partH:4.4,
-  fog:[0x050505,14,46],bg:0x050505,hemi:[0xffe9b0,0x1b1b1b,1.25],dl:0.4,
-  wall:0x34373a,dado:0x161616,dadoH:0.0,crown:0xFFD400,base:0xFFD400,floorKind:'concrete',ceilKind:'truss',
+  fog:[0x050505,16,62],bg:0x050505,hemi:[0xffe9b0,0x2a2a2a,1.3],dl:0.4,
+  wall:0x8a9097,dado:0x161616,dadoH:0.0,crown:0xFFD400,base:0xFFD400,floorKind:'concrete',ceilKind:'truss',
   frames:[{b:0.10,d:0.15,c:0x141414,m:0.07,mc:0x2c2c2c},{b:0.09,d:0.13,c:0x74777b,m:0.1,mc:0x1a1a1a},{b:0.08,d:0.13,c:0xFFD400,m:0.08,mc:0x0b0b0b}],
   plaque:[0.32,0.09,0xFFD400],lamp:'clamp',lampCol:0xffe27a,lampK:0.17,washCol:0xffd84a,washK:0.4,
   exp:1.25,floorRough:.42,floorEnv:.7,floorMetal:0,wallRough:.85,
@@ -322,6 +322,9 @@ const YAWFACE={E:Math.PI/2,W:-Math.PI/2,N:0,S:Math.PI}; // yaw that looks AWAY f
 const DIRV={N:[0,1],S:[0,-1],E:[1,0],W:[-1,0]};
 
 // ---------- group the pieces by artist ----------
+// Solana own collections: on-chain names -> banner names. The one-off "Mr.Toasty's skullz" piece is a SkulRz-family skull, so it hangs in SKULRZ WORLD.
+const SOL_OWN_TITLE={'skulrz pfp':'SKULRZ WORLD',"mr.toasty's skullz":'SKULRZ WORLD','messed and mixed':'MESSED AND MIXED'};
+const ROMAN=n=>{const t=[[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];let o='';for(const [v,c] of t)while(n>=v){o+=c;n-=v}return o};
 const isHexName=s=>/^0x[0-9a-f]{3,}…?[0-9a-f]*$/i.test(s||'');
 function buildGroups(key){
   const D0=DATA[key],items=D0.items,creds=D0.creds,colls=D0.colls;
@@ -335,7 +338,13 @@ function buildGroups(key){
   const gmap=new Map(),G=[];
   const get=(k,proto)=>{let g=gmap.get(k);if(!g){g=Object.assign({key:k,rows:[]},proto);gmap.set(k,g);G.push(g)}return g};
   for(const r of rows){
-    if(isOwn(r)){get('own',{kind:'own',title:'MR. TOASTY',own:true}).rows.push(r);continue}
+    if(isOwn(r)){
+      if(key==='sol'){ // Solana hall: Coty's own pieces hang under their REAL collection names, not one 'MR. TOASTY' banner
+        const cn=cleanName(colls[r.it[1]]||''),lc=cn.toLowerCase();
+        const t=SOL_OWN_TITLE[lc]||(cn&&lc!=='_no_collection'?cn.toUpperCase():'ORIGINALS');
+        get('own:'+t,{kind:'own',title:t,own:true}).rows.push(r)
+      } else get('own',{kind:'own',title:'MR. TOASTY',own:true}).rows.push(r);
+      continue}
     const c=creds[r.it[2]];
     if(c){ if(cnt.get(c)>=MIN)get('a:'+c,{kind:'artist',cred:c}).rows.push(r); else get('shared',{kind:'shared',title:'COLLECTED WORKS'}).rows.push(r); continue}
     const ci=r.it[1];
@@ -352,7 +361,7 @@ function buildGroups(key){
         if(top[0][1]>=g.rows.length*0.5){g.title=top[0][0];g.sub='BY '+g.cred}
         else {g.title=g.cred;g.sub='ARTIST WALLET'}
       } else {g.title=g.cred.replace(/\.eth$/i,'.eth');g.sub=top.slice(0,2).map(e=>e[0]).join(' · ')}
-    } else if(g.kind==='own'){g.sub='ORIGINALS BY MR. TOASTY'}
+    } else if(g.kind==='own'){g.sub=key==='sol'?`COLLECTION · ${g.rows.length} PIECES`:'ORIGINALS BY MR. TOASTY'}
     else if(g.kind==='collection'){g.sub='COLLECTION · ARTIST NOT LISTED'}
     else {g.sub='ARTISTS WITH 1–2 PIECES SHARE THIS ROOM'}
     // order inside group: shared sorted by artist then collection; others by collection
@@ -453,7 +462,7 @@ function addRoom(L,spec,g,off,cnt,k,m,opt){
   chWalls(ch,th,th.H,L.walls);
   for(const pc of al.parts)L.walls.push({cx:ch.x+pc.x,cz:ch.z+pc.z,hx:pc.len/2,hz:TP/2,a:pc.a,y0:0,y1:th.partH,solid:true,part:true});
   const ri=L.rooms.length;
-  const room={ch,g,k,m,ri,label:g?(m>1?`${g.title} · ${k+1}/${m}`:g.title):(opt.label||''),sub:g?g.sub:'',own:!!(g&&g.own),
+  const room={ch,g,k,m,ri,label:g?(m>1?(th.sign==='stencil'?`${g.title} ${ROMAN(k+1)}`:`${g.title} · ${k+1}/${m}`):g.title):(opt.label||''),sub:g?g.sub:'',own:!!(g&&g.own),
     rect:{x:ch.x,z:ch.z,w:ch.w,d:ch.d},art:cnt>0};
   if(g)ch.slots.forEach((sl,i)=>{sl.room=ri;L.slotOf[g.start+off+i]=sl});
   // where "go to room" drops you: just inside the entry, facing in
@@ -694,11 +703,11 @@ function glitchMat(){
 }
 // Realism pass (Dec 2026): one cheap shader hook gives walls/floors subtle plaster/stone grain, roughness variation,
 // and baked-looking ambient occlusion where walls meet the floor and ceiling (no extra passes, works on phones).
-function surfMat(m,o){o=o||{};const U={uF:{value:o.f||1.3},uG:{value:o.grain??.08},uAo:{value:o.ao??.55},uAoH:{value:o.aoH||.9},uH:{value:o.H||99},uAoC:{value:o.aoC??.8},uRv:{value:o.rv??.25},uDS:{value:o.ds??1}};
+function surfMat(m,o){o=o||{};const U={uF:{value:o.f||1.3},uG:{value:o.grain??.08},uAo:{value:o.ao??.55},uAoH:{value:o.aoH||.9},uH:{value:o.H||99},uAoC:{value:o.aoC??.8},uRv:{value:o.rv??.25},uDS:{value:o.ds??1},uInd:{value:o.ind||0}};
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>','#include <project_vertex>\n#ifdef USE_INSTANCING\nvWP=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;uniform float uF,uG,uAo,uAoH,uH,uAoC,uRv,uDS;\n'+(QHI?NOISE_GLSL:NOISE_GLSL.replace('i<4','i<2')))
-      .replace('#include <color_fragment>','#include <color_fragment>\n{float gn=fbm(vWP*uF);diffuseColor.rgb*=1.-uG+2.*uG*gn;float ao=mix(uAo,1.,smoothstep(0.,uAoH,vWP.y))*mix(uAoC,1.,smoothstep(0.,1.1,uH-vWP.y));diffuseColor.rgb*=ao;}')
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;uniform float uF,uG,uAo,uAoH,uH,uAoC,uRv,uDS,uInd;\n'+(QHI?NOISE_GLSL:NOISE_GLSL.replace('i<4','i<2')))
+      .replace('#include <color_fragment>','#include <color_fragment>\n{float gn=fbm(vWP*uF);diffuseColor.rgb*=1.-uG+2.*uG*gn;float ao=mix(uAo,1.,smoothstep(0.,uAoH,vWP.y))*mix(uAoC,1.,smoothstep(0.,1.1,uH-vWP.y));diffuseColor.rgb*=ao;\nif(uInd>.5){float u=vWP.x+vWP.z,y=vWP.y;\nfloat fu=fract(u/2.4),d=min(fu,1.-fu)*2.4,fy=fract(y/2.8),dh=min(fy,1.-fy)*2.8;\nfloat seam=1.-smoothstep(.0,.04,d),seamH=1.-smoothstep(.0,.05,dh);\nfloat rib=.5+.5*sin(u*20.944);diffuseColor.rgb*=.9+.13*rib;\ndiffuseColor.rgb*=1.-.55*max(seam,seamH);\ndiffuseColor.rgb+=vec3(.05)*(smoothstep(.05,.12,d)*(1.-smoothstep(.12,.2,d)))*step(.5,fy);\nfloat bolt=step(abs(d-.13),.022)*step(abs(fract(y/.42)-.5),.1);diffuseColor.rgb+=vec3(.07)*bolt;\nfloat st=fbm(vec3(u*1.9,y*.2,3.1));float streak=smoothstep(.52,.88,st)*smoothstep(7.5,1.,y)*(.5+.5*seamH+.5*seam);\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.2,.07)*(.7+.6*rib),clamp(streak*.7,0.,.75));\ndiffuseColor.rgb*=mix(.55,1.,smoothstep(.0,.9,y));}\n}')
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor*(1.-uRv+2.*uRv*fbm(vWP*uF*2.3+7.)),.04,1.);').replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directSpecular*=uDS;');
   };m.customProgramCacheKey=()=>'surf'+(o.key||'');return m}
 // per-hall reflection environment: a dark room of the hall's own colour with its own lamps, so polished floors / gold
@@ -1018,7 +1027,7 @@ function placeProps(L,th,key){
     const aisles=[zmid,(s.z3+s.z4)/2];
     for(const az of aisles)for(let c=0;c<s.NR;c++){const x=s.x0+c*s.pitch+(c%2?5:-5);
       const used=[];for(const q of placedM)if(Math.hypot(q.x-x,q.z-az)<16)used.push(q.m);
-      const t=pickOrder(x,az,used,false)[0]||pickOrder(x,az,[],false)[0],ry=PSTAT[t]?(c%2?Math.PI/2:-Math.PI/2):pr()*6.28,b=pbox(t,ry);
+      const ord=pickOrder(x,az,used,false),ord2=ord.length?ord:pickOrder(x,az,[],false),t=ord2.find(q=>PSTAT[q]||q==='orb'||q==='neon'||q==='vitrine')||ord2[0],ry=PSTAT[t]?(c%2?Math.PI/2:-Math.PI/2):pr()*6.28,b=pbox(t,ry);
       out.push({t,x,z:az,ry,R:PHALF[t],hx:b.hx,hz:b.hz,a:PSTAT[t]?b.a:0,room:0});note(t,x,az,0)}
   }
   return out;
@@ -1395,6 +1404,35 @@ function texConcrete(){return canvasTex(512,512,(g,w,h)=>{
   for(let i=0;i<14;i++){const x=rnd()*w,y=rnd()*h,r=60+rnd()*140,gr=g.createRadialGradient(x,y,2,x,y,r);gr.addColorStop(0,'rgba(255,255,255,.035)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(x-r,y-r,r*2,r*2)}
   g.fillStyle='rgba(0,0,0,.28)';g.fillRect(0,0,w,1.5);g.fillRect(0,0,1.5,h);g.fillStyle='rgba(255,255,255,.05)';g.fillRect(0,2,w,1);g.fillRect(2,0,1,h);
 })}
+// ---- SOL warehouse dressing textures ----
+function texRoof(){return canvasTex(256,256,(g,w,h)=>{
+  g.fillStyle='#24262a';g.fillRect(0,0,w,h);
+  for(let i=0;i<8;i++){const x=i*w/8,gr=g.createLinearGradient(x,0,x+w/8,0);gr.addColorStop(0,'#1a1b1e');gr.addColorStop(.35,'#3b3e44');gr.addColorStop(.55,'#2c2e33');gr.addColorStop(1,'#17181a');g.fillStyle=gr;g.fillRect(x,0,w/8,h)}
+  let sd=5;const r2=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+  for(let i=0;i<60;i++){const x=r2()*w,y=r2()*h,l=20+r2()*60,gr=g.createLinearGradient(0,y,0,y+l);gr.addColorStop(0,'rgba(120,52,22,.38)');gr.addColorStop(1,'rgba(120,52,22,0)');g.fillStyle=gr;g.fillRect(x,y,2+r2()*3,l)}
+  g.fillStyle='rgba(0,0,0,.4)';g.fillRect(0,h-3,w,3);g.fillStyle='rgba(255,255,255,.05)';g.fillRect(0,0,w,2)})}
+function texPost(){return canvasTex(64,256,(g,w,h)=>{g.fillStyle='#d9b400';g.fillRect(0,0,w,h);
+  const y0=h*.62;g.fillStyle='#0c0c0c';g.fillRect(0,y0,w,h-y0);g.fillStyle='#d9b400';for(let x=-h;x<w+h;x+=34){g.beginPath();g.moveTo(x,h);g.lineTo(x+17,h);g.lineTo(x+17+(h-y0),y0);g.lineTo(x+(h-y0),y0);g.fill()}
+  g.fillStyle='#0c0c0c';g.fillRect(0,0,w,14);g.fillStyle='rgba(0,0,0,.18)';g.fillRect(0,0,6,h);g.fillStyle='rgba(255,255,255,.12)';g.fillRect(w-8,0,4,h)})}
+function texBayStencil(room){const th=TH.sol;return canvasTex(512,256,(g,w,h)=>{g.clearRect(0,0,w,h);g.textAlign='center';g.textBaseline='alphabetic';
+  g.fillStyle='#FFD400';g.font='400 150px Anton, Impact, sans-serif';g.fillText(NUMS(room.ri+1),w/2,138);
+  g.fillRect(40,158,w-80,6);
+  const t=cleanName(room.label||'').toUpperCase();fitFont(g,'400 {s}px "Space Mono",monospace',t,w-60,34,16);g.fillText(t,w/2,205);
+  g.fillStyle='#FFD400';g.beginPath();g.moveTo(w/2-26,240);g.lineTo(w/2,222);g.lineTo(w/2+26,240);g.lineTo(w/2+26,246);g.lineTo(w/2,228);g.lineTo(w/2-26,246);g.fill();
+  g.globalCompositeOperation='destination-out';let sd=room.ri*97+13;for(let i=0;i<900;i++){sd=(sd*16807)%2147483647;const a=sd/2147483647;sd=(sd*16807)%2147483647;const b=sd/2147483647;g.fillStyle=`rgba(0,0,0,${.3+a*.5})`;g.fillRect(a*w,b*h,1+a*3,1+b*2)}
+  g.globalCompositeOperation='source-over'})}
+function texChevron(){return canvasTex(256,256,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#FFD400';g.beginPath();g.moveTo(40,30);g.lineTo(120,30);g.lineTo(220,128);g.lineTo(120,226);g.lineTo(40,226);g.lineTo(140,128);g.fill();
+  g.globalCompositeOperation='destination-out';for(let i=0;i<500;i++){g.fillStyle=`rgba(0,0,0,${Math.random()*.7})`;g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*3,1+Math.random()*2)}g.globalCompositeOperation='source-over'},{nomip:false})}
+function texDockDoor(n){return canvasTex(256,320,(g,w,h)=>{g.fillStyle='#0a0a0b';g.fillRect(0,0,w,h);
+  const x0=18,x1=w-18,y0=44,y1=h-12;g.fillStyle='#2a2d32';g.fillRect(x0,y0,x1-x0,y1-y0);
+  for(let y=y0;y<y1;y+=11){const gr=g.createLinearGradient(0,y,0,y+11);gr.addColorStop(0,'#41454b');gr.addColorStop(.5,'#2d3035');gr.addColorStop(1,'#1b1d20');g.fillStyle=gr;g.fillRect(x0,y,x1-x0,10)}
+  g.fillStyle='rgba(130,56,24,.35)';for(let i=0;i<40;i++){g.fillRect(x0+Math.random()*(x1-x0),y0+Math.random()*80,2+Math.random()*4,10+Math.random()*60)}
+  g.fillStyle='#FFD400';g.fillRect(x0-8,y0-8,x1-x0+16,8);g.fillRect(x0-8,y0,8,y1-y0);g.fillRect(x1,y0,8,y1-y0);
+  g.fillStyle='#0b0b0b';for(let i=0;i<(x1-x0)/22;i++){g.beginPath();g.moveTo(x0+i*22,y0-8);g.lineTo(x0+i*22+11,y0-8);g.lineTo(x0+i*22+3,y0);g.lineTo(x0+i*22-8,y0);g.fill()}
+  g.fillStyle='#FFD400';g.fillRect(x0+(x1-x0)/2-34,y1-62,68,40);g.fillStyle='#000';g.font='400 30px Anton, Impact, sans-serif';g.textAlign='center';g.fillText('DOCK '+n,w/2,y1-32);
+  g.fillStyle='#FFD400';g.font='700 14px "Space Mono",monospace';g.fillText('KEEP CLEAR',w/2,26)})}
+function texBack(){return canvasTex(512,128,(g,w,h)=>{g.fillStyle='#FFD400';g.fillRect(0,0,w,h);g.fillStyle='#000';for(let x=-20;x<w+40;x+=34){g.beginPath();g.moveTo(x,0);g.lineTo(x+17,0);g.lineTo(x-3,10);g.lineTo(x-20,10);g.fill();g.beginPath();g.moveTo(x,h);g.lineTo(x+17,h);g.lineTo(x-3,h-10);g.lineTo(x-20,h-10);g.fill()}
+  g.font='400 62px Anton, Impact, sans-serif';g.textAlign='center';g.fillText('← LOADING DOCK · EXIT',w/2,82)})}
 function texCoffer(){return canvasTex(256,256,(g,w,h)=>{
   g.fillStyle='#0c0910';g.fillRect(0,0,w,h);g.fillStyle='#17111d';g.fillRect(14,14,w-28,h-28);g.fillStyle='#0c0910';g.fillRect(28,28,w-56,h-56);
   g.strokeStyle='rgba(201,162,74,.9)';g.lineWidth=3;g.strokeRect(14,14,w-28,h-28);g.lineWidth=2;g.strokeRect(28,28,w-56,h-56);
@@ -1420,7 +1458,7 @@ function coneGeo(){ // light pyramid: apex at the lamp (top-centre, out from the
 const NUMS=(ri)=>String(ri).padStart(2,'0');
 function signTex(room,th,W){
   const g0=room.g,part=room.m>1?`HALL ${room.k+1} OF ${room.m}`:'';
-  const title=cleanName(g0.title||''),subRaw=cleanName((g0.sub||'')+(part?(g0.sub?' · ':'')+part:''));
+  const title=cleanName(g0.title||'')+(room.m>1&&th.sign==='stencil'?' '+ROMAN(room.k+1):''),subRaw=cleanName((g0.sub||'')+(part?(g0.sub?' · ':'')+part:''));
   const num='ROOM '+NUMS(room.ri+1);
   const style=th.sign,CW=1024,CH=256;
   return canvasTex(CW,CH,(g,w,h)=>{
@@ -1466,11 +1504,11 @@ function boardTex(kind,L,W,th,M){
     g.fillStyle=fg;g.textAlign='center';
     if(kind==='title'){
       g.font=th.font.replace('{s}',120);let t=M.name.toUpperCase();fitFont(g,th.font,t,w-80,150,40);g.fillText(t,w/2,h*0.55);
-      g.font='400 26px "Space Mono",monospace';g.fillStyle='#2c7bff';g.fillText(`${W.items.length} PIECES  ·  ${W.L.nArtist} ARTIST ROOMS  ·  OPEN TO EVERYONE`,w/2,h*0.8);return}
+      g.font='400 26px "Space Mono",monospace';g.fillStyle='#2c7bff';g.fillText(`${W.items.length} PIECES  ·  ${W.L.nArtist} ${th.sign==='stencil'?'COLLECTIONS & ARTISTS':'ARTIST ROOMS'}  ·  OPEN TO EVERYONE`,w/2,h*0.8);return}
     if(kind==='welcome'){
       fitFont(g,th.font,M.name.toUpperCase(),w-100,86,30);g.fillText(M.name.toUpperCase(),w/2,120);
       g.font='400 28px "Space Mono",monospace';g.fillStyle=th.sign==='vinyl'?'#333':'#e8e0c4';
-      const ln=[`${W.items.length} pieces · ${M.chain}`,`One room for every artist with 3+ pieces`,`One shared room for everyone else`,'',`Walk any hall — or tap  ☰ Rooms`,`to jump to an artist.`,'',`Tap a painting to see it up close`,`and open it on its marketplace.`];
+      const ln=th.sign==='stencil'?[`${W.items.length} pieces · ${M.chain}`,`SkulRz World and Messed and Mixed up front,`,`then a room per artist or collection,`,`and a shared room for everyone else`,'',`Walk any hall — or tap  ☰ Rooms`,`to jump straight to a collection.`,'',`Tap a painting to see it up close`,`and open it on its marketplace.`]:[`${W.items.length} pieces · ${M.chain}`,`One room for every artist with 3+ pieces`,`One shared room for everyone else`,'',`Walk any hall — or tap  ☰ Rooms`,`to jump to an artist.`,'',`Tap a painting to see it up close`,`and open it on its marketplace.`];
       ln.forEach((t,i)=>g.fillText(t,w/2,200+i*44));return}
     // directory
     fitFont(g,th.font,'DIRECTORY',w-100,70,30);g.fillText('DIRECTORY',w/2,92);
@@ -1524,11 +1562,12 @@ function buildWorld(key){
   floor.rotation.x=-Math.PI/2;floor.position.set(fcx,0,fcz);scene.add(floor);
   let ceilMat;
   if(th.ceilKind==='coffer'){const ct=texCoffer();ct.wrapS=ct.wrapT=THREE.RepeatWrapping;ct.repeat.set(fw/5,fd/5);ceilMat=new THREE.MeshBasicMaterial({map:ct})}
+  else if(th.ceilKind==='truss'){const rt=texRoof();rt.wrapS=rt.wrapT=THREE.RepeatWrapping;rt.repeat.set(fw/1.8,fd/8);rt.anisotropy=Math.min(4,MAXANI);ceilMat=new THREE.MeshBasicMaterial({map:rt,color:0xc8c8c8})}
   else ceilMat=th.ceilKind==='sky'&&!QHI?new THREE.MeshLambertMaterial({color:0xf6f7f9}):th.ceilKind==='sky'?surfMat(new THREE.MeshStandardMaterial({color:0xf6f7f9,roughness:1,envMap:TE,envMapIntensity:.4}),{grain:.03,ao:1,aoC:1,key:'c'}):new THREE.MeshBasicMaterial({color:0x0b0b0c});
   const ceil=new THREE.Mesh(new THREE.PlaneGeometry(fw,fd),ceilMat);ceil.rotation.x=Math.PI/2;ceil.position.set(fcx,H,fcz);scene.add(ceil);
   // ---- walls ----
   const wl=L.walls.filter(b=>!b.noRender);
-  const wim=new THREE.InstancedMesh(BG,surfMat(QHI?new THREE.MeshStandardMaterial({color:th.wall,roughness:th.wallRough,metalness:0,envMap:TE,envMapIntensity:key==='tez'?.35:.18}):new THREE.MeshLambertMaterial({color:th.wall}),{f:2.2,grain:key==='tez'?.025:.06,ao:key==='tez'?.72:.5,aoH:key==='tez'?.7:1.1,H:H,aoC:key==='tez'?.86:.7,rv:.2,key:'w'}),wl.length);
+  const wim=new THREE.InstancedMesh(BG,surfMat(QHI?new THREE.MeshStandardMaterial({color:th.wall,roughness:th.wallRough,metalness:0,envMap:TE,envMapIntensity:key==='tez'?.35:.18}):new THREE.MeshLambertMaterial({color:th.wall}),{f:2.2,grain:key==='tez'?.025:.06,ao:key==='tez'?.72:key==='sol'?.62:.5,aoH:key==='tez'?.7:1.1,H:H,aoC:key==='tez'?.86:.7,rv:.2,key:key==='sol'?'wi':'w',ind:key==='sol'?1:0}),wl.length);
   wl.forEach((b,i)=>wim.setMatrixAt(i,mxA(b.cx,(b.y0+b.y1)/2,b.cz,b.hx*2,b.y1-b.y0,b.hz*2,b.a)));
   wim.frustumCulled=false;scene.add(wim);W.wallMesh=wim;
   for(const b of L.walls)if(b.solid)W.boxes.push({cx:b.cx,cz:b.cz,hx:b.hx,hz:b.hz,a:b.a,r:Math.hypot(b.hx,b.hz)});
@@ -1545,7 +1584,7 @@ function buildWorld(key){
   addIM(BG,bm(0xFFD400),neonBase);addIM(BG,glowMat,neonTop);
   // ETH door casings, SOL hazard posts
   addIM(BG,gm(0xc9a24a),L.trim.map(t=>mxA(t.cx,t.y,t.cz,t.sx,t.sy,t.sz,0)));
-  addIM(BG,lm(0xd9b400),L.posts.map(p=>mxA(p.x,2.1,p.z,0.38,4.2,0.38,0)));
+  {const pt=key==='sol'?texPost():null;addIM(BG,pt?lm(0xffffff,{map:pt,roughness:.55}):lm(0xd9b400),L.posts.map(p=>mxA(p.x,2.1,p.z,0.38,4.2,0.38,0)))}
   for(const p of L.posts)W.boxes.push({cx:p.x,cz:p.z,hx:0.19,hz:0.19,a:0,r:0.27});
   // ---- floor decals / ceiling gear ----
   if(key==='eth'){const rt=texRunner();rt.wrapS=rt.wrapT=THREE.RepeatWrapping;const nv=L.extra.nave;rt.repeat.set(1,nv.Ln/8);
@@ -1554,10 +1593,49 @@ function buildWorld(key){
     for(const z of [s.z1+s.BD/2+0.6,s.z2-s.BD/2-0.6,s.z3+s.BD/2+0.6,s.z4-s.BD/2-0.6])ln.push(mxA(cxm,0.012,z,len,0.02,0.16,0));
     addIM(BG,bm(0xc9a900),ln);
     const bz=[];for(let x=s.wx0+2;x<s.xMax-2;x+=14)for(const z of [s.z1-s.BD/2-1.4,s.z4+s.BD/2+1.4])bz.push(mxA(x,H-0.3,z,0.5,0.5,0.5,0));
-    // steel trusses
-    const tr=[];for(let z=s.zMin+6;z<s.zMax;z+=12)tr.push(mxA(cxm,H-0.35,z,len,0.3,0.3,0));
-    for(let x=s.wx0+4;x<s.xMax;x+=14)tr.push(mxA(x,H-0.7,(s.zMin+s.zMax)/2,0.3,0.3,s.zMax-s.zMin,0));
-    addIM(BG,lm(0x1f2124),tr);}
+    // steel trusses: I-beams with flanges, lit steel so the roof structure actually reads
+    const tr=[],fl=[];const zc0=(s.zMin+s.zMax)/2,zl=s.zMax-s.zMin;
+    for(let z=s.zMin+6;z<s.zMax;z+=12){tr.push(mxA(cxm,H-0.45,z,len,0.5,0.14,0));fl.push(mxA(cxm,H-0.2,z,len,0.06,0.42,0),mxA(cxm,H-0.7,z,len,0.06,0.42,0))}
+    for(let x=s.wx0+4;x<s.xMax;x+=14){tr.push(mxA(x,H-0.95,zc0,0.14,0.5,zl,0));fl.push(mxA(x,H-0.7,zc0,0.42,0.06,zl,0),mxA(x,H-1.2,zc0,0.42,0.06,zl,0))}
+    const steel=lm(0x5a5f66,{roughness:.55,metalness:.4});addIM(BG,steel,tr);addIM(BG,lm(0x44484e,{roughness:.6,metalness:.4}),fl);
+    // pipe runs + cable trays over both aisles, yellow service pipe, grey conduit
+    {const A1=s.z1+s.BD/2+s.AIS/2,A2=s.z3+s.BD/2+s.AIS/2,cyl=new THREE.CylinderGeometry(1,1,1,QHI?12:7);cyl.rotateZ(Math.PI/2);
+     const yp=[],gp=[],sup=[],trayM=[];
+     for(const zc of [A1,A2]){
+       yp.push(mxA(cxm,H-1.55,zc-2.6,len,0.2,0.2,0));gp.push(mxA(cxm,H-1.45,zc-2.1,len,0.11,0.11,0),mxA(cxm,H-1.45,zc+2.3,len,0.13,0.13,0));
+       trayM.push(mxA(cxm,H-1.25,zc+3.0,len,0.1,0.55,0));
+       for(let x=s.wx0+3;x<s.xMax;x+=7)sup.push(mxA(x,H-0.75,zc-2.35,0.05,1.3,0.05,0),mxA(x,H-0.7,zc+2.65,0.05,1.2,0.05,0))}
+     addIM(cyl,lm(0xc2a000,{roughness:.45,metalness:.3}),yp);addIM(cyl,lm(0x6a6e75,{roughness:.4,metalness:.7}),gp);addIM(BG,lm(0x34373b,{roughness:.6,metalness:.5}),trayM);addIM(BG,lm(0x2a2c30),sup)}
+    // ceiling LED battens over every bay + over the dock, with soft glow on the roof
+    {const bat=[],pools=[];const bm0=new THREE.MeshBasicMaterial({color:0xfff0c4});
+     for(const r of L.rooms){if(!(r.art||r.label==='Loading Dock'))continue;const rr=r.rect,n=r.label==='Loading Dock'?3:2;
+       for(let i=0;i<n;i++){const z=rr.z+(i-(n-1)/2)*(rr.d/(n+0.4));bat.push(mxA(rr.x,H-1.0,z,r.label==='Loading Dock'?0.25:rr.w*0.34,0.1,r.label==='Loading Dock'?3.4:0.25,0));pools.push(new THREE.Matrix4().compose(new THREE.Vector3(rr.x,H-0.03,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2,0,0)),new THREE.Vector3(r.label==='Loading Dock'?5:rr.w*0.55,r.label==='Loading Dock'?9:3.4,1)))}}
+     addIM(BG,bm0,bat);
+     addIM(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:texPool(),color:new THREE.Color(0xffd84a).multiplyScalar(.16),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}),pools)}
+    // painted bay numbers on the aisle floor at every bay mouth + a dashed centre line down each aisle
+    {const A1=s.z1+s.BD/2+s.AIS/2,A2=s.z3+s.BD/2+s.AIS/2,dash=[];
+     for(const zc of [A1,A2])for(let x=s.xMin-0.5;x<s.xMax-1;x+=3.6)dash.push(mxA(x+0.9,0.013,zc,1.8,0.02,0.1,0));
+     addIM(BG,bm(0xb89a00),dash);
+     const fpg=new THREE.PlaneGeometry(1,1);fpg.rotateX(-Math.PI/2);
+     for(const r of L.rooms){if(!r.art||!r.g)continue;const op=r.ch.entry,sg=op==='N'?1:-1,fz=r.ch.z+sg*s.BD/2;
+       const m=new THREE.Mesh(fpg,new THREE.MeshBasicMaterial({map:texBayStencil(r),color:0xd8b400,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+       m.position.set(r.ch.x,0.016,fz+sg*2.1);m.rotation.y=op==='N'?0:Math.PI;m.scale.set(4.2,1,2.1);scene.add(m)}}
+    // dock: roller-shutter bays on both long walls, chevrons leading you from the street into the vault
+    {const dm=new THREE.PlaneGeometry(3.6,4.5),lamp=[];let n=1;
+     for(const [zw,ry] of [[s.zMin+0.04,0],[s.zMax-0.04,Math.PI]])for(const x of [s.wx0+4.6,s.wx0+10,s.wx0+15.4]){
+       const m=new THREE.Mesh(dm,new THREE.MeshBasicMaterial({map:texDockDoor(n++),fog:true}));m.position.set(x,2.2,zw);m.rotation.y=ry;scene.add(m);
+       lamp.push(mxA(x,5.0,zw+(ry?-0.1:0.1),0.5,0.14,0.14,0))}
+     addIM(BG,new THREE.MeshBasicMaterial({color:0xffc400}),lamp);
+     const cv=new THREE.PlaneGeometry(2.2,2.2);cv.rotateX(-Math.PI/2);const cm=new THREE.MeshBasicMaterial({map:texChevron(),color:0xc9a900,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+     const zmid=s.z1+s.BD/2+s.AIS/2,chv=[];for(let x=s.xMin-12;x<s.xMin+2;x+=3.4)chv.push(mxA(x,0.015,zmid,1,1,1,0));addIM(cv,cm,chv)}
+    // gate header over the aisle mouth: big lit title facing the dock, exit pointer on its back
+    {const hx=s.x0-9-0.1,hz=s.z1+s.BD/2+s.AIS/2,hw=8.0,hh=hw*0.28*(0.74/0.74);
+     const tt=boardTex('title',L,W,th,M),ht=new THREE.Mesh(new THREE.PlaneGeometry(hw,hh),new THREE.MeshBasicMaterial({map:tt,fog:true}));ht.position.set(hx-0.09,6.2,hz);ht.rotation.y=-Math.PI/2;scene.add(ht);
+     const bk=new THREE.Mesh(new THREE.PlaneGeometry(hw*0.6,hw*0.6*0.25),new THREE.MeshBasicMaterial({map:texBack(),fog:true}));bk.position.set(hx+0.09,6.2,hz);bk.rotation.y=Math.PI/2;scene.add(bk);
+     const bd=new THREE.Mesh(BG,lm(0x1a1a1a));bd.scale.set(0.16,hh+0.2,hw+0.2);bd.position.set(hx,6.2,hz);scene.add(bd);
+     addIM(BG,lm(0x222222),[-1,1].map(sx=>mxA(hx,(6.2+hh/2+H)/2,hz+sx*hw*0.4,0.06,H-6.2-hh/2,0.06,0)));
+     const gl=new THREE.Mesh(BG,new THREE.MeshBasicMaterial({color:0xFFD400}));gl.scale.set(0.2,0.06,hw+0.3);gl.position.set(hx,6.2-hh/2-0.12,hz);scene.add(gl)}
+    }
   if(key==='tez'){const sk=[];const pg=new THREE.PlaneGeometry(1,1);
     for(const r of L.rooms)if(r.art||r.label==='Entrance')sk.push(new THREE.Matrix4().compose(new THREE.Vector3(r.rect.x,H-0.02,r.rect.z),new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2,0,0)),new THREE.Vector3(r.rect.w*0.55,r.rect.d*0.5,1)));
     addIM(pg,skyMat(W),sk);
@@ -1610,10 +1688,10 @@ function buildWorld(key){
     bars[si].push(mxA(...at(0,hh/2+m+b/2,d/2+0.005).toArray(),ow,b,d,s.ry),mxA(...at(0,-(hh/2+m+b/2),d/2+0.005).toArray(),ow,b,d,s.ry),
       mxA(...at(-(w/2+m+b/2),0,d/2+0.005).toArray(),b,hh+2*m,d,s.ry),mxA(...at(w/2+m+b/2,0,d/2+0.005).toArray(),b,hh+2*m,d,s.ry));
     mats[si].push(mxA(...at(0,0,0.03).toArray(),w+2*m,hh+2*m,0.05,s.ry));
-    if(key==='sol'){ // artist / collection caption above every frame (real data only: Coty's own pieces say MR. TOASTY, collected pieces say their collection and 'ARTIST NOT LISTED')
+    if(key==='sol'){ // artist / collection caption above every frame (real data only: own pieces carry their collection name e.g. SKULRZ WORLD / MESSED AND MIXED; collected pieces say their artist + collection, or 'ARTIST NOT LISTED')
       const own=!!it[9]||/^Mr\. ?Toasty/i.test(D0.creds[it[2]]||''),cn=D0.colls[it[1]],coll=cn&&cn!=='_no_collection'?cleanName(cn):'';
       const mm=/sol-([1-9A-HJ-NP-Za-km-z]{32,44})\./.exec(it[5]||'')||/item-details\/([1-9A-HJ-NP-Za-km-z]{32,44})/.exec(it[4]||''),ra=!own&&mm&&SOLART[mm[1]];
-      const up=x=>x.toUpperCase(),t1=own?'MR. TOASTY':ra?(ra[1]==='n'?up(ra[0]):ra[0]):(coll||'COLLECTED WORK').toUpperCase(),t2=own?(coll&&!/^mr\.?toasty/i.test(coll)?coll.toUpperCase():''):ra?(coll?coll.toUpperCase():''):'ARTIST NOT LISTED',lk=t1+'|'+t2;
+      const up=x=>x.toUpperCase(),t1=own?(SOL_OWN_TITLE[coll.toLowerCase()]||coll.toUpperCase()||'ORIGINAL'):ra?(ra[1]==='n'?up(ra[0]):ra[0]):(coll||'COLLECTED WORK').toUpperCase(),t2=own?'ORIGINAL · SOLANA':ra?(coll?coll.toUpperCase():''):'ARTIST NOT LISTED',lk=t1+'|'+t2;
       let lg=lblG.get(lk);if(!lg){lg={t1,t2,mats:[]};lblG.set(lk,lg);W.lblCount=(W.lblCount||0)+1}
       lg.mats.push(mxA(...at(0,hh/2+m+b+0.21,0.02).toArray(),1.7,0.32,1,s.ry));lg.own=own;W.lblOwn=(W.lblOwn||0)+(own?1:0);W.lblFallback=(W.lblFallback||0)+(own||ra?0:1);W.lblResolved=(W.lblResolved||0)+(ra?1:0)}
     fshadow.push(mxA(...at(0.02,-0.07,0.006).toArray(),ow+0.34,hh+2*m+2*b+0.4,1,s.ry));
@@ -1971,7 +2049,7 @@ function showRooms(){
   if(!world)return;resetInputs();unlockPtr();
   const W=world,cur=roomAt(P.x,P.z);
   $('rSw').innerHTML=['eth','tez','sol'].map(k=>`<button data-g="${k}" class="${k===W.key?'on':''}">${GAL[k].chain.toUpperCase()}</button>`).join('');
-  $('rList').innerHTML=W.rooms.map((r,i)=>`<button data-r="${i}" class="${i===cur?'cur':''}"><i>${String(i+1).padStart(2,'0')}</i><span>${esc(r.label)}${r.own?' · by Mr. Toasty':''}</span></button>`).join('');
+  $('rList').innerHTML=W.rooms.map((r,i)=>`<button data-r="${i}" class="${i===cur?'cur':''}"><i>${String(i+1).padStart(2,'0')}</i><span>${esc(r.label)}${r.own&&W.key!=='sol'?' · by Mr. Toasty':''}</span></button>`).join('');
   $('rooms').classList.remove('hide');
   const c=$('rList').querySelector('.cur');if(c)c.scrollIntoView({block:'center'});
 }
