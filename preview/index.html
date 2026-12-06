@@ -525,13 +525,10 @@ function layoutEth(G,th){
   L.boards.push({x:-NW/2+0.05,z:4.8,ry:Math.PI/2,y:3.5,w:7.4,h:5.0,kind:'dir'},{x:NW/2-0.05,z:4.8,ry:-Math.PI/2,y:3.5,w:7.4,h:5.0,kind:'welcome'});
   // props down the nave: columns, lanterns, runner, benches
   L.extra.nave={Ln,NW};
-  const doorZ=[...new Set(L.signs.map(s=>Math.round(s.z*20)/20))].sort((a,b)=>a-b);
-  const colZ=[];
-  if(doorZ.length){if(doorZ[0]-L0>5)colZ.push((L0+doorZ[0])/2);
-    for(let i=0;i<doorZ.length-1;i++){const gap=doorZ[i+1]-doorZ[i];if(gap>6.5)colZ.push((doorZ[i]+doorZ[i+1])/2)}
-    if(Ln-3-doorZ[doorZ.length-1]>5)colZ.push((doorZ[doorZ.length-1]+Ln-3)/2)}
-  else{for(let z=L0-1;z<Ln-3;z+=9)colZ.push(z)}
-  for(const z of colZ){L.props.push({k:'col',x:-4.6,z},{k:'col',x:4.6,z})}
+  // pillars flank every nave doorway: one each side of the door, in line with the wall (not mid-floor), so the nave reads as a proper colonnade
+  for(const sd of [-1,1]){
+    const zs=[...new Set(L.signs.filter(s=>Math.abs(Math.abs(s.x)-NW/2)<0.5&&Math.sign(s.x)===sd).map(s=>Math.round(s.z*20)/20))].sort((a,b)=>a-b);
+    for(const z of zs){for(const q of [-1,1])L.props.push({k:'col',x:sd*(NW/2-0.62),z:z+q*(DW/2+1.4)})}}
   for(let z=L0-1;z<Ln-3;z+=9)L.lights.push({x:0,z:z+4.5,y:H-2.4})
   for(let z=L0+8;z<Ln-6;z+=27){L.benches.push({x:0,z,a:0});L.walls.push({cx:0,cz:z,hx:1.2,hz:0.35,a:0,y0:0,y1:0,solid:true,noRender:true,bench:true})}
   for(const r of L.rooms)if(r.art)L.lights.push({x:r.rect.x,z:r.rect.z,y:H-2.4});
@@ -642,7 +639,7 @@ function layoutSol(G,th){
   L.exit={x:wx0+0.04,z:zmid,ry:Math.PI/2,nx:1,nz:0};
   L.boards.push({x:x0-BW/2-T/2-0.04,z:z1,ry:-Math.PI/2,y:3.6,w:8.4,h:6.2,kind:'dir'},{x:x0-BW/2-T/2-0.04,z:z2,ry:-Math.PI/2,y:3.6,w:8.4,h:6.2,kind:'welcome'});
   // crates on the dock
-  for(let i=0;i<9;i++){const cx=wx0+8+rnd()*(DOCK-6),cz=zMin+3+rnd()*(zMax-zMin-6);if(Math.abs(cz-zmid)<5)continue;L.props.push({k:'crate',x:cx,z:cz,s:1+rnd()*0.9,a:rnd()*3});}
+  for(let i=0;i<9;i++){const cx=wx0+8+rnd()*(DOCK-6),cz=zMin+3+rnd()*(zMax-zMin-6);if(Math.abs(cz-zmid)<5)continue;const cs=1+rnd()*0.9,ca=rnd()*3;if(L.props.some(q=>q.k==='crate'&&Math.hypot(q.x-cx,q.z-cz)<(q.s+cs)*0.9+0.7))continue;L.props.push({k:'crate',x:cx,z:cz,s:cs,a:ca});}
   L.extra.sol={rows,z1,z2,z3,z4,AIS,BD,x0,pitch,NR,xMin,xMax,wx0,zMin,zMax};
   clampPlates(L,th);
   L.bounds={x0:wx0,x1:xMax,z0:zMin,z1:zMax};L.nArtist=G.groups.filter(g=>g.kind!=='shared').length;
@@ -802,7 +799,8 @@ const STAT={ // model file, height (m), yaw fix, plinth kind; models face +z so 
   venus:{m:'venus',h:2.05,pl:'fig'},dory:{m:'doryphoros',h:2.1,pl:'fig'},apollo:{m:'apollo',h:2.2,pl:'fig'},disco:{m:'discobolus',h:1.95,yaw:Math.PI/2,pl:'disco'},
   bustA:{m:'aurelius',h:.8,pl:'bust'},bustD:{m:'david_head',h:.74,pl:'bust'},bustM:{m:'marble_bust_01',h:.82,pl:'bust',native:1},horse:{m:'horse_statue_01',h:1.45,pl:'horse',native:1},
   figW:{m:'doryphoros',h:2.1,pl:'fig'},venW:{m:'venus',h:2.05,pl:'fig'},bustW:{m:'david_head',h:.74,pl:'bust'},bustW2:{m:'aurelius',h:.8,pl:'bust'},
-  figR:{m:'discobolus',h:1.95,yaw:Math.PI/2,pl:'disco'},bustG:{m:'marble_bust_01',h:.82,pl:'bust'},horseR:{m:'horse_statue_01',h:1.45,pl:'horse'},apoR:{m:'apollo',h:2.2,pl:'fig'}};
+  figR:{m:'discobolus',h:1.95,yaw:Math.PI/2,pl:'disco'},bustG:{m:'marble_bust_01',h:.82,pl:'bust'},horseR:{m:'horse_statue_01',h:1.45,pl:'horse'},apoR:{m:'apollo',h:2.2,pl:'fig'},
+  figS:{m:'doryphoros',h:2.1,pl:'fig'},venS:{m:'venus',h:2.05,pl:'fig'},bustS:{m:'aurelius',h:.8,pl:'bust'},bustS2:{m:'david_head',h:.74,pl:'bust'}}; // *S = extra industrial-hall statues so neighbours are never twins
 const PLH={fig:.85,disco:.8,bust:1.32,horse:1.0};
 const _mcache={};let _gltf=null;
 function deq(geo){for(const k of Object.keys(geo.attributes)){const a=geo.attributes[k];if(a.isInterleavedBufferAttribute||!(a.array instanceof Float32Array)){const n=a.count,s=a.itemSize,f=new Float32Array(n*s);
@@ -867,7 +865,7 @@ const PROPS={
     k.add('marble',lathe([[0,0],[.37,0],[.44,.06],[.52,.16],[.54,.22],[0,.22]],48),0xffffff,0,3.88,0);
     k.add('marble',rbox(1.18,.2,1.18,.025,2),0xffffff,0,4.2,0);k.add('gold',rbox(1.2,.03,1.2,.01,1),0xffffff,0,4.32,0)},
   vitrine:vitrineK,plant:leafPlant,orb:orbK,
-  ring(k,T){const posts=[[-1.3,-1.3],[1.3,-1.3],[1.3,1.3],[-1.3,1.3]];
+  ring(k,T){const posts=[[-.95,-.95],[.95,-.95],[.95,.95],[-.95,.95]];
     for(const [x,z] of posts){k.add('gold',lathe([[0,0],[.19,0],[.19,.025],[.12,.06],[.05,.1],[.03,.16],[.03,.92],[.045,.95],[.045,.98],[0,.98]],28),0xffffff,x,0,z);k.add('gold',new THREE.SphereGeometry(.065,20,14),0xffffff,x,1.03,z)}
     for(let i=0;i<4;i++){const [ax,az]=posts[i],[bx,bz]=posts[(i+1)%4];const pts=[];for(let j=0;j<=8;j++){const t=j/8;pts.push([ax+(bx-ax)*t,.9-Math.sin(t*Math.PI)*.22,az+(bz-az)*t])}
       k.add('velvet',tube(pts,.026,24,8),0xffffff)}},
@@ -899,106 +897,129 @@ const PROPS={
   vitrine:vitrineK,orb:orbK,plant:leafPlant,
 };
 const PHALF={column:.6,vitrine:.5,plant:.47,orb:.36,ring:1.42,mono:.66,sphere:.52,torus:.95,knot:.75,skull:.52,neon:.6,barrels:.95,crates:.9,
-  venus:.52,dory:.52,apollo:.52,disco:.64,bustA:.33,bustD:.33,bustM:.33,horse:.78,figW:.52,venW:.52,bustW:.33,bustW2:.33,figR:.64,bustG:.33,horseR:.78,apoR:.52};
-const PTHEME={eth:['bustA','apollo','venus','disco','vitrine','bustM','column','dory','plant','horse','bustD','orb'],
+  venus:.52,dory:.52,apollo:.52,disco:.64,bustA:.33,bustD:.33,bustM:.33,horse:.78,figW:.52,venW:.52,bustW:.33,bustW2:.33,figR:.64,bustG:.33,horseR:.78,apoR:.52,figS:.52,venS:.52,bustS:.33,bustS2:.33};
+const PTHEME={eth:['bustA','apollo','venus','disco','vitrine','bustM','dory','plant','horse','bustD','orb'],
   tez:['mono','figW','sphere','bustW','torus','knot','vitrine','venW','plant','bustW2','orb'],
-  sol:['skull','figR','neon','bustG','barrels','crates','horseR','vitrine','apoR','orb','plant']};
+  sol:['skull','figR','neon','bustG','barrels','crates','horseR','vitrine','apoR','orb','plant','figS','venS','bustS','bustS2']};
 const PSTAT={skull:1,mono:0};for(const t in STAT)PSTAT[t]=1;
 
+// footprint that matches the plinth we draw (non-square plinths get an oriented box instead of a fat square)
+function pbox(t,ry){const st=STAT[t];if(st){const q=PL_SIZE[st.pl];if(q[0]!==q[1])return{hx:q[0]/2,hz:q[1]/2,a:ry}}const h=PHALF[t];return{hx:h,hz:h,a:0}}
+const RING_R=1.15;   // rope square around a showpiece (posts at +-0.95)
+const MODELOF=t=>STAT[t]?STAT[t].m:t;   // aliases (figW/dory, figR/disco ...) share one scan, so compare by model
 function placeProps(L,th,key){
   let ps=17+key.length;const pr=()=>{ps=(ps*16807)%2147483647;return (ps-1)/2147483646};
-  const out=[],types=PTHEME[key];
+  const out=[],types=PTHEME[key],placedM=[];   // placedM: where each model already stands (for the "no twins nearby" rule)
   const segDist=(px,pz,ax,az,bx,bz)=>{const vx=bx-ax,vz=bz-az,l2=vx*vx+vz*vz||1;let t=((px-ax)*vx+(pz-az)*vz)/l2;t=Math.max(0,Math.min(1,t));return Math.hypot(px-(ax+vx*t),pz-(az+vz*t))};
   const sp=L.spawn,ex=L.exit;
-  const pickType=(ri,i,area,used)=>{
-    let t=types[(ri*3+i*2+(key==='sol'?1:0))%types.length],g=0;
-    while(used.includes(t)&&g++<types.length)t=types[(types.indexOf(t)+1)%types.length];
-    if(t==='ring')t=types[0];return t};
+  // best-first list of types for a spot: farthest from the nearest statue of the same model wins; a model already in this room/zone is never repeated
+  const pickOrder=(cx,cz,usedM,needFig,only)=>{
+    const c=[];for(const t of (only||types)){const m=MODELOF(t);if(usedM.includes(m))continue;
+      if(needFig&&!(STAT[t]&&STAT[t].pl!=='bust'))continue;
+      let md=1e9,n=0;for(const q of placedM)if(q.m===m){n++;md=Math.min(md,Math.hypot(cx-q.x,cz-q.z))}
+      c.push({t,k:Math.min(md,90)+pr()*5-n*0.6})}
+    c.sort((a,b)=>b.k-a.k);return c.map(q=>q.t)};
+  const note=(t,x,z,room)=>placedM.push({m:MODELOF(t),x,z,room});
   const fillRoom=(r,N,ri)=>{
     const ch=r.ch,w=ch.w,d=ch.d,x0=ch.x-w/2,x1=ch.x+w/2,z0=ch.z-d/2,z1=ch.z+d/2;
     const open=ch.open||{};
-    const cen=[];
     const dcs=[];for(const dr of ch.doorList||[]){const si=dr.si;dcs.push(si.ax==='x'?[si.c+dr.o,si.fixed]:[si.fixed,si.c+dr.o])}
     const lanePts=dcs.slice();if(sp&&sp.x>x0&&sp.x<x1&&sp.z>z0&&sp.z<z1)lanePts.push([sp.x,sp.z]);
     const benches=(L.benches||[]).filter(b=>b.x>x0&&b.x<x1&&b.z>z0&&b.z<z1);
     const slots=ch.slots||[];
     const parts=(ch.partsUsed||[]).map(pc=>{const cx=ch.x+pc.x,cz=ch.z+pc.z,a=pc.a,al=[Math.cos(a),-Math.sin(a)];return[cx-al[0]*pc.len/2,cz-al[1]*pc.len/2,cx+al[0]*pc.len/2,cz+al[1]*pc.len/2]});
     const boards=(L.boards||[]).filter(b=>b.x>x0-1&&b.x<x1+1&&b.z>z0-1&&b.z<z1+1);
-    const valid=(x,z,R,Z,lat)=>{
-      const mar=R+0.55;
-      if(!open.W&&x-x0<mar)return false;if(!open.E&&x1-x<mar)return false;if(!open.S&&z-z0<mar)return false;if(!open.N&&z1-z<mar)return false;
+    // everything that is not about the walls (those are checked per orientation below)
+    const core=(x,z,R,Z,lat,ring)=>{
       const om=R+2.6;if((open.W&&x-x0<om)||(open.E&&x1-x<om)||(open.S&&z-z0<om)||(open.N&&z1-z<om))return false;
       for(const s of slots){const nx=Math.sin(s.ry),nz=Math.cos(s.ry),dx=x-s.x,dz=z-s.z,dep=dx*nx+dz*nz,la=dx*nz-dz*nx;
         if(dep>-0.4&&dep<Z+R&&Math.abs(la)<lat+R*0.5)return false}
-      for(const q of parts)if(segDist(x,z,q[0],q[1],q[2],q[3])<R+0.9)return false;
+      for(const q of parts)if(segDist(x,z,q[0],q[1],q[2],q[3])<R+1.5)return false;
       for(const b of benches)if(Math.hypot(x-b.x,z-b.z)<R+2.0)return false;
       for(const c of dcs)if(Math.hypot(x-c[0],z-c[1])<R+3.2)return false;
-      for(let i=0;i<lanePts.length;i++)for(let j=i+1;j<lanePts.length;j++)if(segDist(x,z,lanePts[i][0],lanePts[i][1],lanePts[j][0],lanePts[j][1])<R+1.7)return false;
+      if(!ring)for(let i=0;i<lanePts.length;i++)for(let j=i+1;j<lanePts.length;j++)if(segDist(x,z,lanePts[i][0],lanePts[i][1],lanePts[j][0],lanePts[j][1])<R+1.7)return false; // (a roped showpiece sits mid-room; the walkway goes round it)
       if(sp&&Math.hypot(x-sp.x,z-sp.z)<R+3.4)return false;
       if(r.ex!==undefined&&r.yaw!==undefined){const ax=r.ex,az=r.ez,bx=ax-Math.sin(r.yaw)*4.8,bz=az-Math.cos(r.yaw)*4.8;if(segDist(x,z,ax,az,bx,bz)<R+1.1)return false} // keep the 'jump to room' view clear
       if(ex&&Math.hypot(x-ex.x,z-ex.z)<R+3.2)return false;
       for(const b of boards){const nx=Math.sin(b.ry),nz=Math.cos(b.ry),dx=x-b.x,dz=z-b.z,dep=dx*nx+dz*nz,la=dx*nz-dz*nx;if(dep>-0.5&&dep<3.4+R&&Math.abs(la)<b.w/2+0.6+R)return false}
       for(const o of out)if(Math.hypot(x-o.x,z-o.z)<R+o.R+1.6)return false;
       return true};
-    const cornerD=(x,z)=>Math.min(Math.hypot(x-x0,z-z0),Math.hypot(x-x1,z-z0),Math.hypot(x-x0,z-z1),Math.hypot(x-x1,z-z1));
-    const wallD=(x,z)=>Math.min(x-x0,x1-x,z-z0,z1-z);
+    // wall rule: a prop either sits flush against a wall (5-30 cm) or leaves a proper 1.5 m walkway - never a 40 cm crack nobody can use
+    const FACE=T/2,wallGaps=(x,z,ax,az)=>{const g=[];if(!open.W)g.push(x-x0-FACE-ax);if(!open.E)g.push(x1-x-FACE-ax);if(!open.S)g.push(z-z0-FACE-az);if(!open.N)g.push(z1-z-FACE-az);return g};
+    const cardinal={W:-Math.PI/2,E:Math.PI/2,S:Math.PI,N:0};   // yaw that makes a statue face away from that wall
+    const oriented=(x,z,type,ring,WG)=>{
+      const near=[];if(!open.W)near.push(['W',x-x0]);if(!open.E)near.push(['E',x1-x]);if(!open.S)near.push(['S',z-z0]);if(!open.N)near.push(['N',z1-z]);
+      near.sort((a,b)=>a[1]-b[1]);
+      const cand=[];
+      if(!ring&&near.length&&near[0][1]<1.6){ // by a wall: square to it (corner: diagonal into the room), never at a random angle
+        if(near.length>1&&near[1][1]<1.6){const fx=ch.x>x?1:-1,fz=ch.z>z?1:-1;cand.push(Math.atan2(-fx,-fz))}
+        cand.push(cardinal[near[0][0]])}
+      else cand.push(r.ex!==undefined?Math.atan2(-(r.ex-x),-(r.ez-z)):Math.atan2(-(ch.x-x),-(ch.z-z))); // free-standing: faces the way in
+      for(const ry of cand){
+        const bx=ring?{hx:RING_R,hz:RING_R,a:0}:pbox(type,ry),c=Math.abs(Math.cos(ry)),s=Math.abs(Math.sin(ry));
+        const ax=ring?RING_R:(bx.a?c*bx.hx+s*bx.hz:bx.hx),az=ring?RING_R:(bx.a?s*bx.hx+c*bx.hz:bx.hz);
+        const g=wallGaps(x,z,ax,az);let flush=0,ok=true;
+        for(const v of g){if(v>=0.05&&v<=0.3)flush++;else if(v<WG){ok=false;break}}
+        if(ok)return{ry,bx,flush}}
+      return null};
     const used=[];let got=0;
-    const passes=[[3.4,1.5],[2.8,1.35],[2.3,1.15],[1.9,0.95]];
-    for(const [Z,lat] of passes){
+    // [art-view depth, art-view half-width, free walkway]  (never below 2.4 m of clear floor in front of a painting)
+    const passes=[[3.4,1.5,1.5],[2.8,1.35,1.5],[2.4,1.2,1.5],[2.4,1.2,1.3]];
+    for(const [Z,lat,WG] of passes){
       while(got<N){
-        const type=pickType(ri,got,w*d,used),R=PHALF[type];
-        let best=null,bs=-1e9;
-        for(let x=x0+1;x<x1;x+=0.5)for(let z=z0+1;z<z1;z+=0.5){
-          if(!valid(x,z,R,Z,lat))continue;
-          let sc=-wallD(x,z)*0.35-cornerD(x,z)*0.15;
-          let md=1e9;for(const o of out)if(o.room===ri)md=Math.min(md,Math.hypot(x-o.x,z-o.z));
-          if(md<1e8)sc+=Math.min(md,9)*1.0;
-          sc+=pr()*0.4;
-          if(sc>bs){bs=sc;best=[x,z]}
-        }
-        if(!best)break;
-        // face the room centre
-        const dx=ch.x-best[0],dz=ch.z-best[1];
-        let ry=PSTAT[type]?Math.atan2(-dx,-dz):pr()*Math.PI*2;
-        let hx=PHALF[type],hz=hx;
-        if(type==='ribbon'){ry=pr()<.5?0:Math.PI/2;if(ry>0){hx=.55;hz=1.35}else{hx=1.35;hz=.55}}
-        out.push({t:type,x:best[0],z:best[1],ry,R,hx,hz,room:ri});used.push(type);got++;
-        if(key==='eth'&&w*d>230&&got===1&&STAT[type]&&STAT[type].pl!=='bust'){
-          // roped-off showpiece: stanchions around the statue
-          out[out.length-1].ring=true;out[out.length-1].hx=out[out.length-1].hz=1.42;out[out.length-1].R=1.42;
-        }
-      }
-      if(got>=N)break;
-    }
-    return got;
-  };
+        const big=key==='eth'&&w*d>230&&got===0;
+        const tries=[];if(big)for(const t of pickOrder(ch.x,ch.z,used,true))tries.push([t,true]);
+        for(const t of pickOrder(ch.x,ch.z,used,false))tries.push([t,false]);
+        let done=false;
+        for(const [type,ring] of tries){
+          const R=ring?RING_R:PHALF[type];let best=null,bs=-1e9;
+          for(let x=x0+1;x<x1;x+=0.5)for(let z=z0+1;z<z1;z+=0.5){
+            if(!core(x,z,R,Z,lat,ring))continue;
+            const o=oriented(x,z,type,ring,WG);if(!o)continue;
+            let sc=o.flush*1.6+(o.flush>1?1.2:0);
+            let md=1e9;for(const q of out)if(q.room===ri)md=Math.min(md,Math.hypot(x-q.x,z-q.z));
+            if(md<1e8)sc+=Math.min(md,9)*1.0;
+            sc+=pr()*0.4;
+            if(sc>bs){bs=sc;best={x,z,o}}
+          }
+          if(!best)continue;
+          const {x,z,o}=best,hh=ring?RING_R:null;
+          out.push({t:type,x,z,ry:ring?o.ry:(PSTAT[type]?o.ry:pr()*Math.PI*2),R,hx:ring?hh:o.bx.hx,hz:ring?hh:o.bx.hz,a:ring?0:(PSTAT[type]?o.bx.a:0),room:ri,ring});
+          used.push(MODELOF(type));note(type,x,z,ri);got++;done=true;break}
+        if(!done)break}
+      if(got>=N)break}
+    if(got<N)console.warn('props: room',ri,'only fits',got,'of',N);
+    return got};
   L.rooms.forEach((r,ri)=>{
     if(!r.ch||!(r.art||r.label==='Entrance'))return;
     const area=r.ch.w*r.ch.d,N=r.label==='Entrance'?3:(area<150?2:area<230?3:4);
-    fillRoom(r,N,ri);
-  });
+    fillRoom(r,N,ri)});
   // ----- halls -----
-  if(key==='eth'&&L.extra.nave){const {Ln,NW}=L.extra.nave;const rx=NW/2-1.2;
-    const dz=[...new Set(L.signs.filter(s=>Math.abs(Math.abs(s.x)-NW/2)<0.5).map(s=>s.z))];
-    const colz=L.props.filter(p=>p.k==='col').map(p=>p.z);
-    let last={L:-99,R:-99},ti=0;
-    for(let z=11;z<Ln-4;z+=0.5){
-      for(const sd of [-1,1]){
-        const sk=sd<0?'L':'R';if(z-last[sk]<9.5+(sd<0?0:4.7))continue;
-        if(dz.some(q=>Math.abs(z-q)<4.3))continue;if(colz.some(q=>Math.abs(z-q)<2.3))continue;
-        const t=['bustA','apollo','venus','disco','vitrine','plant','bustM','dory','horse','bustD','plant','orb'][ti++%12];
-        out.push({t,x:sd*rx,z,ry:Math.atan2(sd,0),R:PHALF[t],hx:PHALF[t],hz:PHALF[t],room:0});last[sk]=z}
-    }
+  if(key==='eth'&&L.extra.nave){const {Ln,NW}=L.extra.nave;
+    // one statue in the pier (wall section) between each pair of doorways, flush to the nave wall, between the doorway pillars
+    for(const sd of [-1,1]){
+      const zs=[...new Set(L.signs.filter(s=>Math.abs(Math.abs(s.x)-NW/2)<0.5&&Math.sign(s.x)===sd).map(s=>Math.round(s.z*20)/20))].sort((a,b)=>a-b);
+      const spans=[];for(let i=0;i<zs.length-1;i++)spans.push([zs[i]+4.2,zs[i+1]-4.2]);
+      if(zs.length)spans.push([zs[zs.length-1]+4.2,Ln-1.5]);
+      for(const [a,b] of spans){if(b-a<3.6)continue;
+        const z=(a+b)/2,ry=Math.atan2(sd,0);
+        const only=types.filter(t=>STAT[t]||t==='vitrine'||t==='orb'||t==='plant');
+        const t=pickOrder(sd*5.8,z,[],false,only)[0];const bb=pbox(t,ry);
+        // axis-aligned extent toward the wall (ry is a cardinal turn here): horse/disco plinths lie long-side along the wall
+        const ext=bb.a?bb.hz:bb.hx,x=sd*(NW/2-0.15-ext);
+        out.push({t,x,z,ry,R:PHALF[t],hx:bb.hx,hz:bb.hz,a:bb.a,room:0});note(t,x,z,0)}}
   }
   if(key==='tez'){/* corridors are narrow: nothing */}
   if(key==='sol'&&L.extra.sol){const s=L.extra.sol,zmid=s.z1+s.BD/2+s.AIS/2;
     const dock=L.rooms[0].rect,dx0=dock.x-dock.w/2;
     const dp=[['skull',dx0+5,zmid+10],['bustG',dx0+6,zmid-10],['neon',dx0+12.5,zmid-8.5],['barrels',dx0+12,zmid+9],['vitrine',dx0+3.2,zmid-4.2],['plant',dx0+3.2,zmid+4.2]];
     const cr=L.props.filter(p=>p.k==='crate');
-    for(const [t,x,z] of dp){if(cr.some(c=>Math.hypot(c.x-x,c.z-z)<c.s*0.7+PHALF[t]+0.8))continue;out.push({t,x,z,ry:PSTAT[t]?-Math.PI/2:pr()*6.28,R:PHALF[t],hx:PHALF[t],hz:PHALF[t],room:0})}
-    const aisles=[zmid,(s.z3+s.z4)/2];let ti=0;
-    for(const az of aisles)for(let c=0;c<s.NR;c++){const x=s.x0+c*s.pitch+(c%2?5:-5),t=['neon','bustG','skull','figR','plant','vitrine','horseR','apoR'][ti++%8];
-      out.push({t,x,z:az,ry:PSTAT[t]?(c%2?Math.PI/2:-Math.PI/2):pr()*6.28,R:PHALF[t],hx:PHALF[t],hz:PHALF[t],room:0})}
+    for(const [t,x,z] of dp){if(cr.some(c=>Math.hypot(c.x-x,c.z-z)<c.s*0.7+PHALF[t]+0.8))continue;const ry=PSTAT[t]?-Math.PI/2:pr()*6.28,b=pbox(t,ry);out.push({t,x,z,ry,R:PHALF[t],hx:b.hx,hz:b.hz,a:PSTAT[t]?b.a:0,room:0});note(t,x,z,0)}
+    const aisles=[zmid,(s.z3+s.z4)/2];
+    for(const az of aisles)for(let c=0;c<s.NR;c++){const x=s.x0+c*s.pitch+(c%2?5:-5);
+      const used=[];for(const q of placedM)if(Math.hypot(q.x-x,q.z-az)<16)used.push(q.m);
+      const t=pickOrder(x,az,used,false)[0]||pickOrder(x,az,[],false)[0],ry=PSTAT[t]?(c%2?Math.PI/2:-Math.PI/2):pr()*6.28,b=pbox(t,ry);
+      out.push({t,x,z:az,ry,R:PHALF[t],hx:b.hx,hz:b.hz,a:PSTAT[t]?b.a:0,room:0});note(t,x,az,0)}
   }
   return out;
 }
@@ -1017,10 +1038,10 @@ function buildProps(W,L,th,key){
   // soft contact shadows under everything
   const bg=new THREE.PlaneGeometry(1,1);bg.rotateX(-Math.PI/2);const blobs=new THREE.InstancedMesh(bg,MT.blob,list.length+rings.length);let bi=0;
   for(const p of list){const r=STAT[p.t]?Math.max(...PL_SIZE[STAT[p.t].pl])*1.5:Math.min(2.6,p.R*2.6);Mx.compose(Vx.set(p.x,.012,p.z),Qx.identity(),Sx.set(r,1,r));blobs.setMatrixAt(bi++,Mx)}
-  for(const p of rings){Mx.compose(Vx.set(p.x,.011,p.z),Qx.identity(),Sx.set(3.6,1,3.6));blobs.setMatrixAt(bi++,Mx)}
+  for(const p of rings){Mx.compose(Vx.set(p.x,.011,p.z),Qx.identity(),Sx.set(3.0,1,3.0));blobs.setMatrixAt(bi++,Mx)}
   Sx.set(1,1,1);blobs.count=bi;blobs.frustumCulled=false;blobs.renderOrder=1;scene.add(blobs);
   // scanned statues: per type a hi + lo InstancedMesh, filled each few frames with what is near / in front
-  for(const p of list)W.boxes.push({cx:p.x,cz:p.z,hx:p.hx,hz:p.hz,a:0,r:Math.hypot(p.hx,p.hz)});
+  for(const p of list)W.boxes.push({cx:p.x,cz:p.z,hx:p.hx,hz:p.hz,a:p.a||0,r:Math.hypot(p.hx,p.hz)});
   W.statues=[];
   for(const t of types){if(!STAT[t])continue;const st=STAT[t],inst=list.filter(p=>p.t===t);
     const S={t,n:inst.length,x:inst.map(p=>p.x),z:inst.map(p=>p.z),mats:[],hi:null,lo:null};
@@ -2572,8 +2593,12 @@ function buildRadio(W){const L=W.L;let ri=W.rooms.findIndex(r=>r.own&&r.art);if(
   const r=W.rooms[ri],q=r.rect,cand=[];for(const sx of [-1,1])for(const sz of [-1,1])for(const ins of [1.7,2.4])cand.push([q.x+sx*(q.w/2-ins),q.z+sz*(q.d/2-ins)]);
   cand.push([q.x,q.z+q.d/4],[q.x,q.z-q.d/4]);
   const free=(x,z)=>{for(const b of W.boxes){const dx=x-b.cx,dz=z-b.cz;if(Math.abs(dx)<b.hx+b.r*0+.9&&Math.abs(dz)<b.hz+.9&&!b.a)return false;if(b.a&&Math.hypot(dx,dz)<b.r+.9)return false}
-    for(const p of W.pieces){if(Math.hypot(p.pos.x-x,p.pos.z-z)<1.6)return false}for(const p of (W.propList||[]))if(Math.hypot(p.x-x,p.z-z)<p.R+1.4)return false;
-    for(const dr of (r.ch.doorList||[])){const si=dr.si,c=si.ax==='x'?[si.c+dr.o,si.fixed]:[si.fixed,si.c+dr.o];if(Math.hypot(x-c[0],z-c[1])<3.4)return false}return true};
+    for(const p of W.pieces){if(Math.hypot(p.pos.x-x,p.pos.z-z)<1.6)return false}for(const p of (W.propList||[]))if(Math.hypot(p.x-x,p.z-z)<p.R+1.9)return false;
+    for(const dr of (r.ch.doorList||[])){const si=dr.si,c=si.ax==='x'?[si.c+dr.o,si.fixed]:[si.fixed,si.c+dr.o];if(Math.hypot(x-c[0],z-c[1])<3.4)return false}
+    for(const sl of (r.ch.slots||[])){const nx=Math.sin(sl.ry),nz=Math.cos(sl.ry),dx=x-sl.x,dz=z-sl.z,dep=dx*nx+dz*nz,la=dx*nz-dz*nx;if(dep>-0.4&&dep<2.9&&Math.abs(la)<1.6)return false} // never in front of a painting
+    return true};
+  for(const ins of [3.2,4]){for(const sx of [-1,1])for(const sz of [-1,1])cand.push([q.x+sx*(q.w/2-ins),q.z+sz*(q.d/2-ins)])}
+  for(let gx=q.x-q.w/2+2;gx<q.x+q.w/2-1.5;gx+=.5)for(let gz=q.z-q.d/2+2;gz<q.z+q.d/2-1.5;gz+=.5)cand.push([gx,gz]); // last resort: any clear spot
   const pt=cand.find(c=>free(c[0],c[1]));if(!pt)return;const [x,z]=pt,ry=Math.atan2(q.x-x,q.z-z);
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
   const SM=(c,r,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:r,metalness:0,envMap:envTex(),envMapIntensity:.4},o||{}));
