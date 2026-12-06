@@ -1921,21 +1921,37 @@ function loadTex(p){
   texLoader.load(W.items[p.k][5],t=>{
     if(world!==W){t.dispose();return}
     t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,MAXANI);t.minFilter=THREE.LinearMipmapLinearFilter;
-    p.mesh.material=new THREE.MeshBasicMaterial({map:t,fog:true,toneMapped:false});p.state=2;W.loading--;W.loaded++;
-  },undefined,()=>{if(world!==W)return;p.state=3;W.loading--;p.mesh.material=new THREE.MeshBasicMaterial({color:0x330000,toneMapped:false})});
+    const m=new THREE.MeshBasicMaterial({map:t,fog:true,toneMapped:false});if(p.vstate===2)p.still=m;else p.mesh.material=m;p.state=2;W.loading--;W.loaded++;
+  },undefined,()=>{if(world!==W)return;p.state=3;W.loading--;const m=new THREE.MeshBasicMaterial({color:0x330000,toneMapped:false});if(p.vstate===2)p.still=m;else p.mesh.material=m});
 }
 
 // ---------- animated paintings (video textures, only near / in view) ----------
-const MAXV=isTouch?4:8, VRAD=isTouch?11:15;
-const VP=[];let vBlocked=false,vLast=0;
+// Up to 6 (phone) / 12 (desktop) muted looping clips play at once, only for paintings near you and in view;
+// everything else shows its still poster. Clips live in a tiny on-screen host (not autoplay-attributed, not
+// offscreen) so mobile browsers don't pause them as "invisible"; the first tap/click blesses every pooled
+// <video> inside the gesture so Low Power Mode / in-app browsers can still play; failures and stalls retry.
+const MAXV=isTouch?6:12, VRAD=isTouch?14:18, VSTARTS=3, VSTALL=9000;
+const VPRIMER='v/_primer.mp4'; // 1.4 KB black frame, used only to bless <video> elements inside the first gesture
+const VP=[];let vBlocked=false,vLast=0,vPrimed=false,vToasted=false,vHost=null;
+const vFr=new THREE.Frustum(),vMat=new THREE.Matrix4();
+function vHostEl(){
+  if(!vHost){vHost=document.createElement('div');vHost.id='vhost';vHost.setAttribute('aria-hidden','true');
+    vHost.style.cssText='position:fixed;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;overflow:hidden;opacity:0.01;pointer-events:none;z-index:-1';
+    document.body.appendChild(vHost)}
+  return vHost;
+}
 function vMake(){
   const v=document.createElement('video');
-  v.muted=true;v.defaultMuted=true;v.loop=true;v.playsInline=true;v.autoplay=true;v.preload='auto';v.crossOrigin='anonymous';v.disablePictureInPicture=true;
-  v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');
-  v.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1';
-  document.body.appendChild(v);
+  v.muted=true;v.defaultMuted=true;v.loop=true;v.playsInline=true;v.preload='auto';v.crossOrigin='anonymous';v.disablePictureInPicture=true;
+  v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.setAttribute('disableremoteplayback','');
+  v.style.cssText='position:absolute;left:0;top:0;width:24px;height:24px;pointer-events:none';
+  vHostEl().appendChild(v);
   const tex=new THREE.VideoTexture(v);tex.colorSpace=THREE.SRGBColorSpace;tex.minFilter=THREE.LinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=false;
-  return {v,tex,mat:new THREE.MeshBasicMaterial({map:tex,fog:true,toneMapped:false}),p:null,gen:0};
+  const e={v,tex,mat:new THREE.MeshBasicMaterial({map:tex,fog:true,toneMapped:false}),p:null,gen:0,t0:0,kick:0};
+  // a browser may pause a clip on its own (tab switch, power saving); nudge it back while it's still wanted
+  v.addEventListener('pause',()=>{const p=e.p;if(!p||document.hidden||vBlocked)return;
+    setTimeout(()=>{if(e.p===p&&v.paused&&!document.hidden&&!vBlocked){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}},300)});
+  return e;
 }
 function vRelease(e){
   const p=e.p;e.gen++;
@@ -1945,43 +1961,66 @@ function vRelease(e){
   e.v.removeAttribute('src');try{e.v.load()}catch(_){}
 }
 function vReleaseAll(){for(const e of VP)if(e.p)vRelease(e)}
+function vRetry(e,p){ // transient network / decode hiccup: back off and try again, give up after 3 tries
+  p.vtry=(p.vtry||0)+1;if(p.vtry>=3)p.vfail=true;else p.vretry=performance.now()+2500*p.vtry;vRelease(e);
+}
 function vStart(e,p,W){
-  e.p=p;p.ve=e;p.vstate=1;const g=++e.gen,v=e.v;
-  const ok=()=>{if(e.gen!==g||e.p!==p||p.vstate!==1||world!==W)return;p.vstate=2;p.still=p.mesh.material;p.mesh.material=e.mat;p.vplayed=(p.vplayed||0)+1};
-  const fail=()=>{if(e.gen!==g)return;p.vfail=true;vRelease(e)};
+  e.p=p;p.ve=e;p.vstate=1;e.t0=performance.now();const g=++e.gen,v=e.v;
+  const ok=()=>{if(e.gen!==g||e.p!==p||p.vstate!==1||world!==W)return;p.vstate=2;p.still=p.mesh.material;p.mesh.material=e.mat;p.vplayed=(p.vplayed||0)+1;p.vtry=0};
+  const fail=()=>{if(e.gen!==g||e.p!==p)return;vRetry(e,p)};
   v.onerror=fail;
   v.src=p.vsrc;
   let shown=false;const show=()=>{if(shown)return;shown=true;ok()};
   if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(()=>show());
   v.onplaying=()=>{setTimeout(show,v.requestVideoFrameCallback?400:60)};
   const pr=v.play();
-  if(pr&&pr.catch)pr.catch(err=>{if(e.gen!==g)return;if(err&&err.name==='NotAllowedError'){vBlocked=true;p.vstate=0;vRelease(e)}else if(err&&err.name==='AbortError'){}else fail()});
+  if(pr&&pr.catch)pr.catch(err=>{if(e.gen!==g)return;if(err&&err.name==='NotAllowedError'){vBlocked=true;vPrimed=false;p.vstate=0;vRelease(e);vHint()}else if(err&&err.name==='AbortError'){}else fail()});
 }
+function vHint(){if(vToasted)return;vToasted=true;try{toast('TAP ANYWHERE TO ANIMATE THE ART')}catch(_){}}
 function updateVideos(now){
   if(now-vLast<150)return;vLast=now;
   const W=world;if(!W||!W.hasVid)return;
   const want=[];
   if(!document.hidden&&cardK<0&&!vBlocked){
     const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),R2=VRAD*VRAD;
+    camera.updateMatrixWorld();vMat.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);vFr.setFromProjectionMatrix(vMat);
     for(const p of W.pieces){
-      if(!p.vsrc||p.vfail||p.state!==2||p.d2>R2)continue;
+      if(!p.vsrc||p.vfail||p.d2>R2)continue; // clips don't wait for the still poster to load
+      if(p.vretry&&now<p.vretry&&!p.ve)continue;
       const dx=p.pos.x-P.x,dz=p.pos.z-P.z,d=Math.sqrt(p.d2)||1e-3;
       if(p.d2>9){if((dx*fx+dz*fz)/d<0.25)continue;if(-(dx*p.nrm.x+dz*p.nrm.z)<=0)continue}
-      want.push([p.d2*(p.ve?0.7:1),p]);
+      // on-screen paintings get the slots first; just-off-screen ones only fill spare slots (smooth turning)
+      const onScr=vFr.intersectsObject(p.mesh);
+      want.push([(onScr?p.d2:p.d2+900)*(p.ve?0.7:1),p]);
     }
     want.sort((a,b)=>a[0]-b[0]);want.length=Math.min(want.length,MAXV);
   }
   const set=new Set(want.map(w=>w[1]));
-  for(const e of VP)if(e.p&&!set.has(e.p))vRelease(e);
+  for(const e of VP){
+    if(!e.p)continue;
+    if(!set.has(e.p)){vRelease(e);continue}
+    if(e.p.vstate===1&&now-e.t0>VSTALL){vRetry(e,e.p);continue}           // stuck loading
+    if(e.v.paused&&e.p.vstate===2&&now-e.kick>1500){e.kick=now;const pr=e.v.play();if(pr&&pr.catch)pr.catch(()=>{})} // resume after tab switch etc.
+  }
   let starts=0;
   for(const [,p] of want){
-    if(p.ve||starts>=2)continue;
+    if(p.ve||starts>=VSTARTS)continue;
     let e=VP.find(x=>!x.p);if(!e&&VP.length<MAXV){e=vMake();VP.push(e)}
     if(!e)break;vStart(e,p,W);starts++;
   }
 }
-function vUnlock(){if(vBlocked){vBlocked=false;vLast=0}}
-['pointerdown','touchstart','keydown','click'].forEach(t=>addEventListener(t,vUnlock,{passive:true,capture:true}));
+// First gesture: fill the pool and play() every <video> synchronously inside the gesture (primer clip for idle
+// ones), which lifts per-element autoplay restrictions on iOS Low Power Mode and strict in-app browsers.
+function vUnlock(){
+  if(!vPrimed){vPrimed=true;
+    try{while(VP.length<MAXV)VP.push(vMake());
+      for(const e of VP){const v=e.v;
+        if(e.p){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}
+        else{v.src=VPRIMER;const pr=v.play();if(pr&&pr.then)pr.then(()=>{if(!e.p){v.pause();v.removeAttribute('src');v.load()}}).catch(()=>{})}}
+    }catch(_){}}
+  if(vBlocked){vBlocked=false;vLast=0}
+}
+['pointerdown','touchstart','touchend','keydown','click'].forEach(t=>addEventListener(t,vUnlock,{passive:true,capture:true}));
 document.addEventListener('visibilitychange',()=>{vLast=0});
 
 // ---------- picking ----------
@@ -2021,7 +2060,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 function activate(p){if(!p)return;if(p.special){p.act();return}if(p.exit)toOutside(world.key);else openCard(p.k)}
 // ---------- card ----------
 let cardK=-1;
-const GWS=['https://gateway.pinata.cloud/ipfs/','https://ipfs.io/ipfs/','https://dweb.link/ipfs/','https://w3s.link/ipfs/'];
+const GWS=['https://gateway.pinata.cloud/ipfs/','https://ipfs.filebase.io/ipfs/','https://ipfs.io/ipfs/','https://dweb.link/ipfs/','https://w3s.link/ipfs/'];
 function alts(u){const i=u.indexOf('/ipfs/');if(i<0)return[u];const p=u.slice(i+6);const out=[u];for(const g of GWS){const v=g+p;if(!out.includes(v))out.push(v)}return out}
 function mkLabel(u){if(/opensea/.test(u))return'View on OpenSea';if(/magiceden/.test(u))return'View on Magic Eden';if(/objkt/.test(u))return'View on objkt';if(/blockscout/.test(u))return'View on explorer';return'View listing'}
 let cardOrigin=-1,cardWasLocked=false;
