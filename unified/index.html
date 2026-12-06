@@ -3405,7 +3405,7 @@ addEventListener('pointerdown',e=>{dx0=e.clientX;dy0=e.clientY;t0=performance.no
 addEventListener('pointerup',e=>{if(Math.hypot(e.clientX-dx0,e.clientY-dy0)<10&&performance.now()-t0<500)wake()},true);
 addEventListener('keydown',e=>{if(!/^(Key[WASD]|Arrow|Shift)/.test(e.code))wake()},true);
 document.addEventListener('pointerlockchange',wake);
-setInterval(()=>{const idle=world&&!overlayOpen()&&cardK<0&&$('enter').classList.contains('hide')&&(touchMode||document.pointerLockElement)&&performance.now()-act>4500;
+setInterval(()=>{const idle=world&&!overlayOpen()&&cardK<0&&$('enter').classList.contains('hide')&&performance.now()-act>4500;
   if(idle&&!root.classList.contains('ttidle')){root.classList.add('ttidle');if(touchMode&&!told){told=true;toast('Tap the screen to bring the menu back')}}
   else if(!idle&&root.classList.contains('ttidle'))root.classList.remove('ttidle')},400);
 }
