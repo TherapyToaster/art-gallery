@@ -358,6 +358,7 @@ const isHexName=s=>/^0x[0-9a-f]{3,}…?[0-9a-f]*$/i.test(s||'');
 function buildGroups(key){
   const D0=DATA[key],items=D0.items,creds=D0.creds,colls=D0.colls;
   const MIN=3;
+  const xN=id=>{const X=(DATA._x||{})[id];return X&&X.n?Object.values(X.n).reduce((a,b)=>a+b,0):0};
   const rows=items.map((it,i)=>({it,i}));
   const cnt=new Map();           // named artist -> count (own counted separately)
   const isOwn=r=>!!r.it[9]||/^Mr\. ?Toasty/i.test(creds[r.it[2]]||'');
@@ -374,7 +375,7 @@ function buildGroups(key){
         get('own:'+t,{kind:'own',title:t,own:true}).rows.push(r)
       } else get('own',{kind:'own',title:'MR. TOASTY',own:true}).rows.push(r);
       continue}
-    if(r.it[12]){get('x:'+r.it[12],{kind:'multi',xid:r.it[12]}).rows.push(r);continue}
+    if(r.it[12]&&xN(r.it[12])>=MIN){get('x:'+r.it[12],{kind:'multi',xid:r.it[12]}).rows.push(r);continue}
     const c=creds[r.it[2]];
     if(c){ if(cnt.get(c)>=MIN)get('a:'+c,{kind:'artist',cred:c}).rows.push(r); else get('shared',{kind:'shared',title:'COLLECTED WORKS'}).rows.push(r); continue}
     const ci=r.it[1];
@@ -399,6 +400,7 @@ function buildGroups(key){
     if(g.kind==='multi'){const cr={ETH:0,BASE:1,RBH:2,OP:3,TEZ:4,SOL:5};g.rows.sort((a,b)=>(cr[CHAIN_TAG[a.it[3]]]??9)-(cr[CHAIN_TAG[b.it[3]]]??9)||a.it[1]-b.it[1]||a.i-b.i)}
     else if(g.kind==='shared')g.rows.sort((a,b)=>String(creds[a.it[2]]||'~').localeCompare(String(creds[b.it[2]]||'~'))||a.it[1]-b.it[1]||a.i-b.i);
     else g.rows.sort((a,b)=>a.it[1]-b.it[1]||a.i-b.i);
+    if(g.kind==='shared')for(const r of g.rows)r.kk=creds[r.it[2]]||('c:'+r.it[1]);
     g.n=g.rows.length;
   }
   const rank={own:0,multi:1,artist:2,collection:3,shared:4};
@@ -486,6 +488,10 @@ function chWalls(ch,th,H,list){
 }
 
 // ---------- layout helpers ----------
+function keyChunks(g,cap){const S=evenChunks(g.n,cap);if(g.kind!=='shared'||S.length<2)return S;
+  const kk=g.rows.map(r=>r.kk);let b=0;for(let i=0;i<S.length-1;i++){b+=S[i];if(kk[b-1]!==kk[b]){continue}
+    let best=null;for(let d=1;d<=4&&best===null;d++)for(const t of [b-d,b+d]){const a=S[i]+(t-b),c=S[i+1]-(t-b);if(t>0&&t<g.n&&a>=1&&c>=1&&a<=cap&&c<=cap&&kk[t-1]!==kk[t]){best=t;break}}
+    if(best!==null){S[i]+=best-b;S[i+1]-=best-b;b=best}}return S}
 function evenChunks(n,cap){const m=Math.max(1,Math.ceil(n/cap));const base=Math.floor(n/m),ex=n%m;return Array.from({length:m},(_,i)=>base+(i<ex?1:0))}
 function newLayout(th){return{th,rooms:[],walls:[],benches:[],slotOf:[],boards:[],signs:[],banners:[],lights:[],props:[],posts:[],trim:[],extra:{}}}
 function addRoom(L,spec,g,off,cnt,k,m,opt){
@@ -533,7 +539,7 @@ function layoutEth(G,th){
     const side=cum.L<=cum.R?'L':'R';
     const B=g.n<=8?12:g.n<=30?14:g.n<=80?16:20;
     const capFull=chSlots(mk(side,18,B,0,0,true),th).cap;
-    const sizes=evenChunks(g.n,capFull);
+    const sizes=keyChunks(g,capFull);
     const zc=cum[side]+T/2+B/2;cum[side]+=B+T;
     let xe=side==='L'?-(NW/2+T/2):(NW/2+T/2),off=0;
     sizes.forEach((c,k)=>{
@@ -593,7 +599,7 @@ function layoutTez(G,th){
   const capCell=chSlots({x:0,z:0,w:CW,d:CD,doors:{W:[{o:0,w:DW}],E:[{o:0,w:DW}]},entry:'W',cands},th).cap;
   // chain of cells: index 0 = lobby
   const cells=[{g:null}];
-  for(const g of G.groups){const sizes=evenChunks(g.n,capCell);let off=0;sizes.forEach((c,k)=>{cells.push({g,off,c,k,m:sizes.length});off+=c})}
+  for(const g of G.groups){const sizes=keyChunks(g,capCell);let off=0;sizes.forEach((c,k)=>{cells.push({g,off,c,k,m:sizes.length});off+=c})}
   const pos=i=>{const r=Math.floor(i/C);let c=i%C;if(r%2)c=C-1-c;return{r,c,x:c*px,z:r*pz}};
   const doorOff=i=>((i%3)-1)*1.8;
   cells.forEach((cl,i)=>{
@@ -648,7 +654,7 @@ function layoutSol(G,th){
   const mkBay=(open)=>({x:0,z:0,w:BW,d:BD,doors:{},open:{[open]:true},entry:open,cands:cands.map(c=>Object.assign({},c,{z:open==='N'?-BD/2+4+T/2:BD/2-4-T/2}))});
   const capBay=chSlots(mkBay('N'),th).cap;
   const bays=[];
-  for(const g of G.groups){const sizes=evenChunks(g.n,capBay);let off=0;sizes.forEach((c,k)=>{bays.push({g,off,c,k,m:sizes.length});off+=c})}
+  for(const g of G.groups){const sizes=keyChunks(g,capBay);let off=0;sizes.forEach((c,k)=>{bays.push({g,off,c,k,m:sizes.length});off+=c})}
   const nb=bays.length,NR=Math.max(3,Math.ceil(nb/4)),pitch=BW+T;
   const x0=0;
   // rows: R1 open N (aisle A1 on its north), R2 open S, R3 open N (back to back with R2), R4 open S
@@ -1066,7 +1072,7 @@ function placeProps(L,th,key){
       out.push({t,x,z:az,ry,R:PHALF[t],hx:b.hx,hz:b.hz,a:PSTAT[t]?b.a:0,room:0});note(t,x,az,0)}
   }
   if(UNI.on){const zs=[];for(const r of L.rooms)for(const s of (r.ch&&r.ch.slots)||[])zs.push(s);
-    for(let i=out.length-1;i>=0;i--){const p=out[i],R=p.R||0.5;if(zs.some(s=>{const nx=Math.sin(s.ry),nz=Math.cos(s.ry),u=(p.x-s.x)*nz-(p.z-s.z)*nx,v=(p.x-s.x)*nx+(p.z-s.z)*nz,hw=(s.w||1.6)/2+0.3;return Math.abs(u)<hw+R&&v>-R&&v<2.2+R})){out.splice(i,1)}}
+    for(let i=out.length-1;i>=0;i--){const p=out[i],R=p.R||0.5;if(zs.some(s=>{const nx=Math.sin(s.ry),nz=Math.cos(s.ry),u=(p.x-s.x)*nz-(p.z-s.z)*nx,v=(p.x-s.x)*nx+(p.z-s.z)*nz,hw=Math.max(s.w||0,2.5)/2+0.3;return Math.abs(u)<hw+R&&v>-R&&v<2.2+R})){out.splice(i,1)}}
     const keptS=[];for(let i=0;i<out.length;i++){const p=out[i];if(!STAT[p.t])continue;const m=MODELOF(p.t);if(keptS.some(q=>q.m===m&&Math.hypot(q.x-p.x,q.z-p.z)<15)){out.splice(i,1);i--;continue}keptS.push({m,x:p.x,z:p.z})}}
   return out;
 }
@@ -1843,7 +1849,7 @@ function buildWorld(key){
     bars[si].push(mxA(...at(0,hh/2+m+b/2,d/2+0.005).toArray(),ow,b,d,s.ry),mxA(...at(0,-(hh/2+m+b/2),d/2+0.005).toArray(),ow,b,d,s.ry),
       mxA(...at(-(w/2+m+b/2),0,d/2+0.005).toArray(),b,hh+2*m,d,s.ry),mxA(...at(w/2+m+b/2,0,d/2+0.005).toArray(),b,hh+2*m,d,s.ry));
     mats[si].push(mxA(...at(0,0,0.03).toArray(),w+2*m,hh+2*m,0.05,s.ry));
-    if(it[12]&&key!=='sol'){const tg=CHAIN_TAG[it[3]]||String(it[3]||'').toUpperCase(),cn=D0.colls[it[1]],coll=cn&&cn!=='_no_collection'?cleanName(cn).toUpperCase():'',t1=(CHAIN_LONG[tg]||tg),t2=coll,lk='x|'+t1+'|'+t2;
+    if((it[12]||(key==='eth'&&it[3]&&it[3]!=='Ethereum'))&&key!=='sol'){const tg=CHAIN_TAG[it[3]]||String(it[3]||'').toUpperCase(),cn=D0.colls[it[1]],coll=cn&&cn!=='_no_collection'?cleanName(cn).toUpperCase():'',t1=(CHAIN_LONG[tg]||tg),t2=coll,lk='x|'+t1+'|'+t2;
       let lg=lblG.get(lk);if(!lg){lg={t1,t2,mats:[],col:CHAIN_COL[tg]||'#FFD400'};lblG.set(lk,lg);W.lblCount=(W.lblCount||0)+1}
       lg.mats.push(mxA(...at(0,hh/2+m+b+0.21,0.02).toArray(),1.7,0.32,1,s.ry));W.chainTags=(W.chainTags||0)+1}
     if(key==='sol'){ // artist / collection caption above every frame (real data only: own pieces carry their collection name e.g. SKULRZ WORLD / MESSED AND MIXED; collected pieces say their artist + collection, or 'ARTIST NOT LISTED')
