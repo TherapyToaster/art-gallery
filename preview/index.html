@@ -239,6 +239,7 @@ body.touring #prompt,body.touring #tview{display:none!important}
 <script type="module">
 import * as THREE from './lib/three-0.170.0.module.min.js';
 import {GLTFLoader,MeshoptDecoder,RoomEnvironment} from './lib/three-addons-0.170.0.min.js';
+import {initExterior} from './exterior-fx.js?v=1'; // exterior graphics: sky, day/night, weather
 
 const GAL={
   eth:{name:'The Glitch Chamber',chain:'Ethereum',ac:'#9b5cff',wall:0x0d0a14,floor:0x07060a,sky:'Ethereum · Base · Robinhood Chain · Optimism'},
@@ -2580,6 +2581,7 @@ function outTick(dt,now){
     if(e>=1){const k=T.k;OUT.trans=null;enterGallery(k);return}}
   else if(OUT.fadeIn!==undefined&&OUT.fadeIn<1){OUT.fadeIn+=dt/0.5;$('fade').style.opacity=Math.max(0,1-OUT.fadeIn)}
   camera.position.set(cx,cy,cz);camera.lookAt(lx,ly,lz);camera.rotation.y+=yaw;
+  if(EXT)try{EXT.tick(dt)}catch(e){if(!outTick.err){outTick.err=1;console.warn('exterior-fx',e)}}
   renderer.render(outScene,camera);
 }
 // input on the street
@@ -2626,7 +2628,7 @@ const TOD_K={
   dusk:{top:0x1b1f4a,bot:0xd36a5a,tint:0xd8c4e4,hm:.83,dl:0xff9070,dm:.78,st:.4,ex:.95,pool:0xd07070,pk:.06}};
 const TOD_F=[[0,'night'],[5.2,'night'],[6.6,'dawn'],[8,'day'],[16.4,'day'],[17.8,'golden'],[19.3,'dusk'],[20.4,'night'],[24,'night']];
 const TOD_FIX={night:23,dawn:6.6,day:12.5,golden:17.8,dusk:19.3,noon:12.5,sunset:17.8,sunrise:6.6};
-function nyHour(){const o=qs.get('tod');if(o){if(TOD_FIX[o]!=null)return TOD_FIX[o];const m=/^(\d{1,2})(?::(\d\d))?$/.exec(o);if(m)return (+m[1]%24)+(+(m[2]||0))/60}
+function nyHour(){if(window.__ttClock)return window.__ttClock();const o=qs.get('tod');if(o){if(TOD_FIX[o]!=null)return TOD_FIX[o];const m=/^(\d{1,2})(?::(\d\d))?$/.exec(o);if(m)return (+m[1]%24)+(+(m[2]||0))/60}
   try{const p=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date());const g=t=>+(p.find(x=>x.type===t)||{value:0}).value;return (g('hour')%24)+g('minute')/60}catch(e){const d=new Date();return d.getHours()+d.getMinutes()/60}}
 function todState(h){let i=0;while(i<TOD_F.length-2&&TOD_F[i+1][0]<=h)i++;const a=TOD_F[i],b=TOD_F[i+1],u=Math.max(0,Math.min(1,(h-a[0])/((b[0]-a[0])||1))),A=TOD_K[a[1]],B=TOD_K[b[1]];
   const C=(x,y)=>new THREE.Color(x).lerp(new THREE.Color(y),u),N=(x,y)=>x+(y-x)*u;
@@ -2639,6 +2641,7 @@ function drawSky(W,s){const c=W.skyCv;if(!c)return;const g=c.getContext('2d'),w=
     if(s.st>.5){g.save();g.shadowColor='rgba(220,230,255,.9)';g.shadowBlur=18;g.fillStyle='#eef2ff';g.beginPath();g.arc(w*.72,h*.3,13,0,7);g.fill();g.restore();g.fillStyle='#'+s.top.getHexString();g.beginPath();g.arc(w*.72+6,h*.3-4,11,0,7);g.fill()}}
   else{const sun=g.createRadialGradient(w*.3,h*.25,2,w*.3,h*.25,w*.45);sun.addColorStop(0,'rgba(255,250,230,.75)');sun.addColorStop(1,'rgba(255,250,230,0)');g.fillStyle=sun;g.fillRect(0,0,w,h);
     g.fillStyle='rgba(255,255,255,.22)';for(let i=0;i<5;i++){g.beginPath();g.ellipse(30+i*52,40+((i*37)%60),38,10,0,0,7);g.fill()}}
+  if(window.__ttWx)try{window.__ttWx.draw(g,w,h)}catch(e){}
   g.fillStyle='#101012';g.fillRect(0,0,w,6);g.fillRect(0,h-6,w,6);g.fillRect(0,0,6,h);g.fillRect(w-6,0,6,h);g.fillRect(w/2-3,0,6,h);g.fillRect(0,h/2-3,w,6); // mullions
   W.skyMat.map.needsUpdate=true}
 function todBuild(W,key,th){
@@ -2654,11 +2657,11 @@ function todBuild(W,key,th){
   W.poolMat=new THREE.MeshBasicMaterial({map:texPool(),color:0xffffff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
   addIM(fl,W.poolMat,pools);
   W.todT=0;W.todS=null;todApply(W,true)}
-function todApply(W,force){const h=nyHour();if(!force&&W.todS&&Math.abs(W.todS.h-h)<0.05)return;const s=todState(h);W.todS=s;
-  W.hemi.color.copy(W.hemiBase.c).multiply(s.tint);W.hemi.intensity=W.hemiBase.i*s.hm;W.dl.color.copy(s.dl);W.dl.intensity=W.dlBase*s.dm;
+function todApply(W,force){const h=nyHour(),wx=window.__ttWx;if(!force&&W.todS&&Math.abs(W.todS.h-h)<0.05&&(!wx||W.wxV===wx.v))return;const s=todState(h);W.todS=s;W.wxV=wx&&wx.v;
+  W.hemi.color.copy(W.hemiBase.c).multiply(s.tint);W.hemi.intensity=W.hemiBase.i*s.hm*(wx?1-.16*wx.dark:1);W.dl.color.copy(s.dl);W.dl.intensity=W.dlBase*s.dm;
   const el=Math.max(.15,Math.sin(Math.PI*Math.max(0,Math.min(1,(h-6)/14))));W.dl.position.set(6*Math.cos(h/24*Math.PI*2),10*el,4);
   renderer.toneMappingExposure=W.exBase*s.ex;W.poolMat.color.copy(s.pool).multiplyScalar(s.pk);drawSky(W,s);
-  const ic={night:'☾ NIGHT',dawn:'◒ DAWN',day:'☀ DAY',golden:'◓ GOLDEN HOUR',dusk:'◑ DUSK'}[s.name]||'';const e=$('todtag');if(e){e.textContent=ic;e.title='Lighting follows the time in New York'}}
+  const ic={night:'☾ NIGHT',dawn:'◒ DAWN',day:'☀ DAY',golden:'◓ GOLDEN HOUR',dusk:'◑ DUSK'}[s.name]||'';const e=$('todtag');if(e){e.textContent=ic;e.title=window.__ttClock?'Lighting follows the day / night cycle outside':'Lighting follows the time in New York'}}
 // ---------------------------------------------------------------- sound
 const SND={ac:null,on:LS.get('mute','0')!=='1',master:null,lastStep:0,tone:null,radio:null,rT:0,want:false};
 const RADIO={title:'Four Handles, One Toaster',by:'TherapyToaster',suno:'https://suno.com/s/g3ykcyEDp2bI0wgl',
@@ -2980,7 +2983,7 @@ function featTick(dt,now,frozen){try{featTick0(dt,now,frozen)}catch(e){if(!featT
 function featTick0(dt,now,frozen){const W=world;
   SECRET.inside=secretInside();if(SECRET.inside&&!SECRET.was){if(!SECRET.found){SECRET.found=true;toast('▒ NO SIGNAL ROOM ▒')}sndGlitch()}SECRET.was=SECRET.inside;
   if(W.secretHint)W.secretHint.material.opacity=.35+.65*(Math.sin(now/180)>.6?1:.4+.3*Math.random());
-  if((W.todT-=dt)<=0){W.todT=20;todApply(W)}
+  if((W.todT-=dt)<=0){W.todT=window.__ttClock?6:20;todApply(W)}
   rtTick(dt,now);sndTick(dt)}
 function featIdle(){try{featIdle0()}catch(e){}}
 function featIdle0(){tourStop();rtTick(0,performance.now());sndTick(0)}
@@ -3024,6 +3027,7 @@ requestAnimationFrame(tick);
 $('lbar').style.width='100%';
 await Promise.all([document.fonts.load('64px Anton'),document.fonts.load('700 26px "Space Mono"'),document.fonts.load('600 40px Cinzel')]).catch(()=>{});await document.fonts.ready.catch(()=>{});
 buildOutside();
+let EXT=null;try{EXT=initExterior({THREE,scene:outScene,OUT,renderer,camera,qs,isTouch,QHI,SND,nyHour,SHOT,MAXANI})}catch(e){console.warn('exterior-fx',e)}
 const extHint=()=>$('lhint').textContent=touchMode?'Tap a door to walk in · swipe to look along the street':'Click a door to walk in · move the mouse to look around · or press 1 / 2 / 3';extHint();window.__extHint=extHint;
 function setDbh(){document.documentElement.style.setProperty('--dbh',($('doors').offsetHeight||90)+'px')}setDbh();addEventListener('resize',setDbh);
 setTimeout(()=>$('load').classList.add('hide'),150);setTbh();
