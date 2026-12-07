@@ -2606,7 +2606,7 @@ NPC.fast=(sec,step=.033)=>{const n=Math.round(sec/step);for(let i=0;i<n;i++)npcT
 // ---------------------------------------------------------------- Toasty's Prize Floor doorway (2026-12-07 Coty: "a door way leading into my toastys prize floor")
 // Neon arcade door on the atrium's west wall, Prize Floor colours (#FFD400 + magenta glow + cyan fringe), EXIT-scale sign.
 // Walk in, click or tap to load the game in this same frame. ?prize=off hides it. ?from=prize spawns facing the door.
-const PRIZE={off:qs.get('prize')==='off',url:'https://therapytoaster.github.io/prize-floor/',going:false,spec:null,bulbs:null};
+const PRIZE={off:qs.get('prize')==='off',url:'https://therapytoaster.github.io/prize-floor/',poster:'https://therapytoaster.github.io/tt-live/prize-floor/arcade-thumb.jpg',going:false,spec:null,bulbs:null};
 function prizeSpec(){return {x:-HUB.HW/2,z:3.5,nx:1,nz:0,w:3.4,h:3.6,top:3.6}}
 function prizePlace(L){if(PRIZE.off)return null;const S=prizeSpec(),room=L.rooms[0];
   (room.ch.doorList=room.ch.doorList||[]).push({side:'prize',o:S.z,w:S.w,prize:true,si:{ax:'z',c:0,fixed:S.x,nx:-1,nz:0,ry:Math.PI/2}});
@@ -2631,6 +2631,26 @@ function prizeGo(){if(PRIZE.going||PRIZE.off)return;PRIZE.going=true;
   setTimeout(()=>{const u=new URL(PRIZE.url);u.searchParams.set('from','gallery');u.searchParams.set('ret',base);location.href=u.toString()},700)}
 function prizeArrive(){if(qs.get('from')!=='prize')return;const S=world&&world.L&&world.L.prize;if(!S)return;
   placeAt(S.x+S.nx*4.2,S.z+S.nz*4.2,Math.atan2(S.nx,S.nz));P.pitch=.04}
+// ---- 2026-12-07 ?from=prize arrival: no "Click to walk in" card (desktop) and no centered "How to move" hint (mobile).
+// A small pill sits at the bottom-right, clear of the Prize door (centre of the view) and of the touch joystick (bottom-left).
+function prizeArrivalUI(){
+  if(qs.get('from')!=='prize'||SHOT)return;
+  $('enter').classList.add('hide');
+  if(hintOn&&!hintModal)hideHint(false);
+  let el=$('prizeLook');
+  if(!el){
+    const st=document.createElement('style');
+    st.textContent='#prizeLook{position:fixed;right:calc(12px + var(--sai-r,0px));bottom:calc(14px + var(--sai-b,0px));z-index:14;pointer-events:none;'+
+      'font:700 11px "Space Mono",monospace;letter-spacing:.06em;color:#FFD400;background:#000c;border:1px solid #FFD400;border-radius:14px;padding:6px 11px;'+
+      'box-shadow:0 0 12px #000a;text-transform:uppercase;max-width:60vw;transition:opacity .4s}#prizeLook.hide{opacity:0}';
+    document.head.appendChild(st);
+    el=document.createElement('div');el.id='prizeLook';document.body.appendChild(el);
+    const done=()=>{if(!el.classList.contains('hide')){el.classList.add('hide');setTimeout(()=>el.remove(),600)}
+      removeEventListener('pointerdown',done,true);removeEventListener('keydown',done,true);removeEventListener('touchstart',done,true)};
+    addEventListener('pointerdown',done,true);addEventListener('keydown',done,true);addEventListener('touchstart',done,true);
+  }
+  el.textContent=touchMode?'Left stick walks \u00b7 drag to look':'Click to look around \u00b7 WASD to walk';
+}
 function prizeInside(S){if(!S||!world||world.key!=='hub')return false;
   const u=(P.x-S.x)*S.nx+(P.z-S.z)*S.nz,v=(P.x-S.x)*(-S.nz)+(P.z-S.z)*S.nx;return u>-.2&&u<1.55&&Math.abs(v)<S.w/2-.15}
 function buildPrize(W,th){const S=W.L.prize;if(!S||PRIZE.off)return;const scene=W.grp,BG=new THREE.BoxGeometry(1,1,1);
@@ -2652,7 +2672,7 @@ function buildPrize(W,th){const S=W.L.prize;if(!S||PRIZE.off)return;const scene=
   const scan=new THREE.Mesh(new THREE.PlaneGeometry(S.w-.12,S.h-.08),glitchMatX(2,new THREE.Color(0x1a0820)));
   scan.material.transparent=true;scan.material.opacity=.35;scan.material.depthWrite=false;scan.material.blending=THREE.AdditiveBlending;
   scan.position.set(px+S.nx*.085,S.h/2,pz);scan.rotation.y=ry;scan.userData.special=1;add(scan);
-  try{const thumb=new THREE.TextureLoader();thumb.crossOrigin='anonymous';const tx=thumb.load(PRIZE.url+'arcade-thumb.jpg',()=>{tx.colorSpace=THREE.SRGBColorSpace;tx.needsUpdate=true});
+  try{const thumb=new THREE.TextureLoader();thumb.crossOrigin='anonymous';const tx=thumb.load(PRIZE.poster,()=>{tx.colorSpace=THREE.SRGBColorSpace;tx.needsUpdate=true});
     const poster=new THREE.Mesh(new THREE.PlaneGeometry(S.w-.2,S.h-.16),new THREE.MeshBasicMaterial({map:tx,transparent:true,opacity:.28,toneMapped:false,depthWrite:false}));
     poster.position.set(px+S.nx*.07,S.h/2,pz);poster.rotation.y=ry;add(poster)}catch(_){}
   const pglow=new THREE.Mesh(new THREE.PlaneGeometry((S.w)*2.0,S.h*1.7),new THREE.MeshBasicMaterial({map:texGlow(),color:M,transparent:true,opacity:.38,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false}));
@@ -2948,6 +2968,7 @@ function enterGallery(key){ttOut=false;tellParent('enter');ttAutoFs();
   $('ep').innerHTML=`One building · ${nAll} pieces · ${nX} multi-chain artists share a room across chains · Glitch Chamber (north), Collector's Archive (west), Skull Vault (east)<br>${touchMode?'Left stick walks, drag to look, tap a painting to see it up close.':'WASD / arrows to walk · mouse to look · click a painting or press E'}`;
   $('ebtn').textContent=touchMode?'Tap to walk in':'Click to walk in';
   if(SHOT||touchMode){$('enter').classList.add('hide');toast(W.M.name);if(touchMode&&!SHOT){$('rot').classList.add('show');setTimeout(()=>$('rot').classList.remove('show'),4000)}maybeHint()}else $('enter').classList.remove('hide');
+  try{prizeArrivalUI()}catch(e){}
   setTimeout(setTbh,30);setTimeout(setTbh,400);
 }
 
@@ -3980,7 +4001,7 @@ setInterval(()=>{const idle=world&&!overlayOpen()&&cardK<0&&$('enter').classList
 }
 window.__ttImm={wake,idle:()=>root.classList.contains('ttidle'),post:ttPost};}
 const m0=qs.get('m');if(m0&&GAL[m0])enterGallery(m0);else if(qs.get('from')==='prize')enterGallery('hub');else if(qs.has('enter'))enterGallery('hub');
-window.__tt={PRIZE,prizeGo,prizeArrive,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
+window.__tt={PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
 </script>
 </body>
 </html>
