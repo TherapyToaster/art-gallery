@@ -1738,9 +1738,9 @@ function buildWorld(key){
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=th.exp||1.1;
   const TE=themeEnv(key,th);
   const GR=buildGroups(key),items=GR.items,n=items.length;
-  const L=(key==='hub'?layoutHub:key==='eth'?layoutEth:key==='tez'?layoutTez:layoutSol)(GR,th);if(UNI.on&&key!=='hub')openPortal(L,key);if(UNI.on)uniBenchFix(L);
+  const L=(key==='hub'?layoutHub:key==='eth'?layoutEth:key==='tez'?layoutTez:layoutSol)(GR,th);if(UNI.on&&key!=='hub')openPortal(L,key);
   SECRET.carve=null;if(!UNI.on||key==='eth'){const fence={rect:{x:0,z:-1000,w:4000,d:2000}};if(UNI.on)L.rooms.push(fence);try{SECRET.carve=secretCarve(L,th,key)}catch(e){console.warn('secret',e)}if(UNI.on)L.rooms.splice(L.rooms.indexOf(fence),1)}
-  L.ret=null;if(UNI.on&&key!=='hub'){try{L.ret=retCarve(L,th,key)}catch(e){console.warn('return',e)}}
+  L.ret=null;if(UNI.on&&key!=='hub'){try{L.ret=retCarve(L,th,key)}catch(e){console.warn('return',e)}}if(UNI.on)uniBenchFix(L);
   const W={key,M,items,rooms:L.rooms,boxes:[],pieces:[],loaded:0,loading:0,L,groups:GR.groups,th,specials:[],grp:_grp};
   const H=th.H,BB=UNI.on?floorBounds(L):L.bounds,FM=UNI.on?0:2;
   if(!UNI.on){scene.background=new THREE.Color(th.bg);scene.fog=new THREE.Fog(th.fog[0],th.fog[1],th.fog[2])}
@@ -2132,13 +2132,65 @@ function uniOverhead(){uniBuildAll();if(UNI.act!=='hub')uniGoto('hub');uniPose()
   const cx=(x0+x1)/2,cz=(z0+z1)/2,asp=innerWidth/innerHeight;let w=(x1-x0)/2+3,h=(z1-z0)/2+3;if(w/h<asp)w=h*asp;else h=w/asp;
   const cam=new THREE.OrthographicCamera(-w,w,h,-h,0.05,30);cam.position.set(cx,4.5,cz);cam.up.set(0,0,1);cam.lookAt(cx,0,cz);
   UNI.overBox=[x0,x1,z0,z1];UNI.over=()=>{if(SCENE0.fog){SCENE0.fog.near=1e5;SCENE0.fog.far=2e5}renderer.render(SCENE0,cam)}}
-// a bench may not stand inside a painting's 2.3 m viewing zone: turn it parallel to that wall, or drop it (its collision box follows)
-function uniBenchFix(L){const zs=[];for(const r of L.rooms)for(const s of (r.ch&&r.ch.slots)||[])zs.push(s);
-  const hit=(b,hx,hz)=>{const pts=[];for(const fx of [-1,0,1])for(const fz of [-1,0,1])pts.push([b.x+fx*hx,b.z+fz*hz]);
-    return zs.some(s=>{const nx=Math.sin(s.ry),nz=Math.cos(s.ry),hw=(s.w||1.6)/2+0.3;return pts.some(([px,pz])=>{const u=(px-s.x)*nz-(pz-s.z)*nx,v=(px-s.x)*nx+(pz-s.z)*nz;return Math.abs(u)<hw&&v>0&&v<2.3})})};
-  let turned=0,dropped=0;for(let i=L.benches.length-1;i>=0;i--){const b=L.benches[i],w=L.walls.find(q=>q.bench&&Math.abs(q.cx-b.x)<.01&&Math.abs(q.cz-b.z)<.01);if(!w)continue;
-    if(!hit(b,w.hx,w.hz))continue;if(!hit(b,w.hz,w.hx)){b.a+=Math.PI/2;const t=w.hx;w.hx=w.hz;w.hz=t;turned++}else{L.benches.splice(i,1);L.walls.splice(L.walls.indexOf(w),1);dropped++}}
-  L.benchFix=[turned,dropped]}
+// move every bench onto a wall: run parallel, sit close (clear of collision), keep out of art / doorways / passages / EXIT loop / secret entrance. drop if no free wall space.
+// (2026-12-07 Coty: "remove the benches and put them along the walls vs right in the middle of the walk ways")
+function uniBenchFix(L){const th=L.th,bL=th.bench.L,bW=th.bench.W,GAP=0.12,PAD=0.2,ART_D=2.0;
+  const fm=Math.max(...(th.frames||[{m:.2,b:.15}]).map(f=>f.m+f.b));
+  const slots=[];for(const r of L.rooms)for(const s of (r.ch&&r.ch.slots)||[])slots.push({x:s.x,z:s.z,ry:s.ry,hw:(s.w||1.6)/2+fm+0.2});
+  const doors=[];for(const r of L.rooms)for(const d of (r.ch&&r.ch.doorList)||[]){const si=d.si;doors.push({x:si.ax==='x'?si.c+d.o:si.fixed,z:si.ax==='x'?si.fixed:si.c+d.o,w:d.w,ax:si.ax,hot:!!(d.ret||d.secret||d.portal||d.side==='secret'||d.side==='return'||d.side==='portal')})}
+  if(L.exit)doors.push({x:L.exit.x,z:L.exit.z,w:4.6,ax:Math.abs(L.exit.nx||0)>.5?'z':'x',hot:true});
+  if(L.portal)doors.push({x:L.portal.x,z:L.portal.z,w:L.portal.w||6,ax:Math.abs(L.portal.nx||0)>.5?'z':'x',hot:true});
+  const posts=(L.posts||[]).map(p=>({x:p.x,z:p.z,r:0.3})).concat((L.props||[]).filter(p=>p.k==='col').map(p=>({x:p.x,z:p.z,r:0.62})));
+  const roomAt=(x,z)=>L.rooms.find(r=>{const R=r.rect||r.ch;return R&&Math.abs(x-R.x)<R.w/2-0.01&&Math.abs(z-R.z)<R.d/2-0.01});
+  const ext=a=>Math.abs(Math.cos(a))>0.5?{hx:bL/2,hz:bW/2}:{hx:bW/2,hz:bL/2};
+  const ov=(ax,az,ahx,ahz,bx,bz,bhx,bhz)=>!(ax+ahx<bx-bhx||ax-ahx>bx+bhx||az+ahz<bz-bhz||az-ahz>bz+bhz);
+  const artHit=(x,z,hx,hz)=>{const pts=[];for(const fx of [-1,0,1])for(const fz of [-1,0,1])pts.push([x+fx*hx,z+fz*hz]);
+    return slots.some(s=>{const nx=Math.sin(s.ry),nz=Math.cos(s.ry);return pts.some(([px,pz])=>{const u=(px-s.x)*nz-(pz-s.z)*nx,v=(px-s.x)*nx+(pz-s.z)*nz;return Math.abs(u)<s.hw&&v>-0.15&&v<ART_D})})};
+  const doorHit=(x,z,hx,hz)=>{for(const d of doors){const deep=(d.hot?2.6:1.5),along=d.w/2+(d.hot?1.5:0.5);
+      if(d.ax==='x'){if(Math.abs(z-d.z)<deep+hz&&Math.abs(x-d.x)<along+hx)return true}
+      else if(Math.abs(x-d.x)<deep+hx&&Math.abs(z-d.z)<along+hz)return true}
+    if(L.spawn&&Math.hypot(x-L.spawn.x,z-L.spawn.z)<3.6)return true;if(L.exit&&Math.hypot(x-L.exit.x,z-L.exit.z)<4.2)return true;return false};
+  const solidHit=(x,z,hx,hz)=>{
+    for(const w of L.walls){if((w.noRender&&!w.bench)||((w.y0||0)>0.2))continue;if(!w.solid&&!w.part&&!w.bench)continue;
+      const r=w.a?Math.hypot(w.hx,w.hz):0;if(ov(x,z,hx+.03,hz+.03,w.cx,w.cz,w.a?r:w.hx,w.a?r:w.hz))return true}
+    for(const p of posts){const dx=Math.max(Math.abs(x-p.x)-hx,0),dz=Math.max(Math.abs(z-p.z)-hz,0);if(Math.hypot(dx,dz)<p.r+0.15)return true}
+    return false};
+  const hasWall=(f,along,half)=>L.walls.some(w=>{if(!w.solid||w.bench||w.noRender||w.part||w.a||(w.y0||0)>0)return false;
+    return f.ax==='x'?Math.abs(w.cz-f.face)<0.2+w.hz&&along-half>=w.cx-w.hx-0.04&&along+half<=w.cx+w.hx+0.04
+                     :Math.abs(w.cx-f.face)<0.2+w.hx&&along-half>=w.cz-w.hz-0.04&&along+half<=w.cz+w.hz+0.04});
+  const orig=L.benches.map(b=>({x:b.x,z:b.z,a:b.a}));
+  for(let i=L.walls.length-1;i>=0;i--)if(L.walls[i].bench)L.walls.splice(i,1);
+  L.benches.length=0;const placed=[];
+  const ok=(x,z,a,room)=>{const {hx,hz}=ext(a);if(artHit(x,z,hx,hz)||doorHit(x,z,hx,hz)||solidHit(x,z,hx,hz))return false;
+    if(room&&room.ex!==undefined&&Math.hypot(x-room.ex,z-room.ez)<1.8)return false;
+    for(const q of placed)if(ov(x,z,hx+.35,hz+.35,q.x,q.z,q.hx,q.hz))return false;return true};
+  const tryPlace=(room,px,pz,pref)=>{
+    const R=room.rect||room.ch,cx=R.x,cz=R.z,w=R.w,d=R.d,open=(room.ch&&room.ch.open)||{};
+    const faces=[
+      {side:'W',ax:'z',a:Math.PI/2,face:cx-w/2,c0:cz,half:d/2,n:1},
+      {side:'E',ax:'z',a:Math.PI/2,face:cx+w/2,c0:cz,half:d/2,n:-1},
+      {side:'S',ax:'x',a:0,face:cz-d/2,c0:cx,half:w/2,n:1},
+      {side:'N',ax:'x',a:0,face:cz+d/2,c0:cx,half:w/2,n:-1}];
+    const inset=T/2+bW/2+GAP;let best=null,bs=-1e9;
+    for(const f of faces){if(open[f.side])continue;const lim=f.half-T/2-bL/2-PAD;if(lim<0.05)continue;
+      const nStep=Math.max(1,Math.floor(lim/.3));
+      for(let k=0;k<=nStep*2;k++){const t=(k%2?1:-1)*Math.ceil(k/2)*.3;if(Math.abs(t)>lim)continue;const along=f.c0+t;
+        if(!hasWall(f,along,bL/2+0.02))continue;
+        const x=f.ax==='z'?f.face+f.n*inset:along,z=f.ax==='x'?f.face+f.n*inset:along;
+        if(!ok(x,z,f.a,room))continue;
+        let near=0;for(const s of slots){const al=f.ax==='x'?Math.abs(s.x-x):Math.abs(s.z-z),off=f.ax==='x'?Math.abs(s.z-z):Math.abs(s.x-x);if(off<1.4)near+=1/(al+.5)}
+        const sc=-near*10-Math.hypot(x-px,z-pz)*.12-Math.abs(t)*.04+(f.side===pref?2:0)+Math.min(f.half,20)*.15;
+        if(sc>bs){bs=sc;best={x,z,a:f.a,side:f.side}}}}
+    return best};
+  let moved=0,dropped=0,kept=0,alt=0;
+  for(const b of orig){const room=roomAt(b.x,b.z);if(!room){dropped++;continue}
+    const pref=alt++%2?'E':'W',p=tryPlace(room,b.x,b.z,pref)||tryPlace(room,b.x,b.z,null);
+    if(!p){dropped++;continue}
+    const {hx,hz}=ext(p.a);L.benches.push({x:p.x,z:p.z,a:p.a});
+    L.walls.push({cx:p.x,cz:p.z,hx,hz,a:0,y0:0,y1:0,solid:true,noRender:true,bench:true});
+    placed.push({x:p.x,z:p.z,hx,hz});
+    if(Math.hypot(p.x-b.x,p.z-b.z)>0.3)moved++;else kept++}
+  L.benchFix={moved,dropped,kept,n:L.benches.length,orig:orig.length}}
 
 // decor that would sit 0.3-1.2 m off a wall (a sliver), or stare straight into one, is dropped (runs on the final wall list)
 function uniDecorFilter(L,out){const ws=L.walls.filter(w=>w.solid&&(w.y0||0)===0&&!w.bench&&!w.noRender);
