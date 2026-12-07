@@ -2116,7 +2116,7 @@ function uniCull(){if(UNI.over)return;const k=UNI.act,B=UNI.place[k],hp=hubPorts
   for(const q of ['eth','tez','sol']){const V=UNI.W[q];if(!V||q===k)continue;V.grp.visible=hubVis&&seen(q)&&!(over&&k!=='hub')}}
 function uniNeighbours(){for(const q of UNI_KEYS){const V=UNI.W[q];if(!V||q===UNI.act||!V.grp.visible)continue;const [lx,lz,ly]=uniLocal(q);
   updateStatues(V,lx,lz,ly);updateTextures(V,lx,lz,true)}}
-function uniTick(dt){if(!UNI.act)return;uniCheck();try{retTick(dt)}catch(e){}const F=UNI.fogA;if(F&&F.t<1){F.t=Math.min(1,F.t+dt/0.7);SCENE0.fog.color.copy(F.f0).lerp(F.f1,F.t);SCENE0.background.copy(F.b0).lerp(F.b1,F.t)}
+function uniTick(dt){if(!UNI.act)return;uniCheck();try{retTick(dt)}catch(e){}try{npcTick(dt)}catch(e){if(!npcTick.err){npcTick.err=1;console.warn('npc',e)}}const F=UNI.fogA;if(F&&F.t<1){F.t=Math.min(1,F.t+dt/0.7);SCENE0.fog.color.copy(F.f0).lerp(F.f1,F.t);SCENE0.background.copy(F.b0).lerp(F.b1,F.t)}
   else if(F&&F.t>=1){SCENE0.fog.color.copy(F.f1);SCENE0.background.copy(F.b1)}}
 function uniIdle(){ // build the remaining wings in the background, one per idle slot
   const next=UNI_KEYS.find(q=>!UNI.W[q]);if(!next||!world)return;const go=()=>{if(!world||UNI.W[next]){uniIdle();return}uniBuildWing(next);setTimeout(uniIdle,60)};
@@ -2321,6 +2321,285 @@ function retTick(dt){const t=GL_T.value;for(const k in RET.specs){const S=RET.sp
     S.face.material.opacity=fl;S.gl.material.opacity=burst?.9*Math.random():0;S.glow.material.opacity=.42+.16*Math.sin(t*3.1)+(burst?.2:0);S.spill.material.opacity=.18+.06*Math.sin(t*3.1)}
   if(RET.busy||!UNI.act||UNI.act==='hub'||menuOpen)return;const S=RET.specs[UNI.act];if(!S)return;const q=retInside(S);
   if(q.inside&&q.v>S.v1-.9){RET.busy=true;try{retArrive(UNI.act)}finally{RET.busy=false}}}
+
+// ---------------------------------------------------------------- fake NPC visitors (2026-12-07 Coty: "add fake NPCs walking around to liven it up a little")
+// Stylised low-poly toaster-gallery visitors: black bodies, #FFD400 accents, scanline + glitch flicker, procedural walk cycle done in the vertex shader.
+// One InstancedMesh (one draw call) per wing; no collision with the player; wander on a private nav grid that keeps them clear of walls, benches, props, frames,
+// doorways, open passages, EXIT/portal doors, the return vestibule and the secret room. ?npcs=off disables, ?npcs=low / ?npcs=full force the density.
+const NPC={off:qs.get('npcs')==='off',mode:qs.get('npcs')||'',W:{},force:false,upd:0,skip:0,thin:false,ema:0.016,slow:0,ms:{},reloc:0,asides:0,repaths:0,stuckFix:0,lastBuild:0,v:1,simT:0,look:[],dist:0,stuckLog:[]};
+NPC.low=NPC.mode==='low'||(NPC.mode!=='full'&&(isTouch||(navigator.deviceMemory&&navigator.deviceMemory<=2)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=2)));
+const NPC_CNT={hub:2,eth:6,tez:4,sol:5};
+const NPC_ACC=['#FFD400','#FFD400','#FFD400','#FFD400','#FFE45C','#FFB300','#FFF0A8','#FF8A00'];
+const NPC_TINT={eth:'#C9A6FF',tez:'#8CC4FF',sol:'#4DF5B0',hub:'#FFD400'};
+const NPC_R=0.75,NPC_CS=0.5;
+const npcRng=seed=>{let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};
+const _nfr=new THREE.Frustum(),_npm=new THREE.Matrix4(),_nsp=new THREE.Sphere(),_nv=new THREE.Vector3();
+function npcCount(k){const b=NPC_CNT[k]||0;return Math.max(b?1:0,Math.ceil(b*(NPC.low?.5:1)*(NPC.thin?.5:1)))}
+function npcGeometry(){
+  const pos=[],nor=[],lmb=[],prt=[],idx=[];
+  // box with optional taper (top/bottom scale), limb id + pivot, part 0 = black body, 1 = accent
+  const box=(cx,cy,cz,w,h,d,limb,pv,part,tt=1,tb=1)=>{
+    const hx=w/2,hy=h/2,hz=d/2,faces=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    for(const [fx,fy,fz] of faces){const b=pos.length/3,u=fx?[0,0,1]:fy?[1,0,0]:[1,0,0],v=fx?[0,1,0]:fy?[0,0,1]:[0,1,0];
+      for(const [su,sv] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+        let x=fx?fx*hx:u[0]*su*hx+v[0]*sv*hx,y=fy?fy*hy:u[1]*su*hy+v[1]*sv*hy,z=fz?fz*hz:u[2]*su*hz+v[2]*sv*hz;
+        const yy=(y/hy+1)/2,sc=tb+(tt-tb)*yy;x*=sc;z*=sc;
+        pos.push(cx+x,cy+y,cz+z);nor.push(fx,fy,fz);lmb.push(pv[0],pv[1],pv[2],limb);prt.push(part)}
+      idx.push(b,b+1,b+2,b,b+2,b+3)}};
+  const N0=[0,0,0];
+  // front of the figure = -Z. torso + head
+  box(0,1.15,0,.40,.56,.22,0,N0,0,1.12,1);
+  box(0,1.22,0,.44,.055,.25,0,N0,1,1,1);              // chest strap
+  box(0,.90,0,.41,.04,.235,0,N0,1,1,1);               // belt
+  box(0,1.62,0,.25,.27,.25,5,[0,1.47,0],0,.92,1);      // head
+  box(0,1.645,-.128,.27,.065,.03,5,[0,1.47,0],1,1,1);  // visor
+  box(0,1.745,0,.27,.045,.27,5,[0,1.47,0],1,1,1);      // cap band
+  for(const s of [-1,1]){
+    const pa=[s*.265,1.40,0];
+    box(s*.265,1.14,0,.10,.55,.10,s<0?1:2,pa,0,1,.92);        // arm
+    box(s*.265,1.355,0,.115,.05,.115,s<0?1:2,pa,1,1,1);       // shoulder band
+    box(s*.265,.855,0,.115,.085,.115,s<0?1:2,pa,1,1,1);       // hand
+    const pl=[s*.10,.86,0];
+    box(s*.10,.45,0,.15,.80,.15,s<0?3:4,pl,0,1,.88);          // leg
+    box(s*.10,.03,-.04,.17,.05,.27,s<0?3:4,pl,1,1,1);         // shoe sole
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+  g.setAttribute('aLimb',new THREE.Float32BufferAttribute(lmb,4));g.setAttribute('aPart',new THREE.Float32BufferAttribute(prt,1));g.setIndex(idx);return g}
+function npcMaterial(){
+  const m=new THREE.MeshBasicMaterial({toneMapped:false,fog:true});
+  m.onBeforeCompile=sh=>{sh.uniforms.uT=GL_T;
+    sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
+attribute vec4 aLimb;attribute float aPart;attribute vec4 aAnim;attribute vec3 aAcc;uniform float uT;
+varying vec3 vAcc;varying float vPart;varying float vGl;varying float vYm;varying vec3 vNv;
+float h11(float n){return fract(sin(n*127.1)*43758.5453);}
+vec3 rotX(vec3 p,vec3 pv,float a){float c=cos(a),s=sin(a);vec3 q=p-pv;return vec3(q.x,q.y*c-q.z*s,q.y*s+q.z*c)+pv;}
+vec3 rotY(vec3 p,vec3 pv,float a){float c=cos(a),s=sin(a);vec3 q=p-pv;return vec3(q.x*c+q.z*s,q.y,-q.x*s+q.z*c)+pv;}`)
+    .replace('#include <begin_vertex>',`vec3 transformed=position;vec3 nrm=normal;
+float ph=aAnim.x,wk=aAnim.y,sd=aAnim.z,gf=aAnim.w,id=aLimb.w,sw=sin(ph)*wk,ang=0.;
+if(id>.5&&id<1.5)ang=-sw*.8+sin(uT*1.3+sd*5.)*.03*(1.-wk);
+else if(id>1.5&&id<2.5)ang=sw*.8+sin(uT*1.1+sd*7.)*.03*(1.-wk);
+else if(id>2.5&&id<3.5)ang=sw*.62;
+else if(id>3.5&&id<4.5)ang=-sw*.62;
+if(id>.5&&id<4.5){transformed=rotX(transformed,aLimb.xyz,ang);nrm=rotX(nrm,vec3(0.),ang);}
+if(id>4.5){float yw=sin(uT*.7+sd*11.)*.5*(1.-wk)*step(.3,sin(uT*.23+sd*3.));transformed=rotY(transformed,aLimb.xyz,yw);nrm=rotY(nrm,vec3(0.),yw);}
+transformed.y+=abs(sin(ph))*.035*wk+sin(uT*1.6+sd*9.)*.004*(1.-wk);
+float stp=floor(uT*7.+sd*13.);float gl=step(1.-.06*gf,h11(stp*1.7+sd*31.));
+transformed.x+=gl*(h11(floor(transformed.y*10.)+stp)-.5)*.16;
+vGl=gl;vAcc=aAcc;vPart=aPart;vYm=transformed.y;
+#ifdef USE_INSTANCING
+vNv=normalize(mat3(modelViewMatrix)*mat3(instanceMatrix)*nrm);
+#else
+vNv=normalize(normalMatrix*nrm);
+#endif`);
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
+uniform float uT;varying vec3 vAcc;varying float vPart;varying float vGl;varying float vYm;varying vec3 vNv;`)
+    .replace('vec4 diffuseColor = vec4( diffuse, opacity );',`float rim=pow(1.-clamp(vNv.z,0.,1.),2.2);
+float scan=.78+.22*step(.5,fract(vYm*15.-uT*.6));
+if(vGl>.5&&fract(vYm*26.+uT*30.)<.3)discard;
+vec3 npcCol=vPart>.5?vAcc*scan:(vec3(.007,.007,.009)+vAcc*rim*.34*scan+vec3(.012)*(.5+.5*vNv.y));
+vec4 diffuseColor=vec4(npcCol,1.);`)};
+  m.customProgramCacheKey=()=>'npc-v1';return m}
+// ---- nav grid (wing-local, 0.5 m cells): walkable = inside a room rect, >= 0.75 m clear of every collision box, outside hot zones
+function npcGrid(W,k){
+  const L=W.L,cs=NPC_CS;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
+  for(const r of L.rooms){const R=r.rect;x0=Math.min(x0,R.x-R.w/2);x1=Math.max(x1,R.x+R.w/2);z0=Math.min(z0,R.z-R.d/2);z1=Math.max(z1,R.z+R.d/2)}
+  x0-=1;z0-=1;x1+=1;z1+=1;const nx=Math.ceil((x1-x0)/cs),nz=Math.ceil((z1-z0)/cs),free=new Uint8Array(nx*nz);
+  const ci=x=>Math.floor((x-x0)/cs),cj=z=>Math.floor((z-z0)/cs);
+  for(const r of L.rooms){const R=r.rect,i0=Math.max(0,Math.ceil((R.x-R.w/2-x0)/cs-.5)),i1=Math.min(nx-1,Math.floor((R.x+R.w/2-x0)/cs-.5)),j0=Math.max(0,Math.ceil((R.z-R.d/2-z0)/cs-.5)),j1=Math.min(nz-1,Math.floor((R.z+R.d/2-z0)/cs-.5));
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)free[j*nx+i]=1}
+  const inf=NPC_R;
+  for(const b of W.boxesOwn){const rr=b.a?Math.hypot(b.hx,b.hz):0,ex=(b.a?rr:b.hx)+inf,ez=(b.a?rr:b.hz)+inf;
+    const i0=Math.max(0,Math.floor((b.cx-ex-x0)/cs)),i1=Math.min(nx-1,Math.ceil((b.cx+ex-x0)/cs)),j0=Math.max(0,Math.floor((b.cz-ez-z0)/cs)),j1=Math.min(nz-1,Math.ceil((b.cz+ez-z0)/cs));
+    const c=Math.cos(b.a||0),s=Math.sin(b.a||0);
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const px=x0+(i+.5)*cs-b.cx,pz=z0+(j+.5)*cs-b.cz;
+      if(b.a){const lx=px*c-pz*s,lz=px*s+pz*c;if(Math.abs(lx)<b.hx+inf&&Math.abs(lz)<b.hz+inf)free[j*nx+i]=0}
+      else if(Math.abs(px)<b.hx+inf&&Math.abs(pz)<b.hz+inf)free[j*nx+i]=0}}
+  const blk=(xa,xb,za,zb)=>{if(xa>xb){const t=xa;xa=xb;xb=t}if(za>zb){const t=za;za=zb;zb=t}
+    for(let j=Math.max(0,cj(za)),j1=Math.min(nz-1,cj(zb));j<=j1;j++)for(let i=Math.max(0,ci(xa)),i1=Math.min(nx-1,ci(xb));i<=i1;i++)free[j*nx+i]=0};
+  const blkC=(x,z,r)=>{for(let j=Math.max(0,cj(z-r)),j1=Math.min(nz-1,cj(z+r));j<=j1;j++)for(let i=Math.max(0,ci(x-r)),i1=Math.min(nx-1,ci(x+r));i<=i1;i++){const dx=x0+(i+.5)*cs-x,dz=z0+(j+.5)*cs-z;if(dx*dx+dz*dz<r*r)free[j*nx+i]=0}};
+  // doorways (every door, hot ones wider/deeper), open passages between rooms
+  const hot=[];
+  for(const r of L.rooms){const ch=r.ch||{};
+    for(const d of ch.doorList||[]){const si=d.si,h=!!(d.ret||d.secret||d.portal||d.wing||d.side==='secret'||d.side==='return'||d.side==='portal'),dx=si.ax==='x'?si.c+d.o:si.fixed,dz=si.ax==='x'?si.fixed:si.c+d.o,al=d.w/2+(h?1.5:.7),de=h?3.4:1.8;
+      if(si.ax==='x')blk(dx-al,dx+al,dz-de,dz+de);else blk(dx-de,dx+de,dz-al,dz+al);hot.push({x:dx,z:dz,ax:si.ax,al,de})}
+    const R=r.rect,op=ch.open||{};
+    if(op.W)blk(R.x-R.w/2-1.6,R.x-R.w/2+1.6,R.z-R.d/2,R.z+R.d/2);
+    if(op.E)blk(R.x+R.w/2-1.6,R.x+R.w/2+1.6,R.z-R.d/2,R.z+R.d/2);
+    if(op.S)blk(R.x-R.w/2,R.x+R.w/2,R.z-R.d/2-1.6,R.z-R.d/2+1.6);
+    if(op.N)blk(R.x-R.w/2,R.x+R.w/2,R.z+R.d/2-1.6,R.z+R.d/2+1.6)}
+  for(const E of [L.exit,L.portal])if(E)blkC(E.x,E.z,4.4);
+  if(L.spawn)blkC(L.spawn.x,L.spawn.z,3.6);
+  const pas=S=>{if(!S)return;const lo=-3.6,hi=S.v1+.8,u0=S.g-S.UW-1.4,u1=S.g+S.UW+1.4,a=S.f+S.sg*lo,b=S.f+S.sg*hi;
+    if(S.ax==='x')blk(u0,u1,a,b);else blk(a,b,u0,u1)};
+  if(L.ret)pas(L.ret);if(SECRET.spec&&SECRET.key===k)pas(SECRET.spec);
+  if(k==='hub')blkC(0,1.5,RING_R+1.1);
+  // connected components; keep only real floor (>= 3 m2)
+  const comp=new Int32Array(nx*nz).fill(-1),comps=[],q=new Int32Array(nx*nz);
+  for(let s=0;s<free.length;s++){if(!free[s]||comp[s]>=0)continue;let h=0,t=0;q[t++]=s;comp[s]=comps.length;
+    while(h<t){const c=q[h++],i=c%nx,j=(c-i)/nx;
+      if(i>0&&free[c-1]&&comp[c-1]<0){comp[c-1]=comps.length;q[t++]=c-1}
+      if(i<nx-1&&free[c+1]&&comp[c+1]<0){comp[c+1]=comps.length;q[t++]=c+1}
+      if(j>0&&free[c-nx]&&comp[c-nx]<0){comp[c-nx]=comps.length;q[t++]=c-nx}
+      if(j<nz-1&&free[c+nx]&&comp[c+nx]<0){comp[c+nx]=comps.length;q[t++]=c+nx}}
+    comps.push({cells:q.slice(0,t),area:t*cs*cs,spots:[]})}
+  for(let c=0;c<comps.length;c++)if(comps[c].area<3){const cl=comps[c].cells;for(let n=0;n<cl.length;n++){free[cl[n]]=0;comp[cl[n]]=-1}comps[c].cells=new Int32Array(0);comps[c].area=0}
+  const N={x0,z0,nx,nz,cs,free,comp,comps,spots:[],gs:new Float32Array(nx*nz),st:new Int32Array(nx*nz),par:new Int32Array(nx*nz),run:0,hot};
+  // stop spots: in front of each painting (facing it); atrium: in front of its boards and around the showpiece
+  const addSpot=(x,z,yaw)=>{if(!npcOk(N,x,z))return false;const c=N.comp[ci(x)+cj(z)*nx];if(c<0)return false;const sp={x,z,yaw,comp:c,res:-1};N.spots.push(sp);comps[c].spots.push(sp);return true};
+  if(k==='hub'){
+    for(const b of L.boards||[]){if(!/^hub(map|dir|wings)$/.test(b.kind))continue;const nx_=Math.sin(b.ry),nz_=Math.cos(b.ry);for(const d of [4.6,5.6,6.8,3.6])if(addSpot(b.x+nx_*d,b.z+nz_*d,b.ry))break}
+    for(let a=0;a<6;a++){const an=a*Math.PI/3+.3,rd=RING_R+2.4;addSpot(Math.sin(an)*rd,1.5+Math.cos(an)*rd,Math.atan2(Math.sin(an),Math.cos(an)))}
+  }else for(const r of L.rooms)for(const s of (r.ch&&r.ch.slots)||[]){const nx_=Math.sin(s.ry),nz_=Math.cos(s.ry);for(const d of [2.3,2.9,3.5])if(addSpot(s.x+nx_*d,s.z+nz_*d,s.ry))break}
+  return N}
+const npcCell=(N,x,z)=>{const i=Math.floor((x-N.x0)/N.cs),j=Math.floor((z-N.z0)/N.cs);return(i<0||j<0||i>=N.nx||j>=N.nz)?-1:j*N.nx+i};
+function npcOk(N,x,z){const c=npcCell(N,x,z);return c>=0&&N.free[c]===1}  // the grid is already inflated 0.75 m, so a free cell centre is a safe standing point
+function npcLOS(N,ax,az,bx,bz){const d=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.ceil(d/.25));for(let i=1;i<=n;i++){const t=i/n;if(!npcOk(N,ax+(bx-ax)*t,az+(bz-az)*t))return false}return true}
+function npcPath(N,ax,az,bx,bz){
+  const nx=N.nx,s0=npcCell(N,ax,az),g0=npcCell(N,bx,bz);if(s0<0||g0<0||!N.free[g0])return null;let s=s0;
+  if(!N.free[s]){let best=-1,bd=1e9;for(let dj=-3;dj<=3;dj++)for(let di=-3;di<=3;di++){const c=s0+dj*nx+di;if(c<0||c>=N.free.length||!N.free[c])continue;const d=di*di+dj*dj;if(d<bd){bd=d;best=c}}if(best<0)return null;s=best}
+  if(N.comp[s]!==N.comp[g0])return null;
+  const run=++N.run,gs=N.gs,st=N.st,par=N.par,hk=[],hv=[];
+  const push=(k,v)=>{let i=hk.length;hk.push(k);hv.push(v);while(i>0){const p=(i-1)>>1;if(hk[p]<=k)break;hk[i]=hk[p];hv[i]=hv[p];i=p}hk[i]=k;hv[i]=v};
+  const pop=()=>{const v0=hv[0],k=hk.pop(),v=hv.pop(),n=hk.length;if(n){let i=0;for(;;){let c=i*2+1;if(c>=n)break;if(c+1<n&&hk[c+1]<hk[c])c++;if(hk[c]>=k)break;hk[i]=hk[c];hv[i]=hv[c];i=c}hk[i]=k;hv[i]=v}return v0};
+  const gi=g0%nx,gj=(g0-gi)/nx,hF=c=>{const i=c%nx,j=(c-i)/nx,dx=Math.abs(i-gi),dz=Math.abs(j-gj);return(dx+dz+(1.4142-2)*Math.min(dx,dz))};
+  gs[s]=0;st[s]=run;par[s]=-1;push(hF(s),s);let found=false,exp=0;
+  while(hk.length&&exp++<90000){const c=pop();if(c===g0){found=true;break}const i=c%nx,gc=gs[c];
+    for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const ii=i+di;if(ii<0||ii>=nx)continue;const n=c+dj*nx+di;if(n<0||n>=N.free.length||!N.free[n])continue;
+      if(di&&dj&&(!N.free[c+di]||!N.free[c+dj*nx]))continue;const ng=gc+(di&&dj?1.4142:1);if(st[n]===run&&gs[n]<=ng)continue;st[n]=run;gs[n]=ng;par[n]=c;push(ng+hF(n),n)}}
+  if(!found)return null;
+  const cells=[];for(let c=g0;c>=0;c=par[c])cells.push(c);cells.reverse();
+  const pts=cells.map(c=>{const i=c%nx,j=(c-i)/nx;return[N.x0+(i+.5)*N.cs,N.z0+(j+.5)*N.cs]});pts[0]=[ax,az];pts[pts.length-1]=[bx,bz];
+  const out=[];let a=0;while(a<pts.length-1){let b=pts.length-1;while(b>a+1&&!npcLOS(N,pts[a][0],pts[a][1],pts[b][0],pts[b][1]))b--;out.push(pts[b]);a=b}
+  return out}
+function npcRandCell(N,R,comp,ax,az,minD,maxD){const cl=N.comps[comp].cells;if(!cl.length)return null;
+  for(let t=0;t<14;t++){const c=cl[Math.floor(R()*cl.length)],i=c%N.nx,j=(c-i)/N.nx,x=N.x0+(i+.5)*N.cs+(R()-.5)*.3,z=N.z0+(j+.5)*N.cs+(R()-.5)*.3,d=Math.hypot(x-ax,z-az);if(d>=minD&&d<=maxD&&npcOk(N,x,z))return[x,z]}
+  return null}
+function npcBuild(W,k){const t0=performance.now();if(W.npc||NPC.off)return;
+  const N=npcGrid(W,k),cnt=NPC_CNT[k]||0,R=npcRng(7919+k.charCodeAt(0)*131+k.length*17);
+  const geo=NPC.geo||(NPC.geo=npcGeometry()),mat=NPC.mat||(NPC.mat=npcMaterial());
+  const g=geo.clone();g.setAttribute('aAnim',new THREE.InstancedBufferAttribute(new Float32Array(cnt*4),4).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aAcc',new THREE.InstancedBufferAttribute(new Float32Array(cnt*3),3));
+  const mesh=new THREE.InstancedMesh(g,mat,Math.max(1,cnt));mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;mesh.raycast=()=>{};mesh.name='npcs';mesh.renderOrder=2;
+  const list=[],col=new THREE.Color(),area=N.comps.map(c=>c.area);
+  const pickComp=()=>{let tot=0;for(const a of area)tot+=Math.sqrt(a);let r=R()*tot;for(let c=0;c<area.length;c++){r-=Math.sqrt(area[c]);if(r<=0&&area[c]>0)return c}return area.findIndex(a=>a>0)};
+  for(let i=0;i<cnt;i++){
+    const hex=R()<.8?NPC_ACC[Math.floor(R()*NPC_ACC.length)]:NPC_TINT[k];col.set(hex);mesh.geometry.attributes.aAcc.setXYZ(i,col.r,col.g,col.b);
+    const n={i,x:0,z:0,yaw:R()*6.283,faceYaw:0,state:'look',t:1,path:null,pi:0,spd:.85+R()*.65,scale:.93+R()*.17,ph:R()*6.28,wk:0,seed:R()*10,gf:.6+R()*.8,spot:null,comp:-1,cd:0,rel:0,sx:0,sz:0,sT:0,aside:false,hex,rng:npcRng(1000+i*77+k.length)};
+    list.push(n);const ok=npcPlace(N,n,R,list,false);if(!ok){n.x=-1e4;n.dead=true}}
+  mesh.count=Math.max(1,cnt);W.grp.add(mesh);W.npc={N,mesh,list,k,R,cnt};
+  for(const n of list)npcWrite(W.npc,n);mesh.instanceMatrix.needsUpdate=true;mesh.geometry.attributes.aAnim.needsUpdate=true;mesh.geometry.attributes.aAcc.needsUpdate=true;
+  NPC.W[k]=W.npc;NPC.ms[k]=+(performance.now()-t0).toFixed(1);NPC.lastBuild=performance.now()}
+// place (or re-place) an NPC on a spot / random floor cell; opts: near = {x,z,ang} keep within 9-30 m of the player and out of view
+function npcPlace(N,n,R,list,rel,pl){
+  const others=list.filter(o=>o!==n&&!o.dead);const far=(x,z)=>others.every(o=>Math.hypot(o.x-x,o.z-z)>2.4);
+  const okp=(x,z)=>{if(!far(x,z))return false;if(!pl)return true;const dx=x-pl.x,dz=z-pl.z,d=Math.hypot(dx,dz);if(d<pl.min||d>pl.max)return false;const fx=-Math.sin(pl.yaw),fz=-Math.cos(pl.yaw);return(dx*fx+dz*fz)/Math.max(d,.01)<Math.cos(pl.hfov)};
+  for(let tr=0;tr<40;tr++){
+    let c=-1;
+    // choose a component weighted by sqrt(area)
+    let tot=0;for(const q of N.comps)tot+=Math.sqrt(q.area);let r=R()*tot;for(let q=0;q<N.comps.length;q++){r-=Math.sqrt(N.comps[q].area);if(r<=0&&N.comps[q].area>0){c=q;break}}
+    if(c<0)continue;const C=N.comps[c];
+    if(C.spots.length&&R()<.62){const sp=C.spots[Math.floor(R()*C.spots.length)];if(sp.res>=0&&sp.res!==n.i)continue;if(!okp(sp.x,sp.z))continue;
+      npcRelease(N,n);sp.res=n.i;n.spot=sp;n.x=sp.x;n.z=sp.z;n.yaw=sp.yaw;n.faceYaw=sp.yaw;n.state='look';n.t=1+R()*(rel?4:6);n.comp=c;n.path=null;n.wk=0;n.aside=false;return true}
+    const p=npcRandCell(N,R,c,n.x<-9e3?0:n.x,n.z,0,1e9);if(!p||!okp(p[0],p[1]))continue;
+    npcRelease(N,n);n.x=p[0];n.z=p[1];n.comp=c;n.state='idle';n.t=0;n.path=null;n.spot=null;n.wk=0;n.aside=false;return true}
+  return false}
+const npcRelease=(N,n)=>{if(n.spot&&n.spot.res===n.i)n.spot.res=-1;n.spot=null};
+function npcWrite(P0,n){const m=P0.mesh,e=m.instanceMatrix.array,o=n.i*16,c=Math.cos(n.yaw)*n.scale,s=Math.sin(n.yaw)*n.scale;
+  e[o]=c;e[o+1]=0;e[o+2]=-s;e[o+3]=0;e[o+4]=0;e[o+5]=n.scale;e[o+6]=0;e[o+7]=0;e[o+8]=s;e[o+9]=0;e[o+10]=c;e[o+11]=0;e[o+12]=n.x;e[o+13]=.01;e[o+14]=n.z;e[o+15]=1;
+  const a=m.geometry.attributes.aAnim.array,q=n.i*4;a[q]=n.ph;a[q+1]=n.wk;a[q+2]=n.seed;a[q+3]=n.gf}
+const npcAng=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+// choose where to go next: a free painting spot (70%) or a floor waypoint in the same room / hall
+function npcNext(P0,n,px,pz){const N=P0.N,R=n.rng,C=N.comps[n.comp];if(!C||!C.cells.length){n.state='idle';n.t=2;return}
+  for(let tr=0;tr<8;tr++){
+    let tx,tz,sp=null;
+    if(C.spots.length&&R()<.72){const cand=C.spots[Math.floor(R()*C.spots.length)];if(cand===n.spot||(cand.res>=0&&cand.res!==n.i))continue;if(Math.hypot(cand.x-n.x,cand.z-n.z)<2.2)continue;
+      if(Math.hypot(cand.x-px,cand.z-pz)<2.6)continue;if(Math.hypot(cand.x-n.x,cand.z-n.z)>45)continue;sp=cand;tx=cand.x;tz=cand.z}
+    else{const p=npcRandCell(N,R,n.comp,n.x,n.z,3,26);if(!p)continue;tx=p[0];tz=p[1]}
+    const path=npcPath(N,n.x,n.z,tx,tz);if(!path||!path.length)continue;
+    npcRelease(N,n);if(sp)sp.res=n.i;n.spot=sp;n.path=path;n.pi=0;n.state='walk';n.aside=false;n.sx=n.x;n.sz=n.z;n.sT=0;return}
+  n.state='idle';n.t=1.5+R()*2;n.path=null}
+// the player walked up: sidestep to a free cell at least 3 m from them (never push, never collide)
+function npcAside(P0,n,px,pz){const N=P0.N,R=n.rng;let best=null,bs=-1e9;
+  for(let k=0;k<14;k++){const a=R()*6.283,d=2.2+R()*2.6,x=n.x+Math.cos(a)*d,z=n.z+Math.sin(a)*d;if(!npcOk(N,x,z)||N.comp[npcCell(N,x,z)]!==n.comp)continue;
+    const pd=Math.hypot(x-px,z-pz);if(pd<3)continue;if(!npcLOS(N,n.x,n.z,x,z))continue;
+    let sc=pd-d*.3+R()*.5;if(n.spot&&Math.hypot(x-n.spot.x,z-n.spot.z)<5)sc+=.8;if(sc>bs){bs=sc;best=[x,z]}}
+  if(!best)return false;n.path=[best];n.pi=0;n.state='walk';n.aside=true;n.sx=n.x;n.sz=n.z;n.sT=0;NPC.asides++;return true}
+function npcUpdate(P0,n,dt,px,pz){
+  const N=P0.N,R=n.rng;n.cd-=dt;
+  const dxp=n.x-px,dzp=n.z-pz,dp=Math.hypot(dxp,dzp);
+  let moving=false;
+  if(n.state==='look'||n.state==='turn'||n.state==='idle'){
+    if(dp<2.5&&n.cd<=0){if(npcAside(P0,n,px,pz)){n.cd=2.5}else n.cd=1}
+  }
+  if(n.state==='walk'){
+    const pt=n.path&&n.path[n.pi];
+    if(!pt){n.state='idle';n.t=.4}
+    else{
+      let dx=pt[0]-n.x,dz=pt[1]-n.z,d=Math.hypot(dx,dz);
+      if(d<.22){n.pi++;if(n.pi>=n.path.length){npcArrive(n)}}
+      else{
+        let sp=n.spd*(n.aside?1.35:1);let vx=dx/d,vz=dz/d;
+        // keep clear of the player: blend away from them inside 2.6 m
+        if(dp<2.6&&dp>.01){const w=(2.6-dp)/2.6;vx=vx*(1-.55*w)+dxp/dp*1.6*w;vz=vz*(1-.55*w)+dzp/dp*1.6*w;const m=Math.hypot(vx,vz)||1;vx/=m;vz/=m;sp*=1+.25*w}
+        // gentle separation from other NPCs
+        for(const o of P0.list){if(o===n||o.dead||o.i>=P0.act)continue;const ox=n.x-o.x,oz=n.z-o.z,od=Math.hypot(ox,oz);if(od<1.1&&od>.01){vx+=ox/od*(1.1-od)*.9;vz+=oz/od*(1.1-od)*.9}}
+        const m=Math.hypot(vx,vz)||1;vx/=m;vz/=m;
+        const st=sp*dt;let nx=n.x+vx*st,nz=n.z+vz*st,okm=true;
+        if(!npcOk(N,nx,nz)){if(npcOk(N,n.x+vx*st,n.z)){nx=n.x+vx*st;nz=n.z}else if(npcOk(N,n.x,n.z+vz*st)){nx=n.x;nz=n.z+vz*st}else{nx=n.x;nz=n.z;okm=false}}
+        const mv=Math.hypot(nx-n.x,nz-n.z);n.x=nx;n.z=nz;NPC.dist+=mv;
+        if(mv>1e-4){moving=true;n.yaw+=npcAng(n.yaw,Math.atan2(-vx,-vz))*Math.min(1,dt*7);n.ph+=dt*4.49*(mv/dt)}
+        // stuck detector: no 0.35 m of progress in 4 s -> choose another waypoint
+        n.sT+=dt;if(n.sT>=4){if(Math.hypot(n.x-n.sx,n.z-n.sz)<.35){NPC.stuckFix++;if(NPC.stuckLog.length<40)NPC.stuckLog.push({k:P0.k,i:n.i,x:+n.x.toFixed(2),z:+n.z.toFixed(2),pt:n.path&&n.path[n.pi]?n.path[n.pi].map(v=>+v.toFixed(2)):null,pi:n.pi,len:n.path&&n.path.length,ok:npcOk(N,n.x,n.z),aside:n.aside,spot:!!n.spot,near:P0.list.filter(o=>o!==n&&Math.hypot(o.x-n.x,o.z-n.z)<1.6).length});n.path=null;n.state='idle';n.t=.2;n.cd=0}n.sx=n.x;n.sz=n.z;n.sT=0}
+      }
+    }
+  }else if(n.state==='turn'){
+    const da=npcAng(n.yaw,n.faceYaw);n.yaw+=Math.sign(da)*Math.min(Math.abs(da),dt*3.2);if(Math.abs(npcAng(n.yaw,n.faceYaw))<.03){n.state='look';n.t=3+R()*5;n.lookT0=NPC.simT}
+  }else if(n.state==='look'){
+    n.t-=dt;if(n.t<=0){if(n.lookT0!==undefined&&NPC.look.length<600)NPC.look.push(+(NPC.simT-n.lookT0).toFixed(2));n.lookT0=undefined;npcNext(P0,n,px,pz)}
+  }else if(n.state==='idle'){
+    n.t-=dt;if(n.t<=0)npcNext(P0,n,px,pz)
+  }
+  n.wk+=((moving?1:0)-n.wk)*Math.min(1,dt*7);
+}
+function npcArrive(n){n.path=null;if(n.spot&&Math.hypot(n.spot.x-n.x,n.spot.z-n.z)<.9){n.faceYaw=n.spot.yaw;n.state='turn'}else{n.state='idle';n.t=n.aside?1.5+n.rng()*2:.4+n.rng()*1.2}n.aside=false}
+function npcTick(dt){
+  if(NPC.off||!UNI.act)return;dt=Math.min(dt,.05);NPC.simT+=dt;
+  NPC.ema+=(dt-NPC.ema)*.02;
+  if(!SHOT&&!NPC.force&&!NPC.low&&NPC.ema>1/22){NPC.slow+=dt;if(NPC.slow>5&&!NPC.thin){NPC.thin=true}}else NPC.slow=Math.max(0,NPC.slow-dt);
+  // build the wing grids lazily, one per 250 ms, so the first frames never hitch
+  for(const k of UNI_KEYS){const W=UNI.W[k];if(W&&!W.npc&&!W.npcFail&&performance.now()-NPC.lastBuild>250){try{npcBuild(W,k)}catch(e){W.npcFail=true;console.warn('npc build',k,e)}break}}
+  camera.updateMatrixWorld();_npm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_nfr.setFromProjectionMatrix(_npm);
+  const cx=camera.position.x,cz=camera.position.z,over=!!UNI.over;
+  for(const k of UNI_KEYS){const W=UNI.W[k],P0=W&&W.npc;if(!P0)continue;
+    const act=Math.min(P0.cnt,npcCount(k));P0.act=act;P0.mesh.count=Math.max(1,act);P0.mesh.visible=act>0;
+    if(!(k===UNI.act||W.grp.visible||NPC.force||over))continue;
+    let dirty=false,pl;if(k===UNI.act)pl=[P.x,P.z];else{const q=uniLocal(k);pl=[q[0],q[1]]}
+    for(const n of P0.list){if(n.i>=act||n.dead)continue;
+      _nv.set(n.x,.9,n.z).applyMatrix4(W.grp.matrixWorld);const dx=_nv.x-cx,dz=_nv.z-cz,dist=Math.hypot(dx,dz);
+      _nsp.center.copy(_nv);_nsp.radius=1.3;const seen=_nfr.intersectsSphere(_nsp);
+      // population follows the player: a figure that is far away and out of view is re-homed to a spot 9-30 m from them, behind them or to the side
+      if(k===UNI.act&&!NPC.force&&!over){n.rel-=dt;if(n.rel<=0&&dist>40&&!seen){n.rel=10;
+          if(npcPlace(P0.N,n,P0.R,P0.list,true,{x:P.x,z:P.z,yaw:P.yaw,min:9,max:30,hfov:1.25})){NPC.reloc++;n.state=n.state==='idle'?'idle':n.state;if(n.state==='idle'||n.state==='walk'){n.state='idle';n.t=.3}dirty=true;npcWrite(P0,n)}}}
+      if(!(NPC.force||over||dist<12||(dist<60&&seen))){NPC.skip++;continue}
+      NPC.upd++;npcUpdate(P0,n,dt,pl[0],pl[1]);npcWrite(P0,n);dirty=true}
+    if(dirty){P0.mesh.instanceMatrix.needsUpdate=true;P0.mesh.geometry.attributes.aAnim.needsUpdate=true}}
+}
+// QA helpers (window.__tt.NPC): snapshot, gather NPCs near the camera, put them in front of the art of a room
+NPC.snap=()=>{const o={};for(const k in NPC.W){const P0=NPC.W[k];o[k]=P0.list.slice(0,Math.min(P0.cnt,npcCount(k))).map(n=>({i:n.i,x:+n.x.toFixed(2),z:+n.z.toFixed(2),yaw:+n.yaw.toFixed(2),s:n.state,sp:n.spd.toFixed(2),c:n.comp,dead:!!n.dead,hex:n.hex}))}return o};
+NPC.counts=()=>{const o={},t={on:0};for(const k of UNI_KEYS){const P0=NPC.W[k];o[k]=P0?Math.min(P0.cnt,npcCount(k)):0;t.on+=o[k]}o.total=t.on;return o};
+NPC.qaRoom=(k,ri,nn)=>{const P0=NPC.W[k],W=UNI.W[k];if(!P0)return 0;const N=P0.N,r=W.L.rooms[ri],sp=N.spots.filter(s=>Math.abs(s.x-r.rect.x)<r.rect.w/2&&Math.abs(s.z-r.rect.z)<r.rect.d/2);let m=0;
+  const R=npcRng(5+ri);const pick=[];for(const s of sp)pick.push(s);pick.sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z));
+  for(let i=0;i<Math.min(nn,P0.list.length)&&m<pick.length;i++){const n=P0.list[i],s=pick[Math.min(pick.length-1,m*2)];if(!s)break;npcRelease(N,n);s.res=n.i;n.spot=s;n.x=s.x;n.z=s.z;n.yaw=s.yaw;n.faceYaw=s.yaw;n.state='look';n.t=60;n.comp=s.comp;n.path=null;n.wk=0;m++;npcWrite(P0,n)}
+  P0.mesh.instanceMatrix.needsUpdate=true;P0.mesh.geometry.attributes.aAnim.needsUpdate=true;return m};
+NPC.qaNear=(k,nn,minD,maxD)=>{const P0=NPC.W[k];if(!P0)return 0;const N=P0.N,R=npcRng(99);let m=0;const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);
+  for(let i=0;i<Math.min(nn,P0.list.length);i++){const n=P0.list[i];
+    for(let t=0;t<400;t++){const d=minD+R()*(maxD-minD),an=(R()-.5)*.9,c=Math.cos(an),sn=Math.sin(an),x=P.x+(fx*c-fz*sn)*d,z=P.z+(fx*sn+fz*c)*d,ci=npcCell(N,x,z);
+      if(ci<0||!N.free[ci]||!npcOk(N,x,z)||!npcLOS(N,P.x,P.z,x,z))continue;if(P0.list.some(o=>o!==n&&Math.hypot(o.x-x,o.z-z)<2))continue;
+      npcRelease(N,n);n.x=x;n.z=z;n.comp=N.comp[ci];n.state='idle';n.t=.2;n.path=null;m++;npcWrite(P0,n);break}}
+  P0.mesh.instanceMatrix.needsUpdate=true;return m};
+
+NPC.fast=(sec,step=.033)=>{const n=Math.round(sec/step);for(let i=0;i<n;i++)npcTick(step);return NPC.simT};
 
 // ---------- player ----------
 const P={x:0,z:0,yaw:0,pitch:0,vx:0,vz:0};
@@ -3617,7 +3896,7 @@ setInterval(()=>{const idle=world&&!overlayOpen()&&cardK<0&&$('enter').classList
 }
 window.__ttImm={wake,idle:()=>root.classList.contains('ttidle'),post:ttPost};}
 const m0=qs.get('m');if(m0&&GAL[m0])enterGallery(m0);else if(qs.has('enter'))enterGallery('hub');
-window.__tt={RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
+window.__tt={NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
 </script>
 </body>
 </html>
