@@ -1114,7 +1114,7 @@ function placeProps(L,th,key){
 }
 
 function buildProps(W,L,th,key){
-  const list=placeProps(L,th,key);if(UNI.on)uniDecorFilter(L,list);W.propList=list;const MT=MATS(),T={key};
+  const list=placeProps(L,th,key);if(UNI.on){uniDecorFilter(L,list);try{uniStatueFix(L,list,W.items,th)}catch(e){console.warn('statuefix',e)}}W.propList=list;const MT=MATS(),T={key};
   const Mx=new THREE.Matrix4(),Qx=new THREE.Quaternion(),Ex=new THREE.Euler(),Vx=new THREE.Vector3(),Sx=new THREE.Vector3(1,1,1);
   W.cull=[];
   const place=(geos,inst)=>{const G={n:inst.length,x:inst.map(p=>p.x),z:inst.map(p=>p.z),mats:inst.map(p=>{Ex.set(0,p.ry,0);Qx.setFromEuler(Ex);return new THREE.Matrix4().compose(Vx.set(p.x,0,p.z),Qx,Sx)}),ims:[]};
@@ -2201,6 +2201,66 @@ function uniDecorFilter(L,out){const ws=L.walls.filter(w=>w.solid&&(w.y0||0)===0
     if(g>0.3&&g<1.2){out.splice(i,1);dropped++;continue}
     if(p.t==='mono'||p.t==='knot'||p.t==='torus'){const fx=-Math.sin(p.ry),fz=-Math.cos(p.ry);if(gap(p.x+fx*(p.R+.9),p.z+fz*(p.R+.9),.05,.05)<0.05){out.splice(i,1);dropped++}}}
   L.decorDropped=dropped}
+
+// ---------------------------------------------------------------- statues / sculptures out of every painting's viewing zone
+// (2026-12-07 Coty: a statue stood in front of a new Tezos wall and blocked the art). A statue / sculpture / vitrine / orb may not stand in the
+// viewing zone of any painting in its room: the frame width + 2 m deep rectangle, plus the sightline cone from 5.5 m out (frame edges -> a viewer
+// standing back to look). Offenders move to free floor in the same room (centre first; clear of doors, walkway lanes, benches, spawn, EXIT, boards,
+// other props, and every other painting's zone) or are dropped when there is no room. Plants / crates / barrels are not sculptures and stay.
+function uniStatueFix(L,list,items,th){
+  const VD=5.5,REC=2.0,SKIP={plant:1,crates:1,barrels:1};
+  const pts=[];for(let k=0;k<L.slotOf.length;k++){const s=L.slotOf[k];if(!s)continue;const it=items[k],ar=(it&&it[10])||1;let w=th.maxW,hh=w/ar;if(hh>th.maxH){hh=th.maxH;w=hh*ar}
+    const fs=th.frames[(k+s.room)%3];pts.push({x:s.x,z:s.z,nx:Math.sin(s.ry),nz:Math.cos(s.ry),fw:w+2*fs.m+2*fs.b,room:s.room})}
+  const rad=p=>p.ring?RING_R:Math.max(p.R||0,p.hx||0,p.hz||0)+0.08;
+  const zoneHit=(x,z,r,room)=>{for(const q of pts){if(room!==null&&q.room!==room)continue;const dx=x-q.x,dz=z-q.z,v=dx*q.nx+dz*q.nz;if(v<=-0.1)continue;const u=dx*q.nz-dz*q.nx;
+      if(v<REC+r&&Math.abs(u)<q.fw/2+r+0.15)return true;
+      if(v-r<VD){const vv=Math.min(v,VD),half=q.fw/2*(1-vv/VD)+0.15;if(Math.abs(u)<half+r)return true}}return false};
+  const ws=L.walls.filter(w=>w.solid&&(w.y0||0)===0&&!w.bench&&!w.noRender);
+  const wallGap=(x,z,r)=>{let g=9;for(const w of ws){let ux=x-w.cx,uz=z-w.cz,ex=r,ez=r;if(w.a){const c=Math.cos(w.a),sn=Math.sin(w.a),lx=ux*c-uz*sn,lz=ux*sn+uz*c;ux=lx;uz=lz;ex=r*(Math.abs(c)+Math.abs(sn));ez=ex}
+    const dx=Math.max(Math.abs(ux)-w.hx-ex,0),dz=Math.max(Math.abs(uz)-w.hz-ez,0);g=Math.min(g,Math.hypot(dx,dz))}return g};
+  const roomOf=(x,z)=>L.rooms.findIndex(r=>r.rect&&Math.abs(x-r.rect.x)<r.rect.w/2&&Math.abs(z-r.rect.z)<r.rect.d/2);
+  const segDist=(px,pz,ax,az,bx,bz)=>{const vx=bx-ax,vz=bz-az,l2=vx*vx+vz*vz||1;let t=((px-ax)*vx+(pz-az)*vz)/l2;t=Math.max(0,Math.min(1,t));return Math.hypot(px-(ax+vx*t),pz-(az+vz*t))};
+  const doorPts=[];for(const r of L.rooms)for(const d of (r.ch&&r.ch.doorList)||[]){const si=d.si;if(!si)continue;doorPts.push({x:si.ax==='x'?si.c+d.o:si.fixed,z:si.ax==='x'?si.fixed:si.c+d.o,hot:!!(d.ret||d.secret||d.portal||d.prize||d.side==='return'||d.side==='secret'||d.side==='portal'||d.side==='prize')})}
+  if(L.exit)doorPts.push({x:L.exit.x,z:L.exit.z,hot:true});if(L.portal)doorPts.push({x:L.portal.x,z:L.portal.z,hot:true});
+  const sp=L.spawn;
+  const MOD=t=>STAT[t]?STAT[t].m:t;
+  const stat={moved:0,dropped:0,blocked:0,statues:0,sculptures:0,movedStat:0,movedScul:0};
+  const bad=[];for(let i=0;i<list.length;i++){const p=list[i];if(SKIP[p.t])continue;const room=p.room===undefined?null:p.room;if(zoneHit(p.x,p.z,rad(p),roomOf(p.x,p.z)>=0?roomOf(p.x,p.z):room))bad.push(p)}
+  stat.blocked=bad.length;
+  for(const p of bad){
+    const r=rad(p),isSt=!!STAT[p.t],ri=roomOf(p.x,p.z),R=ri>=0?L.rooms[ri].rect:null,ph=p;
+    const others=list.filter(o=>o!==p&&!bad.includes(o)||(o!==p&&o.moved));
+    const lanes=[];const rdp=doorPts.filter(d=>R?(Math.abs(d.x-R.x)<R.w/2+1&&Math.abs(d.z-R.z)<R.d/2+1):Math.hypot(d.x-p.x,d.z-p.z)<14);
+    for(let i=0;i<rdp.length;i++)for(let j=i+1;j<rdp.length;j++)lanes.push([rdp[i],rdp[j]]);
+    if(sp&&R&&Math.abs(sp.x-R.x)<R.w/2&&Math.abs(sp.z-R.z)<R.d/2)for(const d of rdp)lanes.push([d,{x:sp.x,z:sp.z}]);
+    const bn=(L.benches||[]).filter(b=>R?(Math.abs(b.x-R.x)<R.w/2&&Math.abs(b.z-R.z)<R.d/2):Math.hypot(b.x-p.x,b.z-p.z)<14);
+    const brd=(L.boards||[]).filter(b=>R?(Math.abs(b.x-R.x)<R.w/2+1&&Math.abs(b.z-R.z)<R.d/2+1):Math.hypot(b.x-p.x,b.z-p.z)<14);
+    const okAt=(x,z)=>{
+      if(R){if(Math.abs(x-R.x)>R.w/2-r||Math.abs(z-R.z)>R.d/2-r)return false}else{const tb=tightBounds(L);if(x<tb.x0+r||x>tb.x1-r||z<tb.z0+r||z>tb.z1-r)return false}
+      const g=wallGap(x,z,r);if(!(g>=1.3||(g>=0.05&&g<=0.3)))return false;
+      if(zoneHit(x,z,r,ri>=0?ri:null))return false;
+      for(const d of rdp)if(Math.hypot(x-d.x,z-d.z)<r+(d.hot?4.0:3.2))return false;
+      if(sp&&Math.hypot(x-sp.x,z-sp.z)<r+3.4)return false;
+      if(!p.ring)for(const [a,b] of lanes)if(segDist(x,z,a.x,a.z,b.x,b.z)<r+1.7)return false;
+      for(const b of bn)if(Math.hypot(x-b.x,z-b.z)<r+2.0)return false;
+      for(const b of brd){const nx=Math.sin(b.ry),nz=Math.cos(b.ry),dx=x-b.x,dz=z-b.z,dep=dx*nx+dz*nz,la=dx*nz-dz*nx;if(dep>-0.5&&dep<3.4+r&&Math.abs(la)<b.w/2+0.6+r)return false}
+      if(R&&R.ex!==undefined){}
+      for(const o of others){const orr=rad(o);if(Math.hypot(x-o.x,z-o.z)<r+orr+1.6)return false;if(isSt&&STAT[o.t]&&MOD(o.t)===MOD(p.t)&&Math.hypot(x-o.x,z-o.z)<8)return false}
+      return true};
+    let best=null,bs=-1e9;
+    const cx=R?R.x:p.x,cz=R?R.z:p.z,x0=R?R.x-R.w/2:p.x-7,x1=R?R.x+R.w/2:p.x+7,z0=R?R.z-R.d/2:p.z-7,z1=R?R.z+R.d/2:p.z+7;
+    for(let x=x0+0.5;x<x1;x+=0.5)for(let z=z0+0.5;z<z1;z+=0.5){if(!okAt(x,z))continue;
+      const sc=-Math.hypot(x-cx,z-cz)*0.35-Math.hypot(x-p.x,z-p.z)*0.15+(wallGap(x,z,r)<=0.3?0.8:0);if(sc>bs){bs=sc;best=[x,z]}}
+    const idx=list.indexOf(p);
+    if(!best){list.splice(idx,1);stat.dropped++;continue}
+    // face the way a free-standing statue faces (away from the room centre) / away from the wall it is flush to
+    const g0=wallGap(best[0],best[1],r);let ry=p.ry;
+    if(PSTAT[p.t]&&!p.ring){let wx=best[0]-cx,wz=best[1]-cz;if(g0<=0.3){let bd=9,bw=null;for(const w of ws){const dx=Math.max(Math.abs(best[0]-w.cx)-w.hx,0),dz=Math.max(Math.abs(best[1]-w.cz)-w.hz,0),dd=Math.hypot(dx,dz);if(dd<bd){bd=dd;bw=[w.cx-best[0],w.cz-best[1]]}}
+        if(bw){if(Math.abs(bw[0])>Math.abs(bw[1])){wx=Math.sign(bw[0]);wz=0}else{wx=0;wz=Math.sign(bw[1])}}}
+      ry=Math.atan2(wx,wz);const b=pbox(p.t,ry);p.hx=b.hx;p.hz=b.hz;p.a=PSTAT[p.t]?b.a:0}
+    p.x=best[0];p.z=best[1];p.ry=ry;p.moved=true;stat.moved++;if(isSt){stat.movedStat++}else stat.movedScul++}
+  for(const p of list)delete p.moved;
+  L.statueFix=stat}
 
 // ---------------------------------------------------------------- wing loop: the last room of each wing gets a signed RETURN door + short walk-through passage back to the Lobby Atrium
 // (2026-12-06 Coty: "make it so the 3 galleries loop back to the lobby" + "a big neon exit sign at the end")
