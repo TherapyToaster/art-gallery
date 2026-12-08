@@ -2679,7 +2679,10 @@ NPC.fast=(sec,step=.033)=>{const n=Math.round(sec/step);for(let i=0;i<n;i++)npcT
 // ---------------------------------------------------------------- Toasty's Prize Floor doorway (2026-12-07 Coty: "a door way leading into my toastys prize floor")
 // Neon arcade door on the atrium's west wall, Prize Floor colours (#FFD400 + magenta glow + cyan fringe), EXIT-scale sign.
 // Walk in, click or tap to load the game in this same frame. ?prize=off hides it. ?from=prize spawns facing the door.
-const PRIZE={off:qs.get('prize')==='off',url:'https://therapytoaster.github.io/prize-floor/',poster:'https://therapytoaster.github.io/tt-live/prize-floor/arcade-thumb.jpg',going:false,spec:null,bulbs:null};
+// 2026-12-08 TEST-ONLY switch: the /unified/ test build (or any gallery with ?pf=preview) opens the Prize Floor preview-arrival build (v0.7.13).
+// The live root (/art-gallery/) keeps the live Prize Floor unless ?pf=preview is given. ?pf=live forces the live game anywhere.
+const PF_PREVIEW=qs.get('pf')==='preview'||(qs.get('pf')!=='live'&&/(^|\/)unified(\/|$)/.test(location.pathname));
+const PRIZE={preview:PF_PREVIEW,off:qs.get('prize')==='off',url:PF_PREVIEW?'https://therapytoaster.github.io/prize-floor/preview-arrival/':'https://therapytoaster.github.io/prize-floor/',poster:'https://therapytoaster.github.io/tt-live/prize-floor/arcade-thumb.jpg',going:false,spec:null,bulbs:null};
 function prizeSpec(){return {x:-HUB.HW/2,z:3.5,nx:1,nz:0,w:3.4,h:3.6,top:3.6}}
 function prizePlace(L){if(PRIZE.off)return null;const S=prizeSpec(),room=L.rooms[0];
   (room.ch.doorList=room.ch.doorList||[]).push({side:'prize',o:S.z,w:S.w,prize:true,si:{ax:'z',c:0,fixed:S.x,nx:-1,nz:0,ry:Math.PI/2}});
