@@ -161,6 +161,14 @@ body.touch #ghostct{bottom:auto;top:calc(var(--tbh,64px) + 54px)}
 #tourcap .tcb{display:flex;gap:6px;justify-content:center}#tourcap .tcb button{min-height:40px;font-size:12px}
 body.touch #tourcap{bottom:calc(178px + var(--sai-b))}
 body.touring #prompt,body.touring #tview{display:none!important}
+#tourcap.walking #tcView{display:none}#tourcap.paused{border-color:var(--ac)}#tourcap .tcb button{flex:1 1 0;min-width:0}
+#tourcap #tcPause,#tourcap #tcEnd{font-weight:700}#tourcap #tcEnd{background:#ffd400;color:#000}#tourcap #tcPause{border-width:2px}
+#tourpick{position:fixed;inset:0;z-index:36;pointer-events:auto;background:rgba(0,0,0,.84);display:flex;align-items:center;justify-content:center;padding:12px}
+#tourpick .tpb{width:min(440px,100%);background:#000;border:2px solid var(--y);box-shadow:0 0 30px #ffd40044;padding:16px;display:flex;flex-direction:column;gap:8px;text-align:center}
+#tourpick .tpb .tck{font-size:10px;letter-spacing:.25em;color:var(--ac)}#tourpick .tpb .tct{font-family:Anton,Impact,sans-serif;font-size:28px;text-transform:uppercase;color:var(--y);text-shadow:2px 0 var(--ac)}
+#tourpick .tpb .tca{font-size:11px;letter-spacing:.08em;color:#ddd;text-transform:uppercase;margin-bottom:6px}#tourpick .tpb button{min-height:46px;font-size:13px}#tourpick .tpb button[data-t=grand]{background:var(--y);color:#000;font-weight:700}
+#tourpause{pointer-events:auto;position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:50;width:min(320px,calc(100vw - 150px));background:#000;border:2px solid var(--y);box-shadow:0 0 22px #000,0 0 16px #ffd40066;padding:8px 10px;text-align:center}
+#tourpause #tpt{font-size:11px;letter-spacing:.18em;color:var(--y);margin-bottom:6px}#tourpause .tpbtn{display:flex;gap:6px}#tourpause button{flex:1;min-height:42px;font-size:12px}#tourpause #tpGo{background:var(--y);color:#000;font-weight:700}
 #tfade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:none}
 #card .zcap{display:none}
 #card.full{padding:0;background:#000}
@@ -201,14 +209,14 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
   <div class="top">
     <div class="mname" id="mname"></div>
     <button data-go="hub">ATRIUM</button><button data-go="eth">GLITCH</button><button data-go="tez">ARCHIVE</button><button data-go="sol">VAULT</button>
-    <span id="todtag" class="chip"></span><button id="bTour" title="Guided tour: walks you past the best pieces (any key or drag stops it)" aria-label="Guided tour"><span class="ic">▶</span><span class="lb"> Tour</span></button><button id="bSnd" aria-label="Sound"><span class="ic">🔊</span><span class="lb"> Sound</span></button><button id="bRooms" title="Jump to any room or other gallery" aria-label="Rooms"><span class="ic">☰</span><span class="lb"> Rooms</span></button><button id="bMap">Map</button><button id="bFs">Full screen</button><button id="bHelp" title="Controls help" aria-label="Controls help">?</button><button id="bLobby" title="Leave the gallery and go back outside">⏏ Exit</button>
+    <span id="todtag" class="chip"></span><button id="bTour" title="Guided tour: walks you past the best pieces. Pause or Stop any time; walking or dragging hard takes control back" aria-label="Guided tour"><span class="ic">▶</span><span class="lb"> Tour</span></button><button id="bSnd" aria-label="Sound"><span class="ic">🔊</span><span class="lb"> Sound</span></button><button id="bRooms" title="Jump to any room or other gallery" aria-label="Rooms"><span class="ic">☰</span><span class="lb"> Rooms</span></button><button id="bMap">Map</button><button id="bFs">Full screen</button><button id="bHelp" title="Controls help" aria-label="Controls help">?</button><button id="bLobby" title="Leave the gallery and go back outside">⏏ Exit</button>
   </div>
   <div id="cross"></div>
   <div id="prompt" class="hide"></div>
   <div id="roomnav"><button id="rprev" aria-label="Previous room" title="Previous room ( [ )">◀</button><div id="roomtag" title="Jump to a room"></div><button id="rnext" aria-label="Next room" title="Next room ( ] )">▶</button></div>
   <canvas id="map" width="150" height="150" title="Tap the map to jump there"></canvas>
   <div id="ghostct" class="hide"></div>
-  <div id="tourcap" class="hide"><div class="tck" id="tck"></div><div class="tct" id="tct"></div><div class="tca" id="tca"></div><div class="tcb"><button id="tcView">View</button><button id="tcSkip">Skip ▶</button><button id="tcEnd">■ End tour</button></div></div>
+  <div id="tourcap" class="hide"><div class="tck" id="tck"></div><div class="tct" id="tct"></div><div class="tca" id="tca"></div><div class="tcb"><button id="tcView">View</button><button id="tcPause">⏸ Pause</button><button id="tcSkip">Skip ▶</button><button id="tcEnd">■ Stop</button></div></div>
   <div id="tfade"></div>
   <div id="toast"></div><div id="rot">↻ TURN SIDEWAYS FOR A WIDER VIEW</div>
   <div id="joy" class="hide"><b class="l">◀</b><b class="r">▶</b><i>MOVE</i></div>
@@ -217,6 +225,9 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
 </div>
 
 <div id="hint" class="hide"><div class="hbox"><h4 id="hh"></h4><div id="hb"></div><div class="tiny" id="ht"></div><button class="hx" id="hx">Got it</button></div></div>
+<div id="tourpick" class="hide"><div class="tpb"><div class="tck">GUIDED TOUR</div><div class="tct">Where to?</div><div class="tca">Pause or stop any time · walking or dragging takes control back</div>
+    <button data-t="grand">▶ Grand tour · all three wings · 15 stops</button><button data-t="eth">The Glitch Chamber · 13 stops</button><button data-t="tez">The Collector's Archive · 13 stops</button><button data-t="sol">The Skull Vault · 13 stops</button><button id="tpx">Cancel</button></div></div>
+  <div id="tourpause" class="hide"><div id="tpt">⏸ TOUR PAUSED</div><div class="tpbtn"><button id="tpGo">▶ Resume</button><button id="tpEnd">■ Stop tour</button></div></div>
 <div id="dragdot" class="hide"></div>
 <div id="menu" class="ovl hide"><div class="box"><h3>Paused</h3><div class="btns"><button class="pri" id="mResume">▶ Resume</button><button id="mRooms">☰ Rooms &amp; other galleries</button><button id="mFs">⛶ Full screen</button><button id="mHelp">? Controls</button><button id="mLobby">⌂ Back to the lobby</button><button id="mExit">⏏ Exit to the street</button></div></div></div>
 <div id="rooms" class="ovl hide"><div class="box"><button class="xx" id="rClose">✕</button><h3>Rooms</h3><div class="sw" id="rSw"></div><div class="list" id="rList"></div></div></div>
@@ -2957,7 +2968,7 @@ let cardSpecial=false;
 function openCard(k,fromNav,ov){
   if(fromNav&&cardSpecial)return;
   if(!fromNav){cardOrigin=ov?-1:k;cardWasLocked=!!document.pointerLockElement;$('card').classList.toggle('full',LS.get('zoom','1')==='1')}
-  cardSpecial=!!ov;$('card').classList.toggle('spec',cardSpecial);if(TOUR.on)tourStop();
+  cardSpecial=!!ov;$('card').classList.toggle('spec',cardSpecial);
   const W=world,ckey=ov?ov.key:W.key,it=ov?ov.it:W.items[k],D0=DATA[ckey];cardK=ov?1e9:k;
   unlockPtr();resetInputs();userMoved();
   $('card').classList.remove('hide');
@@ -3050,14 +3061,15 @@ function resetInputs(){
 }
 // ----- pointer lock (desktop) -----
 let dragLook=false,lastX=0,lastY=0,downAt=0,moved=0;
-function lock(){if(touchMode||document.pointerLockElement||!canvas.requestPointerLock)return;try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
+function lock(){if(TOUR.on||touchMode||document.pointerLockElement||!canvas.requestPointerLock)return;try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
 function unlockPtr(){lockByUs=true;if(document.pointerLockElement)document.exitPointerLock();setTimeout(()=>{lockByUs=false},400)}
 document.addEventListener('pointerlockerror',()=>{toast('Mouse capture is blocked here — click and drag to look instead')});
 document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement===canvas){lockedOnce=true;return}
   if(world&&lockedOnce&&!lockByUs&&cardK<0&&!touchMode&&!menuOpen&&!overlayOpen())setTimeout(()=>{if(world&&!document.pointerLockElement&&cardK<0&&!overlayOpen())showMenu()},120);
 });
-const overlayOpen=()=>menuOpen||!$('rooms').classList.contains('hide')||hintModal||cardK>=0;
+const TOUR={on:false,pick:false,man:false,xfer:false,stops:[],legs:[],leg:0,done:0,tot:0,i:0,ph:'',path:null,pi:0,t:0,spd:0,k:1,p:null,ui:'',at:false,log:[],skips:0,kt:0,jt:0,ma:0,wa:0,px:null};
+const overlayOpen=()=>TOUR.pick||menuOpen||!$('rooms').classList.contains('hide')||hintModal||cardK>=0;
 // ----- hint -----
 function hintHTML(t){
   if(t)return {h:'How to move',b:`<div class="row"><span class="ic">MOVE</span><span><b>Left stick</b> walks you around — push it to the edge to run.</span></div>
@@ -3922,14 +3934,13 @@ void main(){float t=floor(uT*7.);float g=step(.86,h(vec2(t,2.)));float row=floor
   W.secretIM=im;S.v0=v0;S.v1=v1;SECRET.spec=S}
 function secretInside(){const S=SECRET.spec;if(!S)return false;if(UNI.on&&world&&world.key!==SECRET.key)return false;const u=(S.ax==='x'?P.x:P.z)-S.g,v=((S.ax==='x'?P.z:P.x)-S.f)*S.sg;return Math.abs(u)<S.UW+.2&&v>S.thin*.5&&v<S.v1+.3}
 // ---------------------------------------------------------------- guided tour
-const TOUR={on:false,stops:[],i:0,ph:'',path:null,pi:0,t:0,spd:0,fade:0};
 function navGrid(W){if(W._nav)return W._nav;const B=W.L.bounds,cs=.5,x0=B.x0-2,z0=B.z0-2,nx=Math.ceil((B.x1-B.x0+4)/cs),nz=Math.ceil((B.z1-B.z0+4)/cs),g=new Uint8Array(nx*nz),inf=PR+.2;
   for(const b of W.boxes){const r=b.a?Math.hypot(b.hx,b.hz):0,ex=(b.a?r:b.hx)+inf,ez=(b.a?r:b.hz)+inf;
     const i0=Math.max(0,Math.floor((b.cx-ex-x0)/cs)),i1=Math.min(nx-1,Math.ceil((b.cx+ex-x0)/cs)),j0=Math.max(0,Math.floor((b.cz-ez-z0)/cs)),j1=Math.min(nz-1,Math.ceil((b.cz+ez-z0)/cs));
     const c=Math.cos(b.a||0),s=Math.sin(b.a||0);
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const px=x0+(i+.5)*cs-b.cx,pz=z0+(j+.5)*cs-b.cz;if(b.a){const lx=px*c-pz*s,lz=px*s+pz*c;if(Math.abs(lx)<b.hx+inf&&Math.abs(lz)<b.hz+inf)g[j*nx+i]=1}else if(Math.abs(px)<b.hx+inf&&Math.abs(pz)<b.hz+inf)g[j*nx+i]=1}}
   return W._nav={g,nx,nz,x0,z0,cs}}
-function navPath(W,ax,az,bx,bz){const N=navGrid(W),{g,nx,nz,x0,z0,cs}=N;const cell=(x,z)=>[Math.max(0,Math.min(nx-1,Math.floor((x-x0)/cs))),Math.max(0,Math.min(nz-1,Math.floor((z-z0)/cs)))];
+function navPath(W,ax,az,bx,bz,raw){const N=navGrid(W),{g,nx,nz,x0,z0,cs}=N;const cell=(x,z)=>[Math.max(0,Math.min(nx-1,Math.floor((x-x0)/cs))),Math.max(0,Math.min(nz-1,Math.floor((z-z0)/cs)))];
   const freeNear=(i,j)=>{if(!g[j*nx+i])return [i,j];for(let r=1;r<6;r++)for(let dj=-r;dj<=r;dj++)for(let di=-r;di<=r;di++){const a=i+di,b=j+dj;if(a>=0&&b>=0&&a<nx&&b<nz&&!g[b*nx+a])return [a,b]}return null};
   let s=freeNear(...cell(ax,az)),e=freeNear(...cell(bx,bz));if(!s||!e)return null;const S=s[1]*nx+s[0],E=e[1]*nx+e[0];
   const gs=new Float32Array(nx*nz).fill(1e9),from=new Int32Array(nx*nz).fill(-1),closed=new Uint8Array(nx*nz),hp=[],hf=[];
@@ -3943,55 +3954,138 @@ function navPath(W,ax,az,bx,bz){const N=navGrid(W),{g,nx,nz,x0,z0,cs}=N;const ce
   if(!ok)return null;const cellsP=[];for(let n=E;n!==-1;n=from[n])cellsP.push(n);cellsP.reverse();
   const W2=n=>[x0+(n%nx+.5)*cs,z0+(((n/nx)|0)+.5)*cs];
   const los=(a,b)=>{const A=W2(a),B=W2(b),d=Math.hypot(B[0]-A[0],B[1]-A[1]),st=Math.ceil(d/(cs*.4));for(let k=1;k<st;k++){const x=A[0]+(B[0]-A[0])*k/st,z=A[1]+(B[1]-A[1])*k/st,[ci,cj]=cell(x,z);if(g[cj*nx+ci])return false}return true};
-  const out=[[ax,az]];let i=0;while(i<cellsP.length-1){let j=i+1;while(j+1<cellsP.length&&los(cellsP[i],cellsP[j+1]))j++;out.push(W2(cellsP[j]));i=j}
+  const out=[[ax,az]];let i=0;while(i<cellsP.length-1){let j=i+1;while(!raw&&j+1<cellsP.length&&los(cellsP[i],cellsP[j+1]))j++;out.push(W2(cellsP[j]));i=j}
   out[out.length-1]=[bx,bz];let len=0;for(let k=1;k<out.length;k++)len+=Math.hypot(out[k][0]-out[k-1][0],out[k][1]-out[k-1][1]);return {pts:out,len}}
-function tourPick(W){const its=W.items,ps=W.pieces.filter(p=>p.mesh),byK=new Map(ps.map(p=>[p.k,p]));const own=ps.filter(p=>its[p.k][9]),pick=[];
-  const nOwn=Math.min(5,own.length);for(let i=0;i<nOwn;i++)pick.push(own[Math.floor((i+.5)*own.length/nOwn)]);
-  const used=new Set(pick.map(p=>p.room));
-  for(const r of W.rooms){if(pick.length>=13)break;if(used.has(r.ri)||!r.art)continue;const rp=ps.filter(p=>p.room===r.ri);if(!rp.length)continue;
-    const an=rp.filter(p=>its[p.k][11]||its[p.k][8]);const c=(an.length?an:rp)[Math.floor((an.length?an:rp).length/2)];pick.push(c);used.add(r.ri)}
-  // nearest-neighbour order: own pieces first, then the highlights
-  const order=(arr,sx,sz)=>{const out=[],left=arr.slice();let x=sx,z=sz;while(left.length){let bi=0,bd=1e9;left.forEach((p,i)=>{const d=Math.hypot(p.pos.x-x,p.pos.z-z);if(d<bd){bd=d;bi=i}});const p=left.splice(bi,1)[0];out.push(p);x=p.pos.x;z=p.pos.z}return out};
-  const o1=order(pick.slice(0,nOwn),P.x,P.z),last=o1[o1.length-1];return o1.concat(order(pick.slice(nOwn),last?last.pos.x:P.x,last?last.pos.z:P.z))}
-function standPt(p){const dd=innerWidth<innerHeight?4.0:3.3;let q=[p.pos.x+p.nrm.x*dd,p.pos.z+p.nrm.z*dd];q=collide(q[0],q[1]);q=collide(q[0],q[1]);return q}
-function tourStart(){const W=world;if(!W)return;closeCard();hideHint(true);resetInputs();unlockPtr();TOUR.stops=tourPick(W);if(!TOUR.stops.length){toast('Nothing to tour');return}
-  TOUR.on=true;TOUR.i=-1;document.body.classList.add('touring');$('bTour').classList.add('on');$('bTour').querySelector('.lb').textContent=' Stop';tourNext();toast('▶ GUIDED TOUR')}
-function tourStop(){if(!TOUR.on)return;TOUR.on=false;document.body.classList.remove('touring');$('tourcap').classList.add('hide');$('tfade').style.opacity=0;const b=$('bTour');if(b){b.classList.remove('on');b.querySelector('.lb').textContent=' Tour'}P.vx=P.vz=0}
-function tourNext(){TOUR.i++;if(TOUR.i>=TOUR.stops.length){tourStop();toast('TOUR COMPLETE');return}
-  const p=TOUR.stops[TOUR.i],[sx,sz]=standPt(p);TOUR.goal=[sx,sz];TOUR.p=p;$('tourcap').classList.add('hide');
-  const r=navPath(world,P.x,P.z,sx,sz);if(r&&r.len<70){TOUR.path=r.pts;TOUR.pi=1;TOUR.ph='walk';TOUR.spd=0}else{TOUR.ph='fadeout';TOUR.t=0}}
-function tourCap(){const p=TOUR.p,W=world,it=W.items[p.k],D0=DATA[W.key],ar=artistOf(W.key,it),co=D0.colls[it[1]]||'';
-  $('tck').textContent=`TOUR ${TOUR.i+1} / ${TOUR.stops.length}${it[9]?' · MR. TOASTY ORIGINAL':''}`;$('tct').textContent=it[0];
-  $('tca').textContent=[ar?'by '+ar:'',co&&co.toUpperCase()!==String(ar).toUpperCase()?co:''].filter(Boolean).join(' · ');$('tourcap').classList.remove('hide')}
+// ---- guided tour v2 (2026-12-07): wing chooser from the lobby, stops spread over every art room, collision-safe walking,
+// ---- explicit Pause / Resume / Stop, auto-pause behind overlays, input jitter tolerance, ?tourspeed=N test flag
 const angD=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
-function tourTick(dt){if(!TOUR.on||!world)return;if(overlayOpen()){return}const p=TOUR.p;
-  if(TOUR.ph==='walk'){const pts=TOUR.path;let tgt=pts[TOUR.pi];const dx=tgt[0]-P.x,dz=tgt[1]-P.z,d=Math.hypot(dx,dz);
-    let rem=d;for(let k=TOUR.pi+1;k<pts.length;k++)rem+=Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]);
-    const vmax=Math.min(3.4,.6+rem*1.1);TOUR.spd+=(vmax-TOUR.spd)*Math.min(1,dt*2.5);let step=TOUR.spd*dt;
-    if(d<=step||d<.02){P.x=tgt[0];P.z=tgt[1];TOUR.pi++;if(TOUR.pi>=pts.length){TOUR.ph='face';TOUR.t=0;P.vx=P.vz=0;return}}
-    else{P.x+=dx/d*step;P.z+=dz/d*step}
-    P.vx=dx/(d||1)*TOUR.spd;P.vz=dz/(d||1)*TOUR.spd;
-    // look a little ahead along the path; turn to the art for the last couple of metres
-    let ly=Math.atan2(-dx,-dz);if(rem<2.2)ly=Math.atan2(p.nrm.x,p.nrm.z);P.yaw+=angD(P.yaw,ly)*Math.min(1,dt*(rem<2.2?3:4));P.pitch+=(-.04-P.pitch)*Math.min(1,dt*2);return}
+const TOUR_PER={wing:13,grand:5};
+function tourPick(W,n){n=n||TOUR_PER.wing;const its=W.items,ps=W.pieces.filter(p=>p.mesh&&p.state!==3);
+  const rooms=[];for(const r of W.rooms){if(!r.art)continue;const rp=ps.filter(p=>p.room===r.ri);if(rp.length)rooms.push({ri:r.ri,ps:rp})}
+  if(!rooms.length)return[];
+  const score=p=>(its[p.k][9]?4:0)+(its[p.k][11]?2:0)+(its[p.k][8]?1:0);
+  const one=(rp,taken)=>{ // best highlight near the middle of the room's wall run, never one already taken
+    const c=rp.filter(p=>!taken.has(p.k));if(!c.length)return null;const mid=(rp.length-1)/2;
+    const sc=new Map(c.map(p=>[p,score(p)*3-Math.abs(rp.indexOf(p)-mid)*.35]));c.sort((a,b)=>sc.get(b)-sc.get(a));
+    for(const p of c){standFor(p);if(!p._stBad)return p}return null}; // only pieces with a clear, reachable viewing spot
+  const taken=new Set(),pick=[],per=rooms.map(()=>0);
+  let chosen;if(rooms.length>=n){chosen=[];for(let i=0;i<n;i++)chosen.push(Math.round(i*(rooms.length-1)/Math.max(1,n-1)))}
+  else{chosen=rooms.map((_,i)=>i);let extra=n-rooms.length;const order=rooms.map((r,i)=>i).sort((a,b)=>rooms[b].ps.length-rooms[a].ps.length);
+    for(let q=0;extra>0&&q<order.length*4;q++){const i=order[q%order.length];if(rooms[i].ps.length>chosen.filter(c=>c===i).length){chosen.push(i);extra--}}}
+  chosen.sort((a,b)=>a-b);
+  for(const ci of chosen){const R=rooms[ci];let rp=R.ps;if(per[ci]>0){ // second stop in the same room: the half of the room away from the first
+      const f=rp.indexOf(pick.filter(p=>p.room===R.ps[0].room).pop());rp=rp.filter((p,i)=>Math.abs(i-f)>=Math.max(2,rp.length/3))}
+    const p=one(rp.length?rp:R.ps,taken);if(p){taken.add(p.k);pick.push(p);per[ci]++}}
+  pick.sort((a,b)=>a.room-b.room||a.pos.x-b.pos.x||a.pos.z-b.pos.z);
+  return pick}
+// exact footprint test against the real collision boxes
+function boxIn(b,x,z,m){const dx=x-b.cx,dz=z-b.cz;if(b.r!==undefined&&dx*dx+dz*dz>(b.r+m)*(b.r+m))return false;
+  if(!b.a)return Math.abs(dx)<b.hx+m&&Math.abs(dz)<b.hz+m;const c=Math.cos(b.a),s=Math.sin(b.a);return Math.abs(dx*c-dz*s)<b.hx+m&&Math.abs(dx*s+dz*c)<b.hz+m}
+function tourFree(x,z){const q=collide(x,z);return Math.hypot(q[0]-x,q[1]-z)<.02}
+function navFree(W,x,z){const N=navGrid(W),i=Math.floor((x-N.x0)/N.cs),j=Math.floor((z-N.z0)/N.cs);return i>=0&&j>=0&&i<N.nx&&j<N.nz&&!N.g[j*N.nx+i]}
+function losClear(x,z,tx,tz){const d=Math.hypot(tx-x,tz-z),st=Math.max(1,Math.ceil(d/.15));
+  for(let k=0;k<=st;k++){const px=x+(tx-x)*k/st,pz=z+(tz-z)*k/st;for(const b of world.boxes){if(b.bench||(b.y0||0)>0)continue;if(boxIn(b,px,pz,.1))return false}}return true}
+function standFor(p){if(p._st&&p._stW===world)return p._st;const W=world,dd=innerWidth<innerHeight?4.0:3.3,tx=-p.nrm.z,tz=p.nrm.x,ax=p.pos.x+p.nrm.x*.5,az=p.pos.z+p.nrm.z*.5;
+  let best=null;
+  scan:for(const dist of [dd,dd+.6,dd-.6,dd+1.3,dd-1.0,dd+2.2,2.4,dd+3.5])for(const lat of [0,.8,-.8,1.6,-1.6,2.6,-2.6]){
+    const x=p.pos.x+p.nrm.x*dist+tx*lat,z=p.pos.z+p.nrm.z*dist+tz*lat;
+    if(!tourFree(x,z)||!navFree(W,x,z)||!losClear(x,z,ax,az))continue;best=[x,z];break scan}
+  if(!best){let q=[p.pos.x+p.nrm.x*dd,p.pos.z+p.nrm.z*dd];q=collide(q[0],q[1]);q=collide(q[0],q[1]);best=q;p._stBad=true}
+  p._st=best;p._stW=world;return best}
+// path whose every segment is verified against the real collision boxes (smoothed first, raw cell path as fallback)
+function tourSegsOK(pts){for(let k=1;k<pts.length;k++){const a=pts[k-1],b=pts[k],d=Math.hypot(b[0]-a[0],b[1]-a[1]),st=Math.max(1,Math.ceil(d/.1));
+    for(let q=0;q<=st;q++){if(!tourFree(a[0]+(b[0]-a[0])*q/st,a[1]+(b[1]-a[1])*q/st))return false}}return true}
+function tourPath(W,ax,az,bx,bz){let r=navPath(W,ax,az,bx,bz);if(!r)return null;if(tourSegsOK(r.pts))return r;
+  r=navPath(W,ax,az,bx,bz,true);if(r&&tourSegsOK(r.pts))return r;return null}
+function tourFindPath(W,ax,az,bx,bz){let r=tourPath(W,ax,az,bx,bz);if(r)return r;
+  // we may be standing a hair inside the inflated margin: step out first
+  const q=collide(ax,az);if(Math.hypot(q[0]-ax,q[1]-az)>.001)r=tourPath(W,q[0],q[1],bx,bz);return r}
+function tourChooser(on){const el=$('tourpick');el.classList.toggle('hide',!on);TOUR.pick=!!on;
+  if(on){closeCard();hideHint(true);resetInputs();unlockPtr();$('enter').classList.add('hide');TOUR.pickT=performance.now()}}
+function tourStart(sel){const W=world;if(!W||TOUR.on)return;
+  if(!sel){if(W.key==='hub'){tourChooser(true);return}sel=W.key}
+  tourChooser(false);closeCard();hideHint(true);hideMenu(false);hideRooms(false);resetInputs();unlockPtr();$('enter').classList.add('hide');
+  const grand=sel==='grand';TOUR.legs=grand?['eth','tez','sol']:[sel];TOUR.per=grand?TOUR_PER.grand:TOUR_PER.wing;
+  TOUR.k=Math.min(40,Math.max(1,+qs.get('tourspeed')||1));TOUR.man=false;TOUR.done=0;TOUR.leg=-1;TOUR.stops=[];TOUR.i=-1;TOUR.kt=TOUR.jt=TOUR.ma=TOUR.wa=0;TOUR.px=null;TOUR.skips=0;TOUR.log=[];
+  TOUR.tot=TOUR.legs.length*TOUR.per;TOUR.on=true;document.body.classList.add('touring');$('bTour').classList.add('on');$('bTour').querySelector('.lb').textContent=' Stop';
+  $('tourcap').classList.remove('hide');TOUR.ui='';
+  if(W.key===TOUR.legs[0]){TOUR.leg=0;TOUR.stops=tourPick(W,TOUR.per);TOUR.tot=TOUR.stops.length+(TOUR.legs.length-1)*TOUR.per;if(!TOUR.stops.length){tourStop();toast('Nothing to tour here');return}tourNext()}
+  else{TOUR.ph='xfer';TOUR.t=0;TOUR.nextLeg=0;tourCap(false)}
+  toast(grand?'▶ GRAND TOUR · ALL THREE WINGS':'▶ GUIDED TOUR · '+GAL[TOUR.legs[0]].name.toUpperCase())}
+function tourStop(why){if(!TOUR.on&&!TOUR.pick)return;TOUR.stopAt=why||'';const was=TOUR.on;TOUR.on=false;TOUR.pick=false;TOUR.man=false;TOUR.xfer=false;$('tourpick').classList.add('hide');$('tourpause').classList.add('hide');
+  document.body.classList.remove('touring');$('tourcap').classList.add('hide');$('tfade').style.opacity=0;const b=$('bTour');if(b){b.classList.remove('on');b.querySelector('.lb').textContent=' Tour'}P.vx=P.vz=0;if(was&&why)toast(why)}
+function tourNext(){if(!TOUR.on)return;TOUR.i++;
+  if(TOUR.i>=TOUR.stops.length){TOUR.done+=TOUR.stops.length;
+    if(TOUR.leg+1<TOUR.legs.length){TOUR.ph='xfer';TOUR.t=0;TOUR.nextLeg=TOUR.leg+1;tourCap(false);return}
+    tourStop();toast('TOUR COMPLETE · thanks for visiting');return}
+  const p=TOUR.stops[TOUR.i],[sx,sz]=standFor(p);TOUR.goal=[sx,sz];TOUR.p=p;TOUR.f0=0;TOUR.stuck=0;TOUR.wt=0;TOUR.wm=0;TOUR.walkT=0;tourCap(false);
+  const r=tourFindPath(world,P.x,P.z,sx,sz);if(r&&r.len<70){TOUR.path=r.pts;TOUR.pi=1;TOUR.ph='walk';TOUR.spd=0}else{TOUR.ph='fadeout';TOUR.t=0}}
+function tourCap(at){const p=TOUR.p,W=world;if(!p||!W){$('tck').textContent='GUIDED TOUR';$('tct').textContent='…';$('tca').textContent='moving to the next wing';return}
+  const it=W.items[p.k],D0=DATA[W.key],ar=artistOf(W.key,it),co=D0.colls[it[1]]||'';
+  $('tck').textContent=`${at?'NOW SHOWING':'NEXT STOP'} · ${TOUR.done+TOUR.i+1} / ${TOUR.tot}${it[9]?' · MR. TOASTY ORIGINAL':''}`;$('tct').textContent=it[0];
+  $('tca').textContent=[ar?'by '+ar:'',co&&co.toUpperCase()!==String(ar).toUpperCase()?co:''].filter(Boolean).join(' · ');TOUR.at=!!at;$('tourcap').classList.toggle('walking',!at)}
+function tourUI(paused){const key=(paused?(TOUR.man?'m':'o'):'r')+(TOUR.at?1:0);if(TOUR.ui===key)return;TOUR.ui=key;
+  $('tcPause').textContent=TOUR.man?'▶ Resume':(paused?'▶ Resume':'⏸ Pause');$('tourcap').classList.toggle('paused',paused);
+  $('tourpause').classList.toggle('hide',!paused);$('tpt').textContent=TOUR.man?'⏸ TOUR PAUSED':'⏸ TOUR PAUSED · '+(cardK>=0?'piece open':menuOpen?'menu open':hintModal?'help open':'room list open')}
+function tourOverlaysClose(){if(cardK>=0)closeCard(false);if(menuOpen)hideMenu(false);if(!$('rooms').classList.contains('hide'))hideRooms(false);if(hintModal)hideHint(true)}
+function tourTogglePause(){if(!TOUR.on)return;if(overlayOpen()){tourOverlaysClose();TOUR.man=false;unlockPtr()}else{TOUR.man=!TOUR.man;P.vx=P.vz=0}TOUR.ui=''}
+function tourInput(dt){const mv=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||keys.ArrowUp||keys.ArrowDown||keys.ArrowLeft||keys.ArrowRight;
+  TOUR.kt=mv?TOUR.kt+dt:0;TOUR.jt=(joy.id!==null&&Math.hypot(joy.x,joy.y)>.45)?TOUR.jt+dt:0;TOUR.ma=Math.max(0,TOUR.ma-dt*250);TOUR.wa=Math.max(0,TOUR.wa-dt*600);
+  if(TOUR.kt>.3||TOUR.jt>.3||TOUR.ma>220||TOUR.wa>420)tourStop('Tour ended · you have control')}
+function tourBearing(p,x,z){return Math.atan2(x-p.pos.x,z-p.pos.z)}
+function tourTick(dt){if(!TOUR.on||!world)return;
+  const ov=overlayOpen();if(!ov)tourInput(dt);if(!TOUR.on)return;
+  const paused=TOUR.man||ov;tourUI(paused);if(paused){P.vx=P.vz=0;return}
+  const rdt=dt;dt*=TOUR.k;const p=TOUR.p;
+  if(TOUR.ph==='xfer'){TOUR.t+=dt;$('tfade').style.opacity=Math.min(1,TOUR.t/.35);
+    if(TOUR.t>=.4){TOUR.xfer=true;try{uniGoto(TOUR.legs[TOUR.nextLeg])}finally{TOUR.xfer=false}TOUR.leg=TOUR.nextLeg;TOUR.stops=tourPick(world,TOUR.per);TOUR.i=-1;TOUR.p=null;
+      TOUR.tot=TOUR.done+TOUR.stops.length+(TOUR.legs.length-TOUR.leg-1)*TOUR.per;TOUR.ph='xin';TOUR.t=0}return}
+  if(TOUR.ph==='xin'){TOUR.t+=dt;$('tfade').style.opacity=Math.max(0,1-TOUR.t/.4);if(TOUR.t>=.4){$('tfade').style.opacity=0;tourNext()}return}
+  if(!p)return;if(p.state===0){try{loadTex(p,world)}catch(e){}} // pull the next picture in early so the frame is never blank
+  if(TOUR.ph==='walk'){let T=dt,g=0,lx=0,lz=0,rem=0;TOUR.walkT+=dt;TOUR.wt+=dt;
+    while(T>1e-4&&g++<120){const pts=TOUR.path,tgt=pts[TOUR.pi],dx=tgt[0]-P.x,dz=tgt[1]-P.z,d=Math.hypot(dx,dz);lx=dx;lz=dz;
+      rem=d;for(let k=TOUR.pi+1;k<pts.length;k++)rem+=Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]);
+      const h=Math.min(T,.05),vmax=Math.min(3.4,.6+rem*1.1);TOUR.spd+=(vmax-TOUR.spd)*Math.min(1,h*2.5);const stp=TOUR.spd*h;T-=h;
+      let nx,nz;if(d<=stp||d<.02){nx=tgt[0];nz=tgt[1];TOUR.pi++}else{nx=P.x+dx/d*stp;nz=P.z+dz/d*stp}
+      [nx,nz]=collide(nx,nz);[nx,nz]=collide(nx,nz);TOUR.wm+=Math.hypot(nx-P.x,nz-P.z);P.x=nx;P.z=nz;
+      if(TOUR.pi>=pts.length){TOUR.ph='face';TOUR.t=0;P.vx=P.vz=0;return}}
+    const d=Math.hypot(lx,lz)||1;P.vx=lx/d*TOUR.spd;P.vz=lz/d*TOUR.spd;
+    let ly=Math.atan2(-lx,-lz);if(rem<2.4)ly=tourBearing(p,P.x,P.z);P.yaw+=angD(P.yaw,ly)*Math.min(1,rdt*(rem<2.4?3:4)*Math.min(TOUR.k,4));P.pitch+=(-.04-P.pitch)*Math.min(1,rdt*2);
+    // stall watchdog: under half a metre of progress in 2.5 s, or 90 s on one leg -> re-plan once, then hop with a fade
+    if(TOUR.wt>2.5){if(TOUR.wm<.5||TOUR.walkT>90){TOUR.stuck++;TOUR.log.push({i:TOUR.i,stall:1,x:+P.x.toFixed(1),z:+P.z.toFixed(1)});
+        const r=TOUR.stuck<2&&TOUR.walkT<=90?tourFindPath(world,P.x,P.z,TOUR.goal[0],TOUR.goal[1]):null;
+        if(r&&r.len<70){TOUR.path=r.pts;TOUR.pi=1;TOUR.spd=0}else{TOUR.ph='fadeout';TOUR.t=0}}
+      TOUR.wt=0;TOUR.wm=0}
+    return}
   P.vx=P.vz=0;
-  if(TOUR.ph==='fadeout'){TOUR.t+=dt;$('tfade').style.opacity=Math.min(1,TOUR.t/.35);if(TOUR.t>=.4){P.x=TOUR.goal[0];P.z=TOUR.goal[1];P.yaw=Math.atan2(p.nrm.x,p.nrm.z);P.pitch=0;TOUR.ph='fadein';TOUR.t=0}return}
-  if(TOUR.ph==='fadein'){TOUR.t+=dt;$('tfade').style.opacity=Math.max(0,1-TOUR.t/.4);if(TOUR.t>=.4){TOUR.ph='face';TOUR.t=0}return}
-  if(TOUR.ph==='face'){TOUR.t+=dt;const fy=Math.atan2(p.nrm.x,p.nrm.z);P.yaw+=angD(P.yaw,fy)*Math.min(1,dt*4);P.pitch+=(0.02-P.pitch)*Math.min(1,dt*4);if(TOUR.t>.8){TOUR.ph='pause';TOUR.t=0;tourCap()}return}
-  if(TOUR.ph==='pause'){TOUR.t+=dt;if(TOUR.t>(SHOT?2.5:7))tourNext()}}
-// any input stops the tour
-const tourKill=()=>{if(TOUR.on)tourStop()};
-addEventListener('keydown',e=>{if(TOUR.on&&!e.repeat&&!((e.code==='Enter'||e.code==='Space'||e.code==='Tab')&&e.target&&e.target.closest&&e.target.closest('#tourcap,#bTour')))tourKill()},true);
-canvas.addEventListener('pointerdown',tourKill,true);canvas.addEventListener('wheel',tourKill,{capture:true,passive:true});$('joy').addEventListener('pointerdown',tourKill,true);$('map').addEventListener('pointerdown',tourKill,true);
-addEventListener('mousemove',e=>{if(TOUR.on&&document.pointerLockElement&&Math.abs(e.movementX)+Math.abs(e.movementY)>4)tourKill()});
-$('bTour').onclick=e=>{e.stopPropagation();try{e.currentTarget.blur()}catch(_){}if(TOUR.on)tourStop();else tourStart()};
-$('tcSkip').onclick=e=>{e.stopPropagation();if(TOUR.on){$('tourcap').classList.add('hide');tourNext()}};
-$('tcEnd').onclick=e=>{e.stopPropagation();tourStop()};
-$('tcView').onclick=e=>{e.stopPropagation();const p=TOUR.p;tourStop();if(p)openCard(p.k)};
+  if(TOUR.ph==='fadeout'){TOUR.t+=dt;$('tfade').style.opacity=Math.min(1,TOUR.t/.35);if(TOUR.t>=.4){P.x=TOUR.goal[0];P.z=TOUR.goal[1];P.yaw=tourBearing(p,P.x,P.z);P.pitch=0;TOUR.ph='fadein';TOUR.t=0}return}
+  if(TOUR.ph==='fadein'){TOUR.t+=dt;$('tfade').style.opacity=Math.max(0,1-TOUR.t/.4);if(TOUR.t>=.4){$('tfade').style.opacity=0;TOUR.ph='face';TOUR.t=0}return}
+  const fy=tourBearing(p,P.x,P.z),dist=Math.hypot(p.pos.x-P.x,p.pos.z-P.z),fp=Math.max(-.12,Math.min(.22,Math.atan2(p.pos.y-EYE,dist)*.8));
+  if(TOUR.ph==='face'){TOUR.t+=dt;P.yaw+=angD(P.yaw,fy)*Math.min(1,rdt*4*Math.min(TOUR.k,4));P.pitch+=(fp-P.pitch)*Math.min(1,rdt*4*Math.min(TOUR.k,4));
+    // hold until aimed, and until the picture itself has loaded (max 6 s) so the caption never sits over a blank frame
+    if(!TOUR.f0)TOUR.f0=performance.now();if(TOUR.t>.8&&Math.abs(angD(P.yaw,fy))<.06&&(p.state>=2||performance.now()-TOUR.f0>6000)){TOUR.f0=0;P.yaw=fy;P.pitch=fp;TOUR.ph='pause';TOUR.t=0;tourCap(true)}return}
+  if(TOUR.ph==='pause'){TOUR.t+=dt;P.yaw+=angD(P.yaw,fy)*Math.min(1,rdt*3);P.pitch+=(fp-P.pitch)*Math.min(1,rdt*3);if(TOUR.t>(SHOT?2.5:7))tourNext()}}
+const tourKill=why=>{if(TOUR.on)tourStop(why)};
+addEventListener('keydown',e=>{if(TOUR.pick&&e.code==='Escape'){tourChooser(false);e.stopPropagation();e.preventDefault();return}
+  if(TOUR.on&&!e.repeat&&e.code==='KeyP'&&!(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))){tourTogglePause();e.preventDefault()}},true);
+canvas.addEventListener('pointerdown',e=>{TOUR.px=e.clientX;TOUR.py=e.clientY},true);
+addEventListener('pointerup',()=>{TOUR.px=null},true);addEventListener('pointercancel',()=>{TOUR.px=null},true);
+canvas.addEventListener('pointermove',e=>{if(TOUR.on&&TOUR.px!==null&&e.buttons&&Math.hypot(e.clientX-TOUR.px,e.clientY-TOUR.py)>64)tourKill('Tour ended · you have control')},true);
+canvas.addEventListener('wheel',e=>{if(!TOUR.on)return;e.preventDefault();e.stopImmediatePropagation();TOUR.wa+=Math.abs(e.deltaX)+Math.abs(e.deltaY)},{capture:true,passive:false});
+$('map').addEventListener('pointerdown',()=>tourKill(),true);
+addEventListener('mousemove',e=>{if(TOUR.on&&document.pointerLockElement)TOUR.ma+=Math.abs(e.movementX)+Math.abs(e.movementY)});
+$('bTour').onclick=e=>{e.stopPropagation();try{e.currentTarget.blur()}catch(_){}if(TOUR.on)tourStop();else if(TOUR.pick)tourChooser(false);else tourStart()};
+$('tcSkip').onclick=e=>{e.stopPropagation();if(TOUR.on&&!overlayOpen()){TOUR.man=false;TOUR.skips++;tourNext()}};
+$('tcEnd').onclick=e=>{e.stopPropagation();tourStop()};$('tpEnd').onclick=e=>{e.stopPropagation();tourStop()};
+$('tcPause').onclick=e=>{e.stopPropagation();tourTogglePause()};$('tpGo').onclick=e=>{e.stopPropagation();tourTogglePause()};
+$('tcView').onclick=e=>{e.stopPropagation();const p=TOUR.p;if(TOUR.on&&p&&!overlayOpen()){openCard(p.k)}};
+$('tourpick').addEventListener('pointerdown',e=>{if(e.target===$('tourpick'))tourChooser(false)});
+$('tourpick').querySelectorAll('[data-t]').forEach(b=>b.onclick=e=>{e.stopPropagation();tourStart(b.dataset.t)});$('tpx').onclick=e=>{e.stopPropagation();tourChooser(false)};
 $('bSnd').onclick=e=>{e.stopPropagation();sndSet(!SND.on)};sndBtn();
 // ---------------------------------------------------------------- hooks
 function featBuild(W,key,th){try{featBuild0(W,key,th)}catch(e){console.warn('extras build',e)}}
 function featBuild0(W,key,th){W.specials=W.specials||[];if(SECRET.carve){buildSecret(W,SECRET.carve,key,th);SECRET.carve=null;SECRET.key=key}else if(!UNI.on||key==='eth')SECRET.spec=null;if(!UNI.on||key==='eth')buildRadio(W);if(UNI.on&&W.L.ret){try{buildReturn(W,W.L.ret,key,th)}catch(e){console.warn('return build',e)}}if(UNI.on&&W.L.prize){try{buildPrize(W,th)}catch(e){console.warn('prize build',e)}}todBuild(W,key,th)}
-function featEnter(W){tourStop();SND.lastStep=Math.floor((GAIT.ph-Math.PI/2)/Math.PI);SECRET.was=false;
+function featEnter(W){if(!TOUR.xfer)tourStop();SND.lastStep=Math.floor((GAIT.ph-Math.PI/2)/Math.PI);SECRET.was=false;
   for(const g of RT.g.values()){if(g.m&&g.m.parent)g.m.parent.remove(g.m);g.m=null}RT.g.clear();const nt='tt-live/museum3d/v1/'+(UNI.on?'u-':'')+W.key;if(RT.topic!==nt){if(RT.topic){rtPub({i:RT.id,b:1});rtUnsub(RT.topic)}RT.topic=nt;rtSub(nt);RT.lastSend=0}}
 function featTick(dt,now,frozen){try{featTick0(dt,now,frozen)}catch(e){if(!featTick.err){featTick.err=1;console.warn('extras',e)}}}
 function featTick0(dt,now,frozen){const W=world;
@@ -4061,7 +4155,7 @@ setInterval(()=>{const idle=world&&!overlayOpen()&&cardK<0&&$('enter').classList
 }
 window.__ttImm={wake,idle:()=>root.classList.contains('ttidle'),post:ttPost};}
 const m0=qs.get('m');if(m0&&GAL[m0])enterGallery(m0);else if(qs.get('from')==='prize')enterGallery('hub');else if(qs.has('enter'))enterGallery('hub');
-window.__tt={PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
+window.__tt={PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
 </script>
 </body>
 </html>
