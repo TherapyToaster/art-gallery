@@ -278,7 +278,7 @@ const isTouch=matchMedia('(pointer:coarse)').matches||('ontouchstart' in window&
 // Every wing is one THREE.Group. The wing you stand in is 'active': it sits at the origin and owns collision, picking, lazy
 // textures, lights and fog; the others are posed around it from their offset/rotation. Wings build lazily (the one you need
 // first, the rest in idle time) and are culled unless you can see them through a portal.
-const UNI={on:true,W:{},act:null,body:null,place:{},queue:[],fogA:null,mapBoxes:[],mapRooms:[],calls:0,tris:0,cap:isTouch?420:900,lay:{}};
+const UNI={leaving:false,on:true,W:{},act:null,body:null,place:{},queue:[],fogA:null,mapBoxes:[],mapRooms:[],calls:0,tris:0,cap:isTouch?420:900,lay:{}};
 const UNI_KEYS=['hub','eth','tez','sol'];
 const WING_SHORT={hub:'ATRIUM',eth:'GLITCH CHAMBER',tez:'ARCHIVE',sol:'SKULL VAULT'};
 const WING_DIR={hub:'CENTRE',eth:'NORTH',tez:'WEST',sol:'EAST'};
@@ -326,6 +326,7 @@ function viewportSize(){const html=document.documentElement,vv=window.visualView
   return [w,h]}
 let appliedW=0,appliedH=0,resizeRaf=0,resizeUntil=0;
 function resize(){
+  if(UNI.leaving)return;
   const [w,h]=viewportSize();
   if(w===appliedW&&h===appliedH)return;
   appliedW=w;appliedH=h;
@@ -336,6 +337,7 @@ function resize(){
   try{if(typeof setDbh==='function')setDbh()}catch(_){}
 }
 function requestResize(hold){
+  if(UNI.leaving)return;
   if(hold)resizeUntil=Math.max(resizeUntil,performance.now()+hold);
   if(resizeRaf)return;
   const tick=()=>{resizeRaf=0;resize();if(performance.now()<resizeUntil)resizeRaf=requestAnimationFrame(tick)};
@@ -2131,7 +2133,7 @@ function uniNeighbours(){for(const q of UNI_KEYS){const V=UNI.W[q];if(!V||q===UN
 function uniTick(dt){if(!UNI.act)return;uniCheck();try{retTick(dt)}catch(e){}try{npcTick(dt)}catch(e){if(!npcTick.err){npcTick.err=1;console.warn('npc',e)}}try{prizeTick(dt)}catch(e){if(!prizeTick.err){prizeTick.err=1;console.warn('prize',e)}}const F=UNI.fogA;if(F&&F.t<1){F.t=Math.min(1,F.t+dt/0.7);SCENE0.fog.color.copy(F.f0).lerp(F.f1,F.t);SCENE0.background.copy(F.b0).lerp(F.b1,F.t)}
   else if(F&&F.t>=1){SCENE0.fog.color.copy(F.f1);SCENE0.background.copy(F.b1)}}
 function uniIdle(){ // build the remaining wings in the background, one per idle slot
-  const next=UNI_KEYS.find(q=>!UNI.W[q]);if(!next||!world)return;const go=()=>{if(!world||UNI.W[next]){uniIdle();return}uniBuildWing(next);setTimeout(uniIdle,60)};
+  const next=UNI_KEYS.find(q=>!UNI.W[q]);if(!next||!world||UNI.leaving)return;const go=()=>{if(!world||UNI.W[next]||UNI.leaving){uniIdle();return}uniBuildWing(next);setTimeout(uniIdle,60)};
   if(window.requestIdleCallback)requestIdleCallback(go,{timeout:2500});else setTimeout(go,400)}
 function uniBuildAll(){for(const q of UNI_KEYS)if(!UNI.W[q])uniBuildWing(q)}
 function uniGoto(k,ri){if(!UNI.W[k])uniBuildWing(k);uniActivate(k,false);if(ri===undefined){const W=world;P.x=W.spawn.x;P.z=W.spawn.z;P.yaw=W.spawn.yaw;P.pitch=0;P.vx=P.vz=0}else gotoRoom(ri)}
@@ -2693,13 +2695,46 @@ function prizeGlitchTex(){return canvasTex(1024,384,(c,w,h)=>{c.clearRect(0,0,w,
   c.fillStyle='rgba(0,240,255,.85)';c.fillText("TOASTY'S",w/2-10,148);c.fillText('PRIZE FLOOR',w/2-10,250);
   c.fillStyle='rgba(255,43,214,.85)';c.fillText("TOASTY'S",w/2+10,144);c.fillText('PRIZE FLOOR',w/2+10,246);
   for(let i=0;i<9;i++){c.fillStyle=i%2?'rgba(255,212,0,.7)':'rgba(255,43,214,.7)';c.fillRect(80+Math.random()*800,40+Math.random()*250,80+Math.random()*220,6+Math.random()*10)}})}
-function prizeGo(){if(PRIZE.going||PRIZE.off)return;PRIZE.going=true;
+function prizeGo(){if(PRIZE.going||PRIZE.off)return;PRIZE.going=true;UNI.leaving=true;
   try{unlockPtr()}catch(_){}try{ttLeaveFs()}catch(_){}
   // Prize Floor does not speak tt-gallery, so restore the Squarespace header before we leave the gallery iframe.
   try{tellParent('exit')}catch(_){}
-  try{toast("Entering Toasty's Prize Floor…")}catch(_){}
+  // 2026-12-07 handoff fix: shut the gallery down before navigating so it no longer competes with Prize Floor's startup
+  // (render loop, resize loop, video decoders, background builds, GPU memory). A black + yellow overlay covers the canvas.
+  try{prizeLeaveOverlay()}catch(_){}
+  try{prizeStopMedia()}catch(_){}
+  if(resizeRaf){try{cancelAnimationFrame(resizeRaf)}catch(_){}resizeRaf=0}resizeUntil=0;
   const base=(()=>{let p=location.pathname||'/';if(/\/index\.html$/i.test(p))p=p.replace(/\/index\.html$/i,'/');if(!p.endsWith('/'))p+='/';return location.origin+p+'?from=prize'})();
-  setTimeout(()=>{const u=new URL(PRIZE.url);u.searchParams.set('from','gallery');u.searchParams.set('ret',base);location.href=u.toString()},700)}
+  const nav=()=>{if(PRIZE.navved)return;PRIZE.navved=true;const u=new URL(PRIZE.url);u.searchParams.set('from','gallery');u.searchParams.set('ret',base);location.href=u.toString()};
+  // let the overlay paint once, then free GPU resources, then navigate (~200 ms after the trigger)
+  setTimeout(()=>{try{prizeFreeGPU()}catch(e){console.warn('prize free',e)}
+    setTimeout(nav,Math.max(0,PRIZE.navDelay-(performance.now()-PRIZE.t0)))},40);
+  PRIZE.t0=performance.now();setTimeout(nav,PRIZE.navDelay+600); // safety: never get stuck on the overlay
+}
+PRIZE.navDelay=200;
+function prizeLeaveOverlay(){if($('prizeLeave'))return;
+  const st=document.createElement('style');
+  st.textContent='#prizeLeave{position:fixed;inset:0;z-index:2147483000;background:#000;display:flex;align-items:center;justify-content:center;pointer-events:all;'+
+    'font:400 clamp(22px,4.5vw,44px) Anton, Impact, sans-serif;letter-spacing:.04em;color:#FFD400;text-transform:uppercase;text-align:center;padding:20px;'+
+    'text-shadow:3px 0 #ff2bd6,-3px 0 #00f0ff}html.prize-leaving,html.prize-leaving body{background:#000!important;overflow:hidden!important}html.prize-leaving canvas{visibility:hidden!important}';
+  document.head.appendChild(st);
+  const el=document.createElement('div');el.id='prizeLeave';el.setAttribute('role','status');el.textContent="Entering Toasty's Prize Floor\u2026";
+  document.body.appendChild(el);document.documentElement.classList.add('prize-leaving')}
+function prizeStopMedia(){
+  try{vBlocked=true}catch(_){}
+  for(const v of document.querySelectorAll('video')){try{v.pause()}catch(_){}try{v.removeAttribute('src');while(v.firstChild)v.removeChild(v.firstChild);v.load()}catch(_){}}
+  for(const a of document.querySelectorAll('audio')){try{a.pause();a.removeAttribute('src');a.load()}catch(_){}}
+  try{if(SND.radio&&SND.radio.el)SND.radio.el.pause()}catch(_){}
+  try{if(SND.ac&&SND.ac.state==='running')SND.ac.suspend().catch(()=>{})}catch(_){}
+  try{RT.off=true;clearTimeout(RT.tmr);if(RT.ws){RT.ws.onclose=null;RT.ws.close()}}catch(_){}}
+function prizeFreeGPU(){const t0=performance.now();
+  // renderer.dispose() releases three's programs, render lists and internal targets; forceContextLoss() drops the GL context,
+  // so the GPU memory goes back before Prize Floor starts. (No scene walk: disposing every texture one by one is slow.)
+  try{renderer.dispose()}catch(_){}
+  try{renderer.forceContextLoss()}catch(_){}
+  PRIZE.freed={ms:Math.round(performance.now()-t0)}}
+// Back/forward cache: a restored gallery would have a dead (lost) WebGL context and a stopped loop -> reload it fresh.
+addEventListener('pageshow',e=>{if(e.persisted&&UNI.leaving){try{location.reload()}catch(_){}}});
 function prizeArrive(){if(qs.get('from')!=='prize')return;const S=world&&world.L&&world.L.prize;if(!S)return;
   placeAt(S.x+S.nx*4.2,S.z+S.nz*4.2,Math.atan2(S.nx,S.nz));P.pitch=.04}
 // ---- 2026-12-07 ?from=prize arrival: no "Click to walk in" card (desktop) and no centered "How to move" hint (mobile).
@@ -2817,6 +2852,7 @@ function updateTextures(W0,px,pz,nb){
   }
 }
 function loadTex(p,W0){
+  if(UNI.leaving)return;
   const W=W0||world;p.state=1;W.loading++;
   texLoader.load(W.items[p.k][5],t=>{
     if(W.dead){t.dispose();return}
@@ -4100,6 +4136,7 @@ function featIdle0(){tourStop();rtTick(0,performance.now());sndTick(0)}
 let last=performance.now(),fr=0,lastRoom=-1;
 function roomAt(x,z){let best=-1,bd=1e9;const rs=world.rooms;for(let i=0;i<rs.length;i++){const r=rs[i].rect;const dx=Math.max(Math.abs(x-r.x)-r.w/2,0),dz=Math.max(Math.abs(z-r.z)-r.d/2,0);const d=dx*dx+dz*dz;if(d<bd){bd=d;best=i;if(d===0)break}}return bd<100?best:-1}
 function tick(now){
+  if(UNI.leaving)return;
   requestAnimationFrame(tick);
   const dt=Math.min(0.05,(now-last)/1000);last=now;
   if(!world){featIdle();if(OUT.ready)outTick(dt,now);return}
