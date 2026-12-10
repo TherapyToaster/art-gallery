@@ -335,22 +335,141 @@ function guideBuild(){const lo=!QHI,g=new THREE.Group();const t=toasterMesh(lo);
 function guideBubble(){if(GUIDE.bub)return GUIDE.bub;const st=document.createElement('style');st.textContent=`#gbub{position:fixed;z-index:22;max-width:min(280px,60vw);background:#FFD400;color:#000;font:700 13px/1.3 "Space Mono",monospace;padding:8px 11px;border:2px solid #000;box-shadow:3px 3px 0 #000,-2px 0 #ff2bd6,2px 0 #19f2f2;pointer-events:none;transform:translate(-50%,-100%);opacity:0;transition:opacity .2s}#gbub.on{opacity:1}#gbub:after{content:"";position:absolute;left:50%;bottom:-10px;margin-left:-8px;border:8px solid transparent;border-top-color:#FFD400;border-bottom:0}#gbub b{display:block;font-size:10px;letter-spacing:.2em}body.photo #gbub{visibility:hidden}`;document.head.appendChild(st);
   const e=document.createElement('div');e.id='gbub';document.body.appendChild(e);GUIDE.bub=e;return e}
 function guideSay(txt){const b=guideBubble();b.innerHTML='<b>MR. TOASTY</b>'+esc(txt);b.classList.add('on');GUIDE.bt=4.8;GUIDE.said=txt}
-const _gv=new THREE.Vector3();
-function guideTick(dt){if(!GUIDE.on)return;const on=TOUR.on&&world&&!UNI.leaving&&!(PRIZE&&PRIZE.going);if(!on){if(GUIDE.m)GUIDE.m.visible=false;if(GUIDE.bub)GUIDE.bub.classList.remove('on');GUIDE.lastP=null;GUIDE.lastPh='';return}
-  const g=GUIDE.m||guideBuild();if(g.parent!==scene)scene.add(g);const W=world,fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),rx=-fz,rz=fx,p=TOUR.p;let tx,tz,face=null;
-  if(TOUR.at&&p){tx=p.pos.x+p.nrm.x*1.05+(-p.nrm.z)*1.15;tz=p.pos.z+p.nrm.z*1.05+p.nrm.x*1.15;face=Math.atan2(P.x-tx,P.z-tz)}
-  else{tx=P.x+fx*3.2+rx*.8;tz=P.z+fz*3.2+rz*.8;if(!navFreeish(W,tx,tz,.3)){tx=P.x+fx*1.3;tz=P.z+fz*1.3}}
-  if(!g.visible||Math.hypot(g.position.x-tx,g.position.z-tz)>9){GUIDE.x=tx;GUIDE.z=tz;g.visible=true}
-  const bd=(GUIDE.x-P.x)*fx+(GUIDE.z-P.z)*fz,gd=Math.hypot(tx-GUIDE.x,tz-GUIDE.z);if(face===null&&(bd<1.2||gd>3.5)){GUIDE.x=tx;GUIDE.z=tz}
-  const k=Math.min(1,dt*3.2),ox=GUIDE.x,oz=GUIDE.z;GUIDE.x+=(tx-GUIDE.x)*k;GUIDE.z+=(tz-GUIDE.z)*k;const sp=Math.hypot(GUIDE.x-ox,GUIDE.z-oz)/Math.max(dt,1e-3);
-  const want=face!==null?face:(sp>.15?Math.atan2(GUIDE.x-ox,GUIDE.z-oz):Math.atan2(P.x-GUIDE.x,P.z-GUIDE.z));let dy=want-GUIDE.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));GUIDE.yaw+=dy*Math.min(1,dt*5);
-  GUIDE.ph+=dt*(2+Math.min(6,sp*3));g.position.set(GUIDE.x,Math.abs(Math.sin(GUIDE.ph))*.06*Math.min(1,sp),GUIDE.z);g.rotation.y=GUIDE.yaw;
+const _gv=new THREE.Vector3(),_gO=new THREE.Vector3(),_gD=new THREE.Vector3(),_gT=new THREE.Vector3(),_gF=new THREE.Vector3(),_gR=new THREE.Vector3(),_gBox=new THREE.Box3();
+const GUIDE_BASE=1.35;
+// ---- guide framing: place the guide from the camera frustum. A screen-space anchor (fx,fy = fraction of the viewport) is projected
+// onto the floor a few metres in front of the camera; candidates are scored by how much of the guide's projected body is outside the
+// viewport, covering the tour piece, or under the HUD / #tourcap / minimap / joystick, and whether it is walkable and visible (no wall between it and the camera).
+// The anchor itself is smoothed (wall clock) and re-projected every frame, so the guide stays locked to its screen spot while the camera moves.
+function guideUIRects(){const out=[],vw=innerWidth,vh=innerHeight;
+  for(const sel of ['#hud .top','#roomnav','#tourcap','#map','#joy','#bPhoto','#roomtag']){const el=document.querySelector(sel);if(!el)continue;const cs=getComputedStyle(el);if(cs.display==='none'||cs.visibility==='hidden'||el.classList.contains('hide'))continue;
+    let o=el,hid=false;while(o&&o!==document.body){if(getComputedStyle(o).visibility==='hidden'||getComputedStyle(o).display==='none'){hid=true;break}o=o.parentElement}if(hid)continue;
+    const r=el.getBoundingClientRect();if(r.width>2&&r.height>2&&r.right>0&&r.bottom>0&&r.left<vw&&r.top<vh)out.push({x0:r.left,y0:r.top,x1:r.right,y1:r.bottom,id:sel})}
+  return out}
+const _gIn=(b,x,z,m)=>{const dx=x-b.cx,dz=z-b.cz;if(b.r!==undefined&&dx*dx+dz*dz>(b.r+m)*(b.r+m))return false;if(!b.a)return Math.abs(dx)<b.hx+m&&Math.abs(dz)<b.hz+m;const c=Math.cos(b.a),sn=Math.sin(b.a);return Math.abs(dx*c-dz*sn)<b.hx+m&&Math.abs(dx*sn+dz*c)<b.hz+m};
+function guideBoxes(){const W=world;return (W&&W.boxes||[]).filter(b=>!b.bench&&!((b.y0||0)>0))}
+function guideWalk(x,z,rad){for(const b of guideBoxes())if(_gIn(b,x,z,rad))return false;return true}
+// line of sight from the camera to a floor point: no solid wall in between
+function guideLOS(x,z){const cx=camera.position.x,cz=camera.position.z,d=Math.hypot(x-cx,z-cz),st=Math.max(1,Math.ceil(d/.15)),bs=guideBoxes();
+  for(let k=1;k<st;k++){const px=cx+(x-cx)*k/st,pz=cz+(z-cz)*k/st;for(const b of bs)if(_gIn(b,px,pz,.05))return false}return true}
+// floor point hit by the camera ray through screen pixel (px,py)
+function guideRayFloor(px,py,out){camera.updateMatrixWorld();_gT.set(px/innerWidth*2-1,-(py/innerHeight*2-1),.5).unproject(camera);
+  _gO.setFromMatrixPosition(camera.matrixWorld);_gD.copy(_gT).sub(_gO).normalize();if(_gD.y>-0.005)return null;const t=-_gO.y/_gD.y;if(t<1.2||t>26)return null;
+  out.x=_gO.x+_gD.x*t;out.z=_gO.z+_gD.z*t;out.d=t;return out}
+// guide body bounds in guide-local units at group scale 1 (meshes only: the floor halo sprite is a faint glow and is left out)
+function guideLocalBox(g){if(GUIDE.lb)return GUIDE.lb;const ps=g.scale.x,ry=g.rotation.y;g.scale.setScalar(1);g.rotation.y=0;g.updateMatrixWorld(true);
+  const lb=new THREE.Box3(),gp=g.getWorldPosition(new THREE.Vector3());g.traverse(o=>{if(o.isMesh){if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();lb.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld))}});
+  lb.min.sub(gp);lb.max.sub(gp);g.scale.setScalar(ps);g.rotation.y=ry;g.updateMatrixWorld(true);
+  const R=Math.max(Math.hypot(lb.min.x,lb.min.z),Math.hypot(lb.max.x,lb.min.z),Math.hypot(lb.min.x,lb.max.z),Math.hypot(lb.max.x,lb.max.z));
+  GUIDE.lb={y0:lb.min.y,y1:lb.max.y,R};return GUIDE.lb}
+const _gcv=new THREE.Vector3();
+// projected screen rect of the guide body standing at (x,z), group scale sc. Rotation-independent (horizontal radius R).
+function guideProj(g,x,z,sc){const L=guideLocalBox(g),vw=innerWidth,vh=innerHeight;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,behind=false;
+  for(const sx of [-1,1])for(const sz of [-1,1])for(const Y of [L.y0,L.y1]){_gcv.set(x+sx*L.R*sc,Y*sc+(GUIDE.fit||0)+(GUIDE.lift||0)+(GUIDE.hov||0),z+sz*L.R*sc);const cs=_gcv.clone().applyMatrix4(camera.matrixWorldInverse);if(cs.z>-.1)behind=true;_gcv.project(camera);
+    const px=(_gcv.x*.5+.5)*vw,py=(-_gcv.y*.5+.5)*vh;x0=Math.min(x0,px);y0=Math.min(y0,py);x1=Math.max(x1,px);y1=Math.max(y1,py)}
+  return {x0,y0,x1,y1,behind}}
+function guideArtRect(){const p=TOUR.p;if(!p||!world)return null;const pc=(world.pieces||[]).find(q=>q.k===p.k);const o=pc&&(pc.mesh||pc.grp||pc.m);if(!o)return null;
+  _gBox.setFromObject(o);if(_gBox.isEmpty())return null;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const v=_gv;
+  for(let i=0;i<8;i++){v.set(i&1?_gBox.max.x:_gBox.min.x,i&2?_gBox.max.y:_gBox.min.y,i&4?_gBox.max.z:_gBox.min.z);const cs=v.clone().applyMatrix4(camera.matrixWorldInverse);if(cs.z>-.1)continue;v.project(camera);const sx=(v.x*.5+.5)*innerWidth,sy=(-v.y*.5+.5)*innerHeight;x0=Math.min(x0,sx);y0=Math.min(y0,sy);x1=Math.max(x1,sx);y1=Math.max(y1,sy)}
+  return x1>x0?{x0,y0,x1,y1}:null}
+const _gHit={};
+function guideSegClear(ax,az,bx,bz){const d=Math.hypot(bx-ax,bz-az),st=Math.max(1,Math.ceil(d/.12)),bs=guideBoxes();
+  for(let k=0;k<=st;k++){const px=ax+(bx-ax)*k/st,pz=az+(bz-az)*k/st;for(const b of bs)if(_gIn(b,px,pz,.02))return false}return true}
+const _gOv=(a,b)=>Math.max(0,Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0))*Math.max(0,Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0));
+// evaluate one screen anchor: returns candidate with cost (0 = perfect)
+function guideEval(g,fx,fy,s,ui,art,relax){const vw=innerWidth,vh=innerHeight;const hit=guideRayFloor(fx*vw,fy*vh,_gHit);if(!hit){const RJ=GUIDE.rj||(GUIDE.rj={});RJ.floor=(RJ.floor||0)+1;return null}
+  const x=hit.x,z=hit.z;const RJ=GUIDE.rj||(GUIDE.rj={});const wk=guideWalk(x,z,.4);if(!wk&&(!relax||!guideWalk(x,z,.02))){RJ.walk=(RJ.walk||0)+1;return null}if(!guideLOS(x,z)){RJ.los=(RJ.los||0)+1;return null}
+  const r=guideProj(g,x,z,s*GUIDE_BASE);if(r.behind){RJ.beh=(RJ.beh||0)+1;return null}const m=6,area=Math.max(1,(r.x1-r.x0)*(r.y1-r.y0));
+  let out=Math.max(0,m-r.x0)+Math.max(0,r.x1-(vw-m))+Math.max(0,m-r.y0)+Math.max(0,r.y1-(vh-m));
+  let uif=0;for(const u of ui)uif+=_gOv(r,u)/area;
+  let ov=0;if(art)ov=_gOv(r,art)/area;
+  // prefer a bigger guide, and a nearer one (lower on screen) among equals; hysteresis for the current anchor
+  const cost=out*30+uif*1500+ov*1200+(1-s)*60-(fy*8);
+  return {fx,fy,s,x,z,cost:cost+(wk?0:60),out,uif,ov,r,wk,sd:fx>.5?1:-1}}
+const GUIDE_FX={r:[.68,.74,.8,.86,.92,.965],l:[.035,.08,.14,.2,.26,.32]};
+function guidePlan(g){const vw=innerWidth,vh=innerHeight,por=vh>vw;const ui=guideUIRects(),art=TOUR.at?guideArtRect():null;
+  const scales=por?[.62,.54,.46,.4,.34,.28]:[1,.92,.84,.76,.68,.6,.52];
+  GUIDE.rj={};
+  let pref=1;if(art){const ac=(art.x0+art.x1)/2;pref=ac>vw*.5?-1:1}else if(GUIDE.side)pref=GUIDE.side;
+  let best=null,cur=null;
+  for(const s of scales){for(const sd of [pref,-pref]){const fxs=sd>0?GUIDE_FX.r:GUIDE_FX.l;
+    for(const fx of fxs)for(let fy=.985;fy>.36;fy-=.025){const c=guideEval(g,fx,fy,s,ui,art);if(!c)continue;
+      if(GUIDE.anchor&&Math.abs(GUIDE.anchor.fx-fx)<.03&&Math.abs(GUIDE.anchor.fy-fy)<.02&&Math.abs(GUIDE.anchor.s-s)<.01)c.cost-=14; // hysteresis
+      if(sd!==pref)c.cost+=10;
+      if(!best||c.cost<best.cost)best=c}}}
+  if(!best){ // relaxed pass: allow standing close to (but not inside) props/walls, as long as the camera can see him
+    const rs=por?[.46,.4,.34,.28,.24]:[.7,.6,.52,.45,.38,.32,.26,.21,.17,.13,.1];
+    for(const s of rs)for(const fx of [.965,.92,.86,.8,.74,.68,.62,.56,.44,.38,.32,.26,.2,.14,.08,.035])for(let fy=.99;fy>.36;fy-=.02){
+      const c=guideEval(g,fx,fy,s,ui,art,true);if(!c)continue;c.cost+=400;if(!best||c.cost<best.cost)best=c}}
+  if(!best){ // last resort: fixed mobile-style low-right anchor, pulled nearer to the camera until it is visible and not inside geometry
+    for(const s of (por?[.3,.24]:[.4,.32,.26,.2,.15,.11]))for(const fy of [.97,.94,.9,.86,.82]){const hit=guideRayFloor(.8*vw,fy*vh,_gHit);if(!hit)continue;if(!guideLOS(hit.x,hit.z)||!guideWalk(hit.x,hit.z,.02))continue;
+      const c=guideEval(g,.8,fy,s,ui,art,true);if(c&&c.out<=0){best=c;best.fallback=true;break}}
+    if(!best){const hit=guideRayFloor(.8*vw,.9*vh,_gHit);if(hit)best={fx:.8,fy:.9,s:por?.24:.12,x:hit.x,z:hit.z,cost:9999,sd:1,fallback:true}}}
+  if(!best){camera.getWorldDirection(_gF);_gF.y=0;_gF.normalize();let d=3;for(let k=0;k<6;k++){const x=camera.position.x+_gF.x*d,z=camera.position.z+_gF.z*d;if(guideLOS(x,z)&&guideWalk(x,z,.02)){best={fx:.5,fy:.8,s:por?.3:.45,x,z,cost:9999,sd:1,fallback:true,fixed:true};break}d-=.4}
+    if(!best)best={fx:.5,fy:.8,s:por?.3:.45,x:camera.position.x+_gF.x*1.6,z:camera.position.z+_gF.z*1.6,cost:9999,sd:1,fallback:true,fixed:true}}
+  GUIDE.side=best.sd;return best}
+// camera-relative offsets (metres) and guide scale (x GUIDE_BASE) for portrait (mobile) and landscape (desktop)
+const GUIDE_CR={deskD:3.25,deskR:1.8,deskS:.35,mobD:2.6,mobR:.35,mobS:.34}; // desktop: D 3.25 = farthest that stays in front of the side wall at stops 2/3 (D>=3.4 puts him inside it); mobile unchanged
+function guideBasis(){camera.updateMatrixWorld();camera.getWorldDirection(_gF);let fx=_gF.x,fz=_gF.z;const l=Math.hypot(fx,fz);if(l<1e-4){fx=0;fz=-1}else{fx/=l;fz/=l}
+  // right = forward x up  (matches the movement code: rx=-fz, rz=fx)
+  return {cx:camera.position.x,cz:camera.position.z,fx,fz,rx:-fz,rz:fx}}
+const _gRC=new THREE.Raycaster(),_gRO=new THREE.Vector3(),_gRD=new THREE.Vector3();
+// distance from the camera straight ahead (flat) to the first solid thing: raycast against scene meshes (skipping the guide and the floor), plus world.boxes
+function guideWallDist(fx,fz){let best=null;const cy=camera.position.y;
+  _gRO.set(camera.position.x,cy,camera.position.z);_gRD.set(fx,0,fz);_gRC.set(_gRO,_gRD);_gRC.near=0;_gRC.far=30;
+  if(!GUIDE.rcObjs||performance.now()>(GUIDE.rcT||0)){const objs=[];SCENE0.traverseVisible(o=>{if((o.isMesh||o.isInstancedMesh)&&o.matrixWorld&&!o.isSprite){let q=o,skip=false;while(q){if(q===GUIDE.m){skip=true;break}q=q.parent}if(!skip)objs.push(o)}});GUIDE.rcObjs=objs;GUIDE.rcT=performance.now()+2000}
+  try{const hs=_gRC.intersectObjects(GUIDE.rcObjs,false);for(const h of hs){if(h.distance<.3)continue;if(h.point.y<.25)continue;const mt=h.object.material;if(mt&&(Array.isArray(mt)?mt.every(m=>m.transparent&&m.opacity<.6):mt.transparent&&mt.opacity<.6))continue;best=h.distance;break}}catch(_){}
+  for(const bx of guideBoxes()){const t=guideRayBox(camera.position.x,camera.position.z,fx,fz,bx);if(t!==null&&t>.3&&(best===null||t<best))best=t}
+  return best}
+// 2D ray vs oriented box: returns distance or null
+function guideRayBox(ox,oz,dx,dz,b){const c=Math.cos(b.a||0),sn=Math.sin(b.a||0);const px=ox-b.cx,pz=oz-b.cz;
+  const lx=px*c-pz*sn,lz=px*sn+pz*c,ldx=dx*c-dz*sn,ldz=dx*sn+dz*c;let t0=0,t1=30;
+  for(const [o,d,h] of [[lx,ldx,b.hx],[lz,ldz,b.hz]]){if(Math.abs(d)<1e-9){if(Math.abs(o)>h)return null;continue}let ta=(-h-o)/d,tb=(h-o)/d;if(ta>tb){const q=ta;ta=tb;tb=q}t0=Math.max(t0,ta);t1=Math.min(t1,tb);if(t0>t1)return null}
+  return t0>0?t0:null}
+// desktop hover glow: a soft yellow disc on the floor under the guide (child of the guide group, kept at floor level)
+function guideGlow(g,por){let d=GUIDE.glow;if(!d){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const gr=x.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(255,212,0,.85)');gr.addColorStop(.45,'rgba(255,212,0,.35)');gr.addColorStop(1,'rgba(255,212,0,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);
+  d=new THREE.Mesh(new THREE.CircleGeometry(.42,24),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,toneMapped:false}));d.rotation.x=-Math.PI/2;d.frustumCulled=false;g.add(d);GUIDE.glow=d}
+  const gs=g.scale.x||1;d.visible=!por&&g.visible;d.position.set(0,(0.012-(GUIDE.hov||0))/gs,0);d.scale.setScalar(1/gs*(por?1:1))}
+// is a meaningful part of the guide body inside the viewport (and in front of the camera)?
+function guideBodyVisible(g){const r=guideProj(g,GUIDE.x,GUIDE.z,g.scale.x);if(r.behind)return false;const vw=innerWidth,vh=innerHeight;
+  const ix=Math.min(r.x1,vw)-Math.max(r.x0,0),iy=Math.min(r.y1,vh)-Math.max(r.y0,0);if(ix<=0||iy<=0)return false;
+  const w=Math.max(1,r.x1-r.x0),h=Math.max(1,r.y1-r.y0);return ix/w>.6&&iy/h>.6}
+// screen-fit lift: the tour camera looks slightly down and stands ~3 m from the art, so a floor point ~2 m ahead projects
+// below the bottom edge. Raise the guide just enough (smoothed) that his feet are inside the viewport with a small margin.
+const _gfv=new THREE.Vector3();
+function guideFitLift(g,por){const vh=innerHeight,vw=innerWidth;const sc=g.scale.x;let lo=0,hi=2.4;
+  const bottom=(lift)=>{camera.updateMatrixWorld();let yb=-1e9;const L=guideLocalBox(g);
+    for(const sx of [0])for(const sz of [0]){_gfv.set(GUIDE.x,lift+L.y0*sc,GUIDE.z);const cs=_gfv.clone().applyMatrix4(camera.matrixWorldInverse);if(cs.z>-.2)return 1e9;_gfv.project(camera);yb=Math.max(yb,(-_gfv.y*.5+.5)*vh)}
+    return yb};
+  const lim=vh-(por?14:10);if(bottom(0)<=lim)return 0;
+  for(let i=0;i<14;i++){const m=(lo+hi)/2;if(bottom(m)>lim)lo=m;else hi=m}
+  return hi}
+function guideTick(dt){if(!GUIDE.on)return;const on=TOUR.on&&world&&!UNI.leaving&&!(PRIZE&&PRIZE.going);if(!on){if(GUIDE.m)GUIDE.m.visible=false;if(GUIDE.bub)GUIDE.bub.classList.remove('on');GUIDE.lastP=null;GUIDE.lastPh='';GUIDE.side=0;GUIDE.wt=0;GUIDE.anchor=null;GUIDE.sm=null;return}
+  const g=GUIDE.m||guideBuild();if(g.parent!==SCENE0)SCENE0.add(g);const W=world,p=TOUR.p;
+  const nowT=performance.now();let sdt=GUIDE.wt?Math.min(.2,(nowT-GUIDE.wt)/1000):dt;GUIDE.wt=nowT;
+  const vw=innerWidth,vh=innerHeight;
+  // camera-relative placement: target = camera + flat forward*D + flat right*R, on the floor. D is clamped below ~70% of the
+  // distance from the camera to the wall/art straight ahead, so the guide stays between the viewer and the art, inside the room.
+  const por=vh>vw;const cb=guideBasis();
+  let D=por?GUIDE_CR.mobD:GUIDE_CR.deskD;const R=por?GUIDE_CR.mobR:GUIDE_CR.deskR;
+  const wd=guideWallDist(cb.fx,cb.fz);if(por&&wd!==null)D=Math.min(D,Math.max(.9,wd-.8)); // mobile only: stay in front of the wall/art ahead; desktop uses the tuned fixed D // stay >= 0.8 m in front of the wall/art ahead
+  const tx=cb.cx+cb.fx*D+cb.rx*R,tz=cb.cz+cb.fz*D+cb.rz*R;
+  const ox=GUIDE.x,oz=GUIDE.z;
+  if(!g.visible||!isFinite(GUIDE.x)||!isFinite(GUIDE.z)){GUIDE.x=tx;GUIDE.z=tz;g.visible=true}
+  else{const k=1-Math.exp(-sdt*7);GUIDE.x+=(tx-GUIDE.x)*k;GUIDE.z+=(tz-GUIDE.z)*k}
+  const wantS=por?GUIDE_CR.mobS:GUIDE_CR.deskS;
+  if(!isFinite(GUIDE.s))GUIDE.s=wantS;else GUIDE.s+=(wantS-GUIDE.s)*(1-Math.exp(-sdt*3));g.scale.setScalar(GUIDE_BASE*GUIDE.s);
+  const sp=Math.hypot(GUIDE.x-ox,GUIDE.z-oz)/Math.max(sdt,1e-3);
+  const want=(sp>.6&&!TOUR.at)?Math.atan2(GUIDE.x-ox,GUIDE.z-oz):Math.atan2(camera.position.x-GUIDE.x,camera.position.z-GUIDE.z);let dy=want-GUIDE.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));GUIDE.yaw+=dy*(1-Math.exp(-sdt*4));
+  GUIDE.ph+=sdt*(2+Math.min(6,sp*3));const fitL=por?guideFitLift(g,por):0; /* desktop: always on the floor (no lift) */if(!isFinite(GUIDE.fit))GUIDE.fit=fitL;else GUIDE.fit+=(fitL-GUIDE.fit)*(1-Math.exp(-sdt*3));const hov=por?0:.08; /* desktop: tiny hover (~0.08 m) so the feet clear the bottom edge; glow disc on the floor below */GUIDE.hov=hov;g.position.set(GUIDE.x,Math.abs(Math.sin(GUIDE.ph))*.06*Math.min(1,sp)+GUIDE.fit+(GUIDE.lift||0)+hov,GUIDE.z);guideGlow(g,por);g.rotation.y=GUIDE.yaw;
   GUIDE.legs.forEach((l,i)=>{const s=(i<2?-1:1)*Math.sin(GUIDE.ph)*.12*Math.min(1,sp);l.position.z=(i%2?.03:0)+s});if(g.userData.sk)g.userData.sk.rotation.y=Math.sin(performance.now()/700)*.35;
+  GUIDE.bodyVis=guideBodyVisible(g);
+  if(qs.get('gdbg')==='1'){const r=guideProj(g,GUIDE.x,GUIDE.z,g.scale.x);GUIDE.dbg={gx:+GUIDE.x.toFixed(2),gz:+GUIDE.z.toFixed(2),s:+GUIDE.s.toFixed(3),D:+D.toFixed(2),R:R,wd:wd===null?null:+wd.toFixed(2),tgt:[+tx.toFixed(2),+tz.toFixed(2)],r:[r.x0,r.y0,r.x1,r.y1].map(Math.round),behind:r.behind,bodyVis:GUIDE.bodyVis,fit:+(GUIDE.fit||0).toFixed(2),fitL:+fitL.toFixed(2),gy:+g.position.y.toFixed(2),at:TOUR.at,ph:TOUR.ph}}
   // lines: a new stop, arriving at a stop, switching wings
   if(p&&p!==GUIDE.lastP){GUIDE.lastP=p;const it=W.items[p.k];guideSay(GUIDE.qi++===0?`Hi, I'm Mr. Toasty! First stop: “${it[0]}”`:`${GUIDE_Q[GUIDE.qi%GUIDE_Q.length]} · next: “${it[0]}”`);GUIDE.lastAt=false}
   if(p&&TOUR.at&&!GUIDE.lastAt){GUIDE.lastAt=true;const it=W.items[p.k],ar=artistOf(W.key,it);guideSay(it[9]?`“${it[0]}”. One of mine! 💀`:`“${it[0]}”${ar?' by '+ar:''}. Tap VIEW for the full card`)}
   if(TOUR.ph!==GUIDE.lastPh){if(TOUR.ph==='xfer')guideSay('Hold on to your crumbs: next wing!');GUIDE.lastPh=TOUR.ph}
-  const b=GUIDE.bub;if(b){GUIDE.bt-=dt;if(GUIDE.bt<=0)b.classList.remove('on');else{_gv.set(GUIDE.x,1.85,GUIDE.z).project(camera);if(_gv.z<1&&Math.abs(_gv.x)<1.1&&Math.abs(_gv.y)<1.1){b.style.left=Math.max(90,Math.min(innerWidth-90,(_gv.x*.5+.5)*innerWidth))+'px';let ty=Math.max(110,(-_gv.y*.5+.5)*innerHeight);const cap=document.getElementById('tourcap');if(cap&&cap.offsetParent){const r=cap.getBoundingClientRect();if(r.height)ty=Math.min(ty,r.top-14)}b.style.top=Math.max(96,ty)+'px';b.classList.add('on')}else b.classList.remove('on')}}}
+  const b=GUIDE.bub;if(b){GUIDE.bt-=dt;if(GUIDE.bt<=0)b.classList.remove('on');else{_gv.set(GUIDE.x,1.85*Math.max(.5,g.scale.x/GUIDE_BASE)+(GUIDE.fit||0)+(GUIDE.lift||0)+(GUIDE.hov||0),GUIDE.z).project(camera);if(GUIDE.bodyVis&&_gv.z<1&&Math.abs(_gv.x)<1.1&&Math.abs(_gv.y)<1.1){b.style.left=Math.max(90,Math.min(innerWidth-90,(_gv.x*.5+.5)*innerWidth))+'px';let ty=Math.max(110,(-_gv.y*.5+.5)*innerHeight);const cap=document.getElementById('tourcap');if(cap&&cap.offsetParent){const r=cap.getBoundingClientRect();if(r.height)ty=Math.min(ty,r.top-14)}b.style.top=Math.max(96,ty)+'px';b.classList.add('on')}else b.classList.remove('on')}}}
 // ---- live visitors: optional short name (sanitised, max 12 chars, saved on this device), lower cap, glitchy look; still presence only, no chat
 const RTX={cap:QHI?12:6};
 function rtName(n){return typeof n==='string'?n.normalize('NFKC').replace(/<[^>]*>/g,'').replace(/[^A-Za-z0-9 _.\-]/g,'').replace(/\s+/g,' ').trim().slice(0,12):''}
