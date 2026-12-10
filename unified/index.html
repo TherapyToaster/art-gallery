@@ -229,7 +229,7 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
     <button data-t="grand">▶ Grand tour · all three wings · 15 stops</button><button data-t="eth">The Glitch Chamber · 13 stops</button><button data-t="tez">The Collector's Archive · 13 stops</button><button data-t="sol">The Skull Vault · 13 stops</button><button id="tpx">Cancel</button></div></div>
   <div id="tourpause" class="hide"><div id="tpt">⏸ TOUR PAUSED</div><div class="tpbtn"><button id="tpGo">▶ Resume</button><button id="tpEnd">■ Stop tour</button></div></div>
 <div id="dragdot" class="hide"></div>
-<div id="menu" class="ovl hide"><div class="box"><h3>Paused</h3><div class="btns"><button class="pri" id="mResume">▶ Resume</button><button id="mRooms">☰ Rooms &amp; other galleries</button><button id="mFs">⛶ Full screen</button><button id="mHelp">? Controls</button><button id="mLobby">⌂ Back to the lobby</button><button id="mExit">⏏ Exit to the street</button></div></div></div>
+<div id="menu" class="ovl hide"><div class="box"><h3>Paused</h3><div class="btns"><button class="pri" id="mResume">▶ Resume</button><button id="mRooms">☰ Rooms &amp; other galleries</button><button id="mFs">⛶ Full screen</button><button id="mHelp">? Controls</button><button id="mGfx" title="Graphics quality: High (bloom, reflections), Medium, Low (smoothest on phones). Saved on this device">✦ Graphics</button><button id="mLobby">⌂ Back to the lobby</button><button id="mExit">⏏ Exit to the street</button></div></div></div>
 <div id="rooms" class="ovl hide"><div class="box"><button class="xx" id="rClose">✕</button><h3>Rooms</h3><div class="sw" id="rSw"></div><div class="list" id="rList"></div></div></div>
 <div id="card" class="hide">
   <div class="box">
@@ -311,12 +311,159 @@ $('bootct').textContent=`${(cnt.eth.own+cnt.eth.collected)+(cnt.tez.own+cnt.tez.
 // ---------- renderer ----------
 const canvas=$('c');
 // quality: hi = desktop (PBR on everything, moving picture-light spots), lo = phones / ?q=lo (PBR floor + walls only, baked light pools)
-const QHI=qs.get('q')==='hi'||(!isTouch&&qs.get('q')!=='lo');
+const GFX=(()=>{const A={hi:'high',high:'high',h:'high',med:'med',medium:'med',mid:'med',m:'med',lo:'low',low:'low',l:'low'};let t=A[(qs.get('gfx')||'').toLowerCase()],src='flag';
+  if(!t&&(qs.get('q')==='hi'||qs.get('q')==='lo')){t=qs.get('q')==='hi'?'high':'low';src='q'}
+  if(!t){src='saved';try{t=A[localStorage.getItem('tt3d.gfx')||'']}catch(e){}}
+  if(!t){src='auto';const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||4,big=Math.min(screen.width,screen.height)>=700;
+    t=isTouch?(big&&cores>=8&&mem>=4?'med':'low'):(cores<=4||mem<4?'med':'high')}
+  return {tier:t,src}})();
+function gfxPR(t){return Math.min(devicePixelRatio,t==='high'?(isTouch?1.5:1.6):t==='med'?(isTouch?1.25:1.4):1.25)}
+const QHI=GFX.tier!=='low';
 const renderer=new THREE.WebGLRenderer({canvas,antialias:qs.get('aa')!=='0',powerPreference:'high-performance',preserveDrawingBuffer:SHOT});
-let PR_MAX=Math.min(devicePixelRatio,isTouch?1.25:1.6),PR_CUR=PR_MAX;
+let PR_MAX=gfxPR(GFX.tier),PR_CUR=PR_MAX;
 renderer.setPixelRatio(PR_CUR);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 const SCENE0=new THREE.Scene();let scene=SCENE0;
+// ======================= graphics quality + post-processing (2026-12-09 graphics update) =======================
+// tiers: high = post (MSAA scene target, bloom, vignette, rare glitch pulse) + planar floor reflection + 6 picture spots
+//        med  = post (FXAA, quarter-res bloom, vignette, glitch pulse), no planar reflection
+//        low  = no post (direct render, as before); cheap decals (neon strips, floor spill, wall AO) still on
+// ?gfx=high|med|low overrides for this visit; the Paused menu choice is saved in localStorage (tt3d.gfx).
+// Post works on the tone-mapped, display-ready image (the scene target is flagged like an XR target so three tone-maps and sRGB-encodes
+// into it exactly as it does on screen). Alpha carries a mask: opaque materials with toneMapped:false (the artwork, signs) write 0, the
+// yellow neon writes 0.5, everything else 1 -> the art is never tone-mapped, bloomed or glitched by the post chain.
+THREE.ShaderChunk.tonemapping_fragment='#if defined( TONE_MAPPING )\n\tgl_FragColor.rgb = toneMapping( gl_FragColor.rgb );\n#elif defined( OPAQUE )\n\tgl_FragColor.a = 0.0;\n#endif';
+const FSQ=(()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,2,0,0,2],2));
+  const m=new THREE.Mesh(g);m.frustumCulled=false;const s=new THREE.Scene();s.add(m);return {m,s,c:new THREE.OrthographicCamera(-1,1,1,-1,0,1)}})();
+const GFX_VS='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
+const gfxMat=(fs,u)=>new THREE.ShaderMaterial({vertexShader:GFX_VS,fragmentShader:fs,uniforms:u,depthTest:false,depthWrite:false,toneMapped:false});
+const GFXS={
+  pre:gfxMat(`uniform sampler2D tS;uniform vec2 uT;uniform float uThr,uNeon;varying vec2 vUv;
+    vec3 tap(vec2 uv){vec4 c=texture2D(tS,uv);float n=clamp(1.-abs(c.a-.5)*4.,0.,1.),t=smoothstep(.8,.95,c.a);float l=max(c.r,max(c.g,c.b));float k=.5*uThr;
+      float s=clamp(l-uThr+k,0.,2.*k);s=s*s/(4.*k+1e-4);float w=max(s,l-uThr)/max(l,1e-4);return c.rgb*(n*uNeon+t*w*(1.-uThr*.5));}
+    void main(){vec2 h=uT*.5;gl_FragColor=vec4((tap(vUv+h)+tap(vUv-h)+tap(vUv+vec2(h.x,-h.y))+tap(vUv-vec2(h.x,-h.y)))*.25,1.);}`,{tS:{value:null},uT:{value:new THREE.Vector2()},uThr:{value:.8},uNeon:{value:1}}),
+  down:gfxMat(`uniform sampler2D tS;uniform vec2 uT;varying vec2 vUv;
+    void main(){vec2 h=uT*.5;gl_FragColor=vec4((texture2D(tS,vUv).rgb*4.+texture2D(tS,vUv-h).rgb+texture2D(tS,vUv+h).rgb+texture2D(tS,vUv+vec2(h.x,-h.y)).rgb+texture2D(tS,vUv-vec2(h.x,-h.y)).rgb)/8.,1.);}`,{tS:{value:null},uT:{value:new THREE.Vector2()}}),
+  up:(()=>{const m=gfxMat(`uniform sampler2D tS;uniform vec2 uT;uniform float uK;varying vec2 vUv;
+    void main(){vec2 h=uT*.5;vec3 s=texture2D(tS,vUv+vec2(-h.x*2.,0.)).rgb+texture2D(tS,vUv+vec2(-h.x,h.y)).rgb*2.+texture2D(tS,vUv+vec2(0.,h.y*2.)).rgb+texture2D(tS,vUv+vec2(h.x,h.y)).rgb*2.
+    +texture2D(tS,vUv+vec2(h.x*2.,0.)).rgb+texture2D(tS,vUv+vec2(h.x,-h.y)).rgb*2.+texture2D(tS,vUv+vec2(0.,-h.y*2.)).rgb+texture2D(tS,vUv+vec2(-h.x,-h.y)).rgb*2.;gl_FragColor=vec4(s/12.*uK,1.);}`,{tS:{value:null},uT:{value:new THREE.Vector2()},uK:{value:1}});m.blending=THREE.AdditiveBlending;m.transparent=true;return m})(),
+  comp:gfxMat(`uniform sampler2D tS,tB;uniform float uBloom,uVig,uCA,uGl,uTime,uAsp;varying vec2 vUv;
+    float hs(float n){return fract(sin(n)*43758.5453);}
+    void main(){vec2 uv=vUv,d=uv-.5;float r=length(d*vec2(uAsp,1.))/length(vec2(uAsp,1.)*.5);
+      float edge=smoothstep(.42,.95,r); // the middle of the screen (where you look at the art) never glitches
+      if(uGl>0.){float row=floor(uv.y*36.+floor(uTime*24.)*7.);float on=step(.86,hs(row));uv.x+=(hs(row+3.1)-.5)*.035*uGl*on*edge;}
+      float ca=(uCA+.006*uGl)*edge;vec4 s0=texture2D(tS,uv);vec3 c=s0.rgb;
+      if(ca>0.){c.r=texture2D(tS,uv+d*ca).r;c.b=texture2D(tS,uv-d*ca).b;}
+      vec3 b=texture2D(tB,vUv).rgb*uBloom;c=1.-(1.-c)*(1.-min(b,vec3(1.)));
+      c*=1.-uVig*smoothstep(.55,1.15,r);
+      if(uGl>0.){float row2=floor(vUv.y*90.);c=mix(c,vec3(1.,.83,0.),.10*uGl*edge*step(.95,hs(row2+floor(uTime*30.))));}
+      gl_FragColor=vec4(c,1.);}`,{tS:{value:null},tB:{value:null},uBloom:{value:.6},uVig:{value:.35},uCA:{value:0},uGl:{value:0},uTime:{value:0},uAsp:{value:1}}),
+  fxaa:gfxMat(`uniform sampler2D tS;uniform vec2 uR;varying vec2 vUv;
+    void main(){vec2 inv=1./uR,fc=vUv*uR;vec3 L=vec3(.299,.587,.114);
+      vec3 nw=texture2D(tS,(fc+vec2(-1.,-1.))*inv).rgb,ne=texture2D(tS,(fc+vec2(1.,-1.))*inv).rgb,sw=texture2D(tS,(fc+vec2(-1.,1.))*inv).rgb,se=texture2D(tS,(fc+vec2(1.,1.))*inv).rgb,m=texture2D(tS,vUv).rgb;
+      float a=dot(nw,L),b=dot(ne,L),c=dot(sw,L),d=dot(se,L),e=dot(m,L),mn=min(e,min(min(a,b),min(c,d))),mx=max(e,max(max(a,b),max(c,d)));
+      vec2 dir=vec2(-((a+b)-(c+d)),((a+c)-(b+d)));float red=max((a+b+c+d)*(.25/8.),1./128.);float rc=1./(min(abs(dir.x),abs(dir.y))+red);
+      dir=min(vec2(8.),max(vec2(-8.),dir*rc))*inv;
+      vec3 A=.5*(texture2D(tS,vUv+dir*(1./3.-.5)).rgb+texture2D(tS,vUv+dir*(2./3.-.5)).rgb);
+      vec3 B=A*.5+.25*(texture2D(tS,vUv+dir*-.5).rgb+texture2D(tS,vUv+dir*.5).rgb);float lb=dot(B,L);
+      gl_FragColor=vec4((lb<mn||lb>mx)?A:B,1.);}`,{tS:{value:null},uR:{value:new THREE.Vector2(1,1)}})};
+const GFX_TIER={high:{label:'High',post:true,msaa:4,fxaa:false,bloomDiv:2,lv:4,refl:true,spots:6},
+  med:{label:'Medium',post:true,msaa:0,fxaa:true,bloomDiv:4,lv:3,refl:false,spots:4},
+  low:{label:'Low',post:false,msaa:0,fxaa:false,bloomDiv:4,lv:3,refl:false,spots:4}};
+Object.assign(GFX,{post:false,refl:false,rt:null,ldr:null,bl:[],rr:null,w:0,h:0,gl:0,glT:0,next:0,slow:0,neonMats:[],
+  R:{tex:{value:null},mat:{value:new THREE.Matrix4()},s:{value:0},j:{value:new THREE.Vector2()}},vcam:new THREE.PerspectiveCamera(),frames:0,thr:.8,neon:.7,bloom:.9,vig:.3});
+GFX.R.tex.value=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);GFX.R.tex.value.needsUpdate=true;
+function gfxApply(){const T=GFX_TIER[GFX.tier];GFX.post=T.post&&!GFX.noPost;GFX.refl=T.refl&&!GFX.noRefl;GFX.R.s.value=GFX.refl?1:0;
+    GFX.w=0;document.documentElement.dataset.gfx=GFX.tier;const b=document.getElementById('mGfx');if(b)b.textContent='✦ Graphics: '+T.label}
+function gfxNeonMat(dim){ // exact brand yellow on every tier; alpha 0.5 marks it as a bloom source for the post chain
+  const m=new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false});m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.a='+(dim?'0.625':'0.5')+';')};m.customProgramCacheKey=()=>'gfxneon'+(dim?'d':'');if(dim)m.color.multiplyScalar(.85);return m}
+function gfxTargets(){const v=renderer.getDrawingBufferSize(new THREE.Vector2()),w=v.x|0,h=v.y|0,T=GFX_TIER[GFX.tier];if(w===GFX.w&&h===GFX.h&&GFX.rt)return;GFX.w=w;GFX.h=h;
+  gfxFree(true);const HF=THREE.HalfFloatType;
+  GFX.rt=new THREE.WebGLRenderTarget(w,h,{type:HF,samples:T.msaa||0});GFX.rt.isXRRenderTarget=true;GFX.rt.texture.colorSpace=THREE.SRGBColorSpace;
+  if(T.fxaa)GFX.ldr=new THREE.WebGLRenderTarget(w,h,{type:THREE.UnsignedByteType});
+  let bw=Math.max(1,Math.round(w/T.bloomDiv)),bh=Math.max(1,Math.round(h/T.bloomDiv));
+  for(let i=0;i<T.lv;i++){GFX.bl.push(new THREE.WebGLRenderTarget(bw,bh,{type:HF,depthBuffer:false}));bw=Math.max(1,bw>>1);bh=Math.max(1,bh>>1)}
+  if(GFX.refl){GFX.rr=new THREE.WebGLRenderTarget(Math.max(1,w>>1),Math.max(1,h>>1),{type:HF});GFX.rr.isXRRenderTarget=true;GFX.rr.texture.colorSpace=THREE.SRGBColorSpace;GFX.R.j.value.set(1.4/(w>>1),1.4/(h>>1))}}
+function gfxFree(keep){for(const t of [GFX.rt,GFX.ldr,GFX.rr,...GFX.bl])if(t)t.dispose();GFX.rt=GFX.ldr=GFX.rr=null;GFX.bl=[];if(!keep)GFX.w=0}
+function gfxPass(mat,target,clear){FSQ.m.material=mat;renderer.setRenderTarget(target);const ac=renderer.autoClear;renderer.autoClear=clear!==false;renderer.render(FSQ.s,FSQ.c);renderer.autoClear=ac}
+const _rp=new THREE.Plane(),_rv=new THREE.Vector3(),_rt=new THREE.Vector3(),_rl=new THREE.Vector3(),_rm=new THREE.Matrix4(),_rq=new THREE.Vector4(),_rc=new THREE.Vector4(),_rn=new THREE.Vector3(0,1,0),_r0=new THREE.Vector3();
+function gfxReflect(scn,cam){ // planar mirror of the floor plane (y = 0), Reflector-style virtual camera + oblique near plane
+  const V=GFX.vcam;cam.updateMatrixWorld();_rv.setFromMatrixPosition(cam.matrixWorld);if(_rv.y<=0.01)return;
+  _rm.extractRotation(cam.matrixWorld);_rl.set(0,0,-1).applyMatrix4(_rm).add(_rv);
+  V.position.set(_rv.x,-_rv.y,_rv.z);_rt.set(_rl.x,-_rl.y,_rl.z);V.up.set(0,1,0).applyMatrix4(_rm).reflect(_rn);V.lookAt(_rt);
+  V.far=cam.far;V.near=cam.near;V.updateMatrixWorld();V.projectionMatrix.copy(cam.projectionMatrix);V.matrixWorldInverse.copy(V.matrixWorld).invert();
+  _rp.setFromNormalAndCoplanarPoint(_rn,_r0);_rp.applyMatrix4(V.matrixWorldInverse);_rc.set(_rp.normal.x,_rp.normal.y,_rp.normal.z,_rp.constant);const pm=V.projectionMatrix,e=pm.elements;
+  _rq.x=(Math.sign(_rc.x)+e[8])/e[0];_rq.y=(Math.sign(_rc.y)+e[9])/e[5];_rq.z=-1;_rq.w=(1+e[10])/e[14];_rc.multiplyScalar(2/_rc.dot(_rq));e[2]=_rc.x;e[6]=_rc.y;e[10]=_rc.z+1-0.02;e[14]=_rc.w;
+  GFX.R.mat.value.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(pm).multiply(V.matrixWorldInverse);
+  const fl=[];for(const q in UNI.W){const F=UNI.W[q].floor;if(F&&F.visible){F.visible=false;fl.push(F)}}
+  renderer.setRenderTarget(GFX.rr);renderer.render(scn,V);
+  for(const F of fl)F.visible=true;GFX.R.tex.value=GFX.rr.texture}
+function gfxFloor(m,key){ // floor material: + planar reflection (high tier only; strength 0 otherwise)
+  const k={hub:.3,eth:.26,tez:.16,sol:.1}[key]??.16,prev=m.onBeforeCompile,pk=m.customProgramCacheKey;
+  m.onBeforeCompile=(sh,r)=>{prev.call(m,sh,r);sh.uniforms.uRefl=GFX.R.tex;sh.uniforms.uRM=GFX.R.mat;sh.uniforms.uRS=GFX.R.s;sh.uniforms.uRJ=GFX.R.j;sh.uniforms.uRK={value:k};
+    sh.fragmentShader='uniform sampler2D uRefl;uniform mat4 uRM;uniform float uRS,uRK;uniform vec2 uRJ;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`if(uRS>0.){vec4 rp=uRM*vec4(vWP,1.);vec2 ru=rp.xy/rp.w;float rg=clamp(roughnessFactor,0.,1.);vec2 o=uRJ*(1.+6.*rg)+vec2(.0015*(fbm(vWP*3.1)-.5));
+      vec3 rc=pow((texture2D(uRefl,ru+o).rgb+texture2D(uRefl,ru+vec2(-o.x,o.y)).rgb+texture2D(uRefl,ru+vec2(o.x,-o.y)).rgb+texture2D(uRefl,ru-o).rgb)*.25,vec3(2.2));
+      float ndv=clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);float fr=.3+.7*pow(1.-ndv,3.);
+      outgoingLight+=rc*uRS*uRK*fr*(1.-.55*rg);}
+#include <opaque_fragment>`)};
+  m.customProgramCacheKey=()=>(pk?pk.call(m):'')+'|refl';return m}
+function gfxPulse(s){if(GFX.post)GFX.gl=Math.max(GFX.gl,s||.6)}
+function gfxCalm(){ // no glitch while looking at a piece, in a card / menu, or while the tour is showing a stop
+  return !!(focus||overlayOpen()||(TOUR.on&&TOUR.ph!=='walk'))}
+function gfxRender(scn,cam,dt){
+  if(UNI.leaving)return;
+  if(!GFX.post){renderer.setRenderTarget(null);renderer.render(scn,cam);UNI.calls=renderer.info.render.calls;UNI.tris=renderer.info.render.triangles;return}
+  gfxTargets();const T=GFX_TIER[GFX.tier];
+  if(GFX.refl&&GFX.rr)gfxReflect(scn,cam);
+  renderer.setRenderTarget(GFX.rt);renderer.render(scn,cam);UNI.calls=renderer.info.render.calls;UNI.tris=renderer.info.render.triangles;
+  const S=GFXS;
+  // bloom: threshold + dual-filter down / up chain
+  S.pre.uniforms.tS.value=GFX.rt.texture;S.pre.uniforms.uT.value.set(1/GFX.w,1/GFX.h);S.pre.uniforms.uNeon.value=GFX.neon;S.pre.uniforms.uThr.value=GFX.thr;gfxPass(S.pre,GFX.bl[0]);
+  for(let i=1;i<GFX.bl.length;i++){const a=GFX.bl[i-1];S.down.uniforms.tS.value=a.texture;S.down.uniforms.uT.value.set(1/a.width,1/a.height);gfxPass(S.down,GFX.bl[i])}
+  for(let i=GFX.bl.length-1;i>0;i--){const a=GFX.bl[i];S.up.uniforms.tS.value=a.texture;S.up.uniforms.uT.value.set(1/a.width,1/a.height);S.up.uniforms.uK.value=1;gfxPass(S.up,GFX.bl[i-1],false)}
+  // rare glitch / chromatic pulse: every ~25-55 s, ~0.3 s, only at the screen edges, never while viewing art
+  const now=performance.now();if(!GFX.next)GFX.next=now+12000+Math.random()*20000;
+  const calm=gfxCalm();if(now>GFX.next){GFX.next=now+25000+Math.random()*30000;if(!calm&&!SHOT)GFX.gl=.7+Math.random()*.3}
+  if(calm)GFX.gl=0;GFX.gl=Math.max(0,GFX.gl-dt*3.2);
+  const C=S.comp.uniforms;C.tS.value=GFX.rt.texture;C.tB.value=GFX.bl[0].texture;C.uBloom.value=GFX.bloom;C.uVig.value=GFX.vig;C.uGl.value=GFX.gl;C.uCA.value=0;C.uTime.value=now/1000;C.uAsp.value=GFX.w/GFX.h;
+  if(T.fxaa){gfxPass(S.comp,GFX.ldr);S.fxaa.uniforms.tS.value=GFX.ldr.texture;S.fxaa.uniforms.uR.value.set(GFX.w,GFX.h);gfxPass(S.fxaa,null)}
+  else gfxPass(S.comp,null);
+  GFX.frames++}
+// auto-degrade on slow devices (called from perfGovern with the 2.5 s average frame time): reflection goes first, then post
+function gfxGovern(avg){if(SHOT)return;if(avg>1/40){GFX.slow++}else GFX.slow=0;
+  if(GFX.slow>=2&&GFX.refl){GFX.noRefl=true;GFX.slow=0;gfxApply();console.info('gfx: reflection off (slow)')}
+  else if(GFX.slow>=3&&GFX.post&&PR_CUR<=0.8){GFX.noPost=true;GFX.slow=0;gfxApply();console.info('gfx: post off (slow)')}}
+function gfxSet(t,save){if(!GFX_TIER[t])return;const was=GFX.tier;GFX.tier=t;GFX.noRefl=GFX.noPost=false;if(save)try{localStorage.setItem('tt3d.gfx',t)}catch(e){}
+  PR_MAX=gfxPR(t);if(PR_CUR>PR_MAX)PR_CUR=PR_MAX;renderer.setPixelRatio(PR_CUR);gfxFree();gfxApply();try{resize()}catch(e){}
+  for(const q in UNI.W){const V=UNI.W[q];if(!V.spots)continue;const n=GFX_TIER[t].spots;if(!QHI)continue;while(V.spots.length>n){const sp=V.spots.pop();if(sp.parent)sp.parent.remove(sp,sp.target)}}
+  if(typeof toast==='function')toast('GRAPHICS · '+GFX_TIER[t].label.toUpperCase()+((was==='low')!==(t==='low')?' · FULL EFFECT AFTER RELOAD':''))}
+// ---- cheap scene dressing, every tier: neon baseboards + doorway outlines, neon spill and contact shade on the floor, light pools under the paintings
+function gfxGradTex(){return _texc.gfxg||(_texc.gfxg=canvasTex(8,64,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.35,'rgba(255,255,255,.45)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,w,h)},{nomip:true}))}
+function gfxDecor(W,L,key,th){
+  const BG=new THREE.BoxGeometry(1,1,1),wl=L.walls.filter(b=>!b.noRender),neon=[],door=[],ao=[],spill=[],pools=[];
+  const fg=new THREE.PlaneGeometry(1,1);fg.rotateX(-Math.PI/2);
+  const NY={eth:.2,tez:.15}[key]; // eth / tez get a new thin baseboard line (hub / sol already have the bright yellow base)
+  for(const b of wl){
+    const longX=b.hx>=b.hz,len=(longX?b.hx:b.hz)*2,thk=longX?b.hz:b.hx,ang=b.a+(longX?0:Math.PI/2),sx=Math.sin(ang),sz=Math.cos(ang),ax=Math.cos(ang),az=-Math.sin(ang);
+    if(b.y0===0){
+      if(NY)neon.push(mxA(b.cx,NY,b.cz,b.hx*2+0.024,0.018,b.hz*2+0.024,b.a));
+      for(const s of [-1,1]){
+        ao.push(mxA(b.cx+s*(thk+0.34)*sx,0.007,b.cz+s*(thk+0.34)*sz,len,1,0.68,ang+(s<0?Math.PI:0)));
+        spill.push(mxA(b.cx+s*(thk+0.2)*sx,0.008,b.cz+s*(thk+0.2)*sz,len,1,0.4,ang+(s<0?Math.PI:0)))}
+    }else if(b.y0<=6&&len>=1.4&&len<=9){ // a lintel = a doorway: thin outline on both faces (underside edge + both jambs)
+      const D=(al,no)=>longX?[al,no]:[no,al];
+      for(const f of [-1,1]){const ox=f*thk*sx,oz=f*thk*sz;{const [dx,dz]=D(len,0.03);door.push(mxA(b.cx+ox,b.y0-0.015,b.cz+oz,dx,0.03,dz,b.a))}
+        for(const s of [-1,1]){const [dx,dz]=D(0.03,0.03);door.push(mxA(b.cx+ox+s*(len/2-0.015)*ax,b.y0/2,b.cz+oz+s*(len/2-0.015)*az,dx,b.y0,dz,b.a))}}}
+  }
+  if(neon.length)addIM(BG,gfxNeonMat(true),neon);addIM(BG,gfxNeonMat(),door);
+  addIM(fg,new THREE.MeshBasicMaterial({map:gfxGradTex(),color:0x000000,transparent:true,opacity:key==='tez'?.32:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),ao);
+  const spk={hub:.12,sol:.09,eth:.07,tez:.04}[key]??.07;
+  addIM(fg,new THREE.MeshBasicMaterial({map:gfxGradTex(),color:new THREE.Color(0xFFD400).multiplyScalar(spk),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),spill);
+  for(const p of W.pieces){const w=(p.mesh&&p.mesh.scale.x)||1.6;pools.push(mxA(p.pos.x+p.nrm.x*1.05,0.01,p.pos.z+p.nrm.z*1.05,Math.max(1.6,w*1.35),1,2.2,Math.atan2(p.nrm.x,p.nrm.z)))}
+  addIM(fg,new THREE.MeshBasicMaterial({map:texPool(),color:new THREE.Color(th.washCol||0xfff0d0).multiplyScalar(key==='tez'?.07:.12),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),pools);
+  W.gfxN={neon:neon.length,door:door.length/6,ao:ao.length,pools:pools.length}}
+gfxApply();
+
 const camera=new THREE.PerspectiveCamera(isTouch?70:64,1,0.05,80);
 camera.rotation.order='YXZ';
 function interiorFov(){return innerWidth<innerHeight?70:(isTouch?66:64)}
@@ -1770,7 +1917,7 @@ function buildWorld(key){
   ftex.wrapS=ftex.wrapT=THREE.RepeatWrapping;ftex.repeat.set(fw/tile,fd/tile);ftex.anisotropy=Math.min(QHI?8:4,MAXANI);
   if(key==='sol'){const s0=L.extra.sol,zc=s0.z1+s0.BD/2+s0.AIS/2;ftex.offset.set(0,((0.5-(fcz+fd/2-zc)/tile)%1+1)%1)} // concrete joints sit beside the dock walkway, never down its middle
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(fw,fd),surfMat(new THREE.MeshStandardMaterial({map:ftex,color:th.floorTint||0xffffff,roughness:th.floorRough,metalness:th.floorMetal,envMap:TE,envMapIntensity:th.floorEnv}),{f:key==='tez'?.9:.55,grain:key==='tez'?.05:.07,ao:1,aoC:1,rv:.35,ds:.12,key:'f'}));
-  floor.rotation.x=-Math.PI/2;floor.position.set(fcx,0,fcz);scene.add(floor);
+  floor.rotation.x=-Math.PI/2;floor.position.set(fcx,0,fcz);scene.add(floor);W.floor=floor;gfxFloor(floor.material,key);
   let ceilMat;
   if(th.ceilKind==='coffer'){const ct=texCoffer();ct.wrapS=ct.wrapT=THREE.RepeatWrapping;ct.repeat.set(fw/5,fd/5);ceilMat=new THREE.MeshBasicMaterial({map:ct})}
   else if(th.ceilKind==='truss'){const rt=texRoof();rt.wrapS=rt.wrapT=THREE.RepeatWrapping;rt.repeat.set(fw/1.8,fd/8);rt.anisotropy=Math.min(4,MAXANI);ceilMat=new THREE.MeshBasicMaterial({map:rt,color:0xc8c8c8})}
@@ -1792,7 +1939,7 @@ function buildWorld(key){
   }
   addIM(BG,lm(th.dado,{roughness:.4}),dado);addIM(BG,key==='eth'?gm(th.crown):lm(th.crown),crown);addIM(BG,lm(th.base,{roughness:.5}),base);
   const glowMat=new THREE.MeshBasicMaterial({color:th.glow});W.glow=glowMat;W.glowBase=th.glow;
-  addIM(BG,bm(0xFFD400),neonBase);addIM(BG,glowMat,neonTop);
+  addIM(BG,gfxNeonMat(),neonBase);addIM(BG,glowMat,neonTop);
   // ETH door casings, SOL hazard posts
   addIM(BG,gm(0xc9a24a),L.trim.map(t=>mxA(t.cx,t.y,t.cz,t.sx,t.sy,t.sz,0)));
   {const pt=key==='sol'?texPost():null;addIM(BG,pt?lm(0xffffff,{map:pt,roughness:.55}):lm(0xd9b400),L.posts.map(p=>mxA(p.x,2.1,p.z,0.38,4.2,0.38,0)))}
@@ -1949,7 +2096,7 @@ function buildWorld(key){
   buildProps(W,L,th,key);
   if(key==='sol'||key==='eth'||key==='tez')buildPaintingRopes(W,L,th,items,key);
   // moving pool of real spotlights that follows you: the nearest paintings get true picture lighting (hi tier only)
-  W.spots=[];if(QHI){for(let i=0;i<4;i++){const sp=new THREE.SpotLight(th.lampCol,0,8,0.42,0.75,1.5);sp.userData.p=null;sp.userData.v=0;scene.add(sp,sp.target);W.spots.push(sp)}}
+  W.spots=[];if(QHI){for(let i=0;i<GFX_TIER[GFX.tier].spots;i++){const sp=new THREE.SpotLight(th.lampCol,0,8,0.42,0.75,1.5);sp.userData.p=null;sp.userData.v=0;scene.add(sp,sp.target);W.spots.push(sp)}}
   scene.traverse(o=>{const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms)if(m.isMeshBasicMaterial)m.toneMapped=false});
   // ---- EXIT door ----
   if(L.noExitDoor)W.exit=null;else{const ec=document.createElement('canvas');ec.width=256;ec.height=384;const g=ec.getContext('2d');
@@ -1970,6 +2117,7 @@ function buildWorld(key){
    W.exit={exit:true,mesh:em,pos:new THREE.Vector3(E.x,2.0,E.z),nrm:new THREE.Vector3(E.nx,0,E.nz),d2:1e9};
    em.userData.exit=true;}
   W.spawn=L.spawn;W.nArtist=L.nArtist;
+  try{gfxDecor(W,L,key,th)}catch(e){console.warn('gfx decor',e)}
   featBuild(W,key,th);
   if(!UNI.on){W.body=buildBody();scene.add(W.body)}
   if(!UNI.on)world=W;return W;
@@ -2114,8 +2262,8 @@ function uniActivate(k,carry){
   $('mname').innerHTML=`${esc(GAL.hub.name)}<small>${WING_SHORT[k]} · ${k==='hub'?'ALL WINGS':W.items.length+' PIECES'}</small>`;
   document.querySelectorAll('#hud [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===k));
   featEnter(W);lastRoom=-1;
-  if(carry&&prev!==k)toast(k==='hub'?'LOBBY ATRIUM':GAL[k].name.toUpperCase());
-  try{history.replaceState(null,'','?m='+k+(SHOT?'&shot':'')+(qs.has('q')?'&q='+qs.get('q'):''))}catch(e){}
+  if(carry&&prev!==k){toast(k==='hub'?'LOBBY ATRIUM':GAL[k].name.toUpperCase());if(!gfxCalm())gfxPulse(.55)}
+  try{history.replaceState(null,'','?m='+k+(SHOT?'&shot':'')+(qs.has('q')?'&q='+qs.get('q'):'')+(qs.has('gfx')?'&gfx='+qs.get('gfx'):''))}catch(e){}
 }
 function uniLocal(q){const B=UNI.place[UNI.act],C=UNI.place[q];let [gx,gz]=rotY(B.a,P.x,P.z);gx+=B.x;gz+=B.z;const [lx,lz]=rotY(-C.a,gx-C.x,gz-C.z);return[lx,lz,P.yaw+B.a-C.a]}
 const inTB=(x,z,b,m)=>x>b.x0-m&&x<b.x1+m&&z>b.z0-m&&z<b.z1+m;
@@ -2733,6 +2881,7 @@ function prizeStopMedia(){
 function prizeFreeGPU(){const t0=performance.now();
   // renderer.dispose() releases three's programs, render lists and internal targets; forceContextLoss() drops the GL context,
   // so the GPU memory goes back before Prize Floor starts. (No scene walk: disposing every texture one by one is slow.)
+  try{gfxFree()}catch(_){}
   try{renderer.dispose()}catch(_){}
   try{renderer.forceContextLoss()}catch(_){}
   PRIZE.freed={ms:Math.round(performance.now()-t0)}}
@@ -3148,6 +3297,7 @@ function hideMenu(relock){const was=menuOpen;menuOpen=false;if(was&&!ttOut)tellP
 $('mResume').onclick=e=>{e.stopPropagation();hideMenu(true)};
 $('mRooms').onclick=e=>{e.stopPropagation();hideMenu(false);showRooms()};
 $('mHelp').onclick=e=>{e.stopPropagation();hideMenu(false);showHint(true)};
+$('mGfx').onclick=e=>{e.stopPropagation();const o=['high','med','low'];gfxSet(o[(o.indexOf(GFX.tier)+1)%3],true)};gfxApply();
 $('mLobby').onclick=e=>{e.stopPropagation();hideMenu(false);if(UNI.on&&world&&world.key!=='hub'){uniGoto('hub');toast('LOBBY ATRIUM')}};
 $('mExit').onclick=e=>{e.stopPropagation();hideMenu(false);toOutside(world&&world.key)};
 $('menu').addEventListener('pointerdown',e=>{if(e.target===$('menu'))hideMenu(true)});
@@ -3671,7 +3821,7 @@ function updateSpots(dt){const W=world;if(!W||!W.spots||!W.spots.length)return;
       sp.position.set(p.pos.x+p.nrm.x*1.25,p.pos.y+2.5,p.pos.z+p.nrm.z*1.25);sp.target.position.set(p.pos.x,p.pos.y-0.25,p.pos.z);sp.target.updateMatrixWorld()}}
   for(const sp of W.spots){const tgt=sp.userData.p&&sp.userData.want?1:0;sp.userData.v+=(tgt-sp.userData.v)*Math.min(1,dt*4);if(tgt===0&&sp.userData.v<0.02)sp.userData.p=null;sp.intensity=sp.userData.v*(W.key==='tez'?9:14)}}
 let _pfA=0,_pfN=0;
-function perfGovern(dt){if(SHOT)return;_pfA+=dt;_pfN++;if(_pfA<2.5)return;const avg=_pfA/_pfN;_pfA=0;_pfN=0;
+function perfGovern(dt){if(SHOT)return;_pfA+=dt;_pfN++;if(_pfA<2.5)return;const avg=_pfA/_pfN;_pfA=0;_pfN=0;try{gfxGovern(avg)}catch(e){}
   if(avg>1/38&&PR_CUR>0.8){PR_CUR=Math.max(0.8,PR_CUR-0.15);renderer.setPixelRatio(PR_CUR);resize()}
   else if(avg<1/55&&PR_CUR<PR_MAX){PR_CUR=Math.min(PR_MAX,PR_CUR+0.1);renderer.setPixelRatio(PR_CUR);resize()}
   if(avg>1/30&&world&&world.spots&&world.spots.length&&PR_CUR<=0.8){for(const sp of world.spots)if(sp.parent)sp.parent.remove(sp,sp.target);world.spots.length=0}}
@@ -4169,7 +4319,7 @@ function tick(now){
   if((fr++&3)===0){updateFocus();drawMap();uniCull();uniNeighbours();
     const r=SECRET.inside?-2:roomAt(P.x,P.z);if(r!==lastRoom&&(r>=0||r===-2)){lastRoom=r;$('roomtag').textContent=r===-2?'ROOM ?? / ?? · ▒ NO SIGNAL ▒':`${WING_SHORT[world.key]} · ROOM ${String(r+1).padStart(2,'0')} / ${world.rooms.length} · ${world.rooms[r].label}`}}
   if((world.key==='sol'||world.key==='hub')&&Math.random()<0.004)world.glow.color.set(Math.random()<.5?'#ff2bd6':'#19f2f2');else if(Math.random()<0.08)world.glow.color.set(world.glowBase);
-  if(UNI.over){UNI.over(dt);}else renderer.render(scene,camera);UNI.calls=renderer.info.render.calls;UNI.tris=renderer.info.render.triangles;
+  if(UNI.over){UNI.over(dt);UNI.calls=renderer.info.render.calls;UNI.tris=renderer.info.render.triangles;}else gfxRender(scene,camera,dt);
 }
 requestAnimationFrame(tick);
 $('lbar').style.width='100%';
@@ -4195,7 +4345,7 @@ setInterval(()=>{const idle=world&&!overlayOpen()&&cardK<0&&$('enter').classList
 }
 window.__ttImm={wake,idle:()=>root.classList.contains('ttidle'),post:ttPost};}
 const m0=qs.get('m');if(m0&&GAL[m0])enterGallery(m0);else if(qs.get('from')==='prize')enterGallery('hub');else if(qs.has('enter'))enterGallery('hub');
-window.__tt={PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
+window.__tt={GFX,GFX_TIER,gfxSet,gfxPulse,gfxRender,PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
 </script>
 </body>
 </html>
