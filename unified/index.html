@@ -325,40 +325,88 @@ renderer.setPixelRatio(PR_CUR);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 const SCENE0=new THREE.Scene();let scene=SCENE0;
 // ======================= 2026-12-10 feature pack (unified test build) =======================
-const FEAT={atr:null,t:0};
+const FEAT={atr:null,t:0,face:qs.has('skullface')?(+qs.get('skullface')||0.0001):0};
 const ATR_SKULL_GLB={pyrite:qs.get('skullglb_pyrite')||'',chrome:qs.get('skullglb_chrome')||''}; // swap in a real scan later: set a .glb URL here (or via the flag)
 function fHash(n){n=(n*2654435761)>>>0;n^=n>>>15;n=(n*2246822519)>>>0;n^=n>>>13;return (n>>>0)/4294967296}
 function fNoise3(x,y,z){const s=Math.sin(x*12.9898+y*78.233+z*37.719)*43758.5453;return s-Math.floor(s)}
-// ---- procedural skulls: a deformed sphere (cranium, cheekbones, narrow jaw, flat face) + dark sockets / nose + teeth
-function skullShape(geo,facet){const p=geo.attributes.position,v=new THREE.Vector3();
-  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);let {x,y,z}=v;
-    x*=0.8;z*=1.0;y*=0.92;
-    if(z<0){z*=1.12;y+=0.04*(-z)}
-    const jaw=Math.min(1,Math.max(0,(-y-0.18)/0.7));x*=1-0.38*jaw;if(z>0)z*=1-0.12*jaw;y-=0.12*jaw*jaw;
-    if(z>0.3)x*=1+0.1*Math.exp(-(((y+0.12)/0.14)**2));
-    if(z>0.72)z=0.72+(z-0.72)*0.35;
-    if(y>0.55&&z>0.2)z*=0.96;
-    if(facet){const n=fNoise3(Math.round(x*7),Math.round(y*7),Math.round(z*7));const k=1+(n-.5)*0.09;x*=k;y*=k;z*=k}
-    p.setXYZ(i,x,y,z)}
-  geo.computeVertexNormals();return geo}
-function buildSkull(kind,lo){const g=new THREE.Group();const pyr=kind==='pyrite';
-  const mat=pyr?new THREE.MeshStandardMaterial({color:0xcaa53c,metalness:1,roughness:.3,flatShading:true,envMap:envTex(),envMapIntensity:1.35,emissive:0x2a1d02})
-               :new THREE.MeshStandardMaterial({color:0xf2f4f8,metalness:1,roughness:.05,envMap:envTex(),envMapIntensity:1.5});
-  let geo=pyr?new THREE.IcosahedronGeometry(1,lo?2:3):new THREE.SphereGeometry(1,lo?28:56,lo?20:40);if(pyr)geo=geo.toNonIndexed();skullShape(geo,pyr);
-  const head=new THREE.Mesh(geo,mat);g.add(head);
-  const dark=new THREE.MeshBasicMaterial({color:0x050403});
-  for(const sx of [-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.23,14,10),dark);e.scale.set(1.05,.95,.5);e.position.set(sx*.29,.03,.68);g.add(e)}
-  const nose=new THREE.Mesh(new THREE.ConeGeometry(.085,.2,3),dark);nose.rotation.x=Math.PI;nose.position.set(0,-.24,.7);nose.scale.z=.5;g.add(nose);
-  const tooth=new THREE.BoxGeometry(.07,.11,.06),tm=[];for(let i=0;i<8;i++){const a=(i-3.5)*.13;tm.push(new THREE.Matrix4().compose(new THREE.Vector3(Math.sin(a)*.5,-.5,Math.cos(a)*.5+.08),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,a,0)),new THREE.Vector3(1,1,1)))}
-  const ti=new THREE.InstancedMesh(tooth,mat,tm.length);tm.forEach((m,i)=>ti.setMatrixAt(i,m));g.add(ti);
-  const gap=new THREE.Mesh(new THREE.BoxGeometry(.62,.025,.3),dark);gap.position.set(0,-.565,.5);g.add(gap);
-  if(pyr){const cg=new THREE.BoxGeometry(1,1,1),cm=[];const n=lo?18:44;for(let i=0;i<n;i++){const u=fHash(i*3+1)*Math.PI*2,w=Math.acos(2*fHash(i*3+2)-1),r=.86;const x=Math.sin(w)*Math.cos(u)*r*.8,y=Math.cos(w)*r*.9,z=Math.sin(w)*Math.sin(u)*r;if(z>.45&&y<.2)continue;
-      const s=.06+fHash(i*7)*.1;cm.push(new THREE.Matrix4().compose(new THREE.Vector3(x,y+.05,z*(z<0?1.1:1)),new THREE.Quaternion().setFromEuler(new THREE.Euler(fHash(i)*3,fHash(i+9)*3,fHash(i+5)*3)),new THREE.Vector3(s,s,s)))}
+// ---- procedural skulls v2: dense sphere sculpted into a cranium (temporal hollows, brow ridge, cheekbones, deep eye sockets, nasal cavity, maxilla),
+//      separate mandible + upper / lower teeth rows; cavities darkened with vertex colours so metal reflections die inside them.
+function fG(d2,s){return Math.exp(-d2/s)}
+function skullSculpt(v,out){ // v: unit direction (front = +z, up = +y) -> position + cavity darkness (0..1)
+  const {x,y,z}=v;let px=x*.74,py=y*.86,pz=z*.98,dk=0;
+  if(z<0){pz*=1.1;py+=.035*(-z)}                                   // occipital bulge
+  if(z>0&&y>0)pz-=.07*y*z;                                          // sloping forehead
+  if(y<0){const t=Math.min(1,-y/.75);px*=1-.3*t;if(z>.2)pz+=.04*t}  // narrower lower face, forward maxilla
+  if(Math.abs(z)<.55)px-=Math.sign(x)*.06*fG((y+.02)**2,.05)*Math.abs(x);   // temporal hollows
+  let push=0;
+  for(const sx of [-1,1]){
+    push+=.035*fG((x-sx*.3)**2+(y-.24)**2*3+(z-.9)**2,.012);           // brow ridge
+    push+=.085*fG((x-sx*.56)**2+(y+.2)**2*1.6+(z-.76)**2,.018);        // cheekbones
+    push+=.04*fG((x-sx*.72)**2+(y+.2)**2*6+(z-.35)**2,.03);            // zygomatic arch
+    const e=(x-sx*.33)**2+((y-.02)/.86)**2+(z-.93)**2,se=fG(e,.016);push-=.34*se;dk=Math.max(dk,Math.min(1,se*1.6)) // eye sockets
+  }
+  {const ny=y+.24,w=.012+.03*Math.max(0,.1-ny)*4,sn=fG(x*x/w+ny*ny/.012+(z-.97)**2*2,1);push-=.24*sn;dk=Math.max(dk,Math.min(1,sn*1.5))} // nasal cavity (wider at the bottom)
+  if(y<-.42&&z>.25){const t=fG((y+.6)**2,.006)*Math.max(0,z);push-=.05*t}  // under the upper teeth
+  if(y<-.62)py=-.62+(py+.62)*.3;                                          // flat skull base
+  const r=1+push;out.set(px*r,py*r,pz*r);return dk}
+function pyriteTex(){if(FEAT.pyt)return FEAT.pyt;const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#808080';g.fillRect(0,0,256,256);
+  for(let i=0;i<256;i+=2){const v=110+Math.floor(fHash(i)*90);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,i,256,1+(fHash(i+7)>.7?1:0))}            // striations
+  for(let i=0;i<70;i++){const s=6+fHash(i*3)*22,x=fHash(i*5)*256,y=fHash(i*11)*256;g.strokeStyle=`rgba(${fHash(i)>.5?255:20},${fHash(i)>.5?255:20},${fHash(i)>.5?255:20},.35)`;g.strokeRect(x,y,s,s)} // cubic growth edges
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(10,5);t.anisotropy=4;return FEAT.pyt=t}
+function neonEnv(){if(FEAT.nenv)return FEAT.nenv;const sc=new THREE.Scene(),B=(c,k)=>new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k),side:THREE.BackSide});
+  const room=new THREE.Mesh(new THREE.BoxGeometry(34,10,30),B(0x16161c,1));sc.add(room);const P2=(w,h,c,k,x,y,z,ry,rx)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k),side:THREE.DoubleSide}));m.position.set(x,y,z);m.rotation.set(rx||0,ry||0,0);sc.add(m)};
+  P2(8,6,0xfff4dc,5,0,4.9,0,0,Math.PI/2);                                   // skylight
+  for(const z of [-14.8,14.8])for(const y of [.15,4.8])P2(34,.12,0xffd400,6,0,y,z,0);       // neon baseboards / cornices
+  for(const x of [-16.8,16.8])for(const y of [.15,4.8])P2(30,.12,0xffd400,6,x,y,0,Math.PI/2);
+  P2(10,2,0xffd400,3.5,-9,3.6,14.7,0);P2(7,1.8,0xffd400,3,9,3.6,14.7,0);P2(7,5,0x3a1050,1.6,16.7,2.6,8,Math.PI/2);P2(5,4,0xff2bd6,1.2,-16.7,2.5,3.5,Math.PI/2);P2(3,3,0x19f2f2,1.2,0,3,-14.7,0);
+  P2(34,30,0x2a1c08,1,0,-.1,0,0,Math.PI/2);                                 // warm floor bounce
+  const pm=new THREE.PMREMGenerator(renderer);FEAT.nenv=pm.fromScene(sc,0.01).texture;pm.dispose();return FEAT.nenv}
+function glintTex(){if(FEAT.glt)return FEAT.glt;const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,240,1)');r.addColorStop(.18,'rgba(255,235,150,.55)');r.addColorStop(1,'rgba(255,212,0,0)');g.fillStyle=r;g.fillRect(0,0,64,64);
+  g.fillStyle='rgba(255,255,255,.9)';g.fillRect(31,2,2,60);g.fillRect(2,31,60,2);return FEAT.glt=new THREE.CanvasTexture(c)}
+function buildSkull(kind,lo,opt){opt=opt||{};const g=new THREE.Group();const pyr=kind==='pyrite',hi=!lo&&GFX.tier==='high';
+  const env=opt.env||envTex();
+  const mat=pyr?new THREE.MeshStandardMaterial({color:0xd4a93f,metalness:1,roughness:.34,flatShading:true,envMap:env,envMapIntensity:1.45,vertexColors:true,emissive:0x2a1c02,
+                 roughnessMap:lo?null:pyriteTex(),bumpMap:lo?null:pyriteTex(),bumpScale:lo?0:.2})
+               :new THREE.MeshStandardMaterial({color:0xf4f6fa,metalness:1,roughness:.025,envMap:env,envMapIntensity:opt.env?1.25:1.7,vertexColors:true});
+  g.userData.mat=mat;
+  const rimC=new THREE.Color(pyr?0xffc23a:0xfff2b0).multiplyScalar(qs.has('norim')?0:(pyr?.35:.3));mat.userData.rim=rimC;
+  mat.onBeforeCompile=sh=>{sh.uniforms.uRimC={value:rimC};sh.fragmentShader='uniform vec3 uRimC;\n'+sh.fragmentShader.replace('#include <opaque_fragment>','{float fr=pow(1.0-clamp(abs(dot(normal,normalize(-vViewPosition))),0.0,1.0),4.0);outgoingLight+=uRimC*fr;}\n#include <opaque_fragment>')};mat.customProgramCacheKey=()=>'skullrim'+(pyr?1:0);
+  const ws=pyr?(lo?40:hi?84:64):(lo?48:hi?176:112),hs=Math.round(ws*.75);
+  let geo=new THREE.SphereGeometry(1,ws,hs);if(pyr)geo=geo.toNonIndexed();
+  const p=geo.attributes.position,n=p.count,col=new Float32Array(n*3),v=new THREE.Vector3(),o=new THREE.Vector3();
+  for(let i=0;i<n;i++){v.fromBufferAttribute(p,i).normalize();let dk=skullSculpt(v,o);
+    if(pyr&&!lo){const q=.13;const k=1+(fNoise3(Math.round(o.x/q),Math.round(o.y/q),Math.round(o.z/q))-.5)*.012;o.multiplyScalar(k)} // small facet relief
+    p.setXYZ(i,o.x,o.y,o.z);const c=1-.94*dk;col[i*3]=col[i*3+1]=col[i*3+2]=c}
+  geo.setAttribute('color',new THREE.BufferAttribute(col,3));geo.computeVertexNormals();
+  g.add(new THREE.Mesh(geo,mat));
+  // recessed dark plugs so sockets / nose read as holes from any angle
+  const dark=new THREE.MeshBasicMaterial({color:0x020202});
+  for(const sx of [-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.17,lo?10:18,lo?8:12),dark);e.scale.set(1,.88,.45);e.position.set(sx*.25,.02,.58);g.add(e)}
+  {const ns=new THREE.Mesh(new THREE.ConeGeometry(.075,.19,lo?3:5),dark);ns.rotation.x=Math.PI;ns.position.set(0,-.2,.68);ns.scale.z=.45;g.add(ns)}
+  // mandible: U-shaped tube from ramus to chin and back, flattened
+  {const pts=[[-.5,-.12,-.02],[-.52,-.42,.06],[-.44,-.66,.3],[-.22,-.78,.56],[0,-.8,.64],[.22,-.78,.56],[.44,-.66,.3],[.52,-.42,.06],[.5,-.12,-.02]].map(a=>new THREE.Vector3(...a));
+   const tg=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),lo?24:hi?96:56,.085,lo?6:hi?14:10,false);const tp=tg.attributes.position;
+   for(let i=0;i<tp.count;i++){v.fromBufferAttribute(tp,i);v.y=-.78+(v.y+.78)*1;tp.setXYZ(i,v.x*1.02,v.y,v.z)}tg.computeVertexNormals();
+   const jc=new Float32Array(tp.count*3).fill(1);tg.setAttribute('color',new THREE.BufferAttribute(jc,3));const jw=new THREE.Mesh(tg,mat);jw.scale.set(.86,1,.86);g.add(jw)}
+  // teeth: upper + lower rows along the dental arch
+  {const nt=lo?8:hi?16:12,tg=new THREE.CylinderGeometry(.034,.026,.1,lo?5:8),tm=[],q=new THREE.Quaternion(),s=new THREE.Vector3(1,1,.8);
+   for(const [yy,rr,zz] of [[-.53,.43,.17],[-.63,.4,.14]])for(let i=0;i<nt;i++){const a=(i-(nt-1)/2)/(nt-1)*2.1;const w=i===0||i===nt-1?1.35:1;
+     tm.push(new THREE.Matrix4().compose(new THREE.Vector3(Math.sin(a)*rr,yy,Math.cos(a)*rr+zz),q.setFromEuler(new THREE.Euler(0,a,0)),new THREE.Vector3(w,1,.8)))}
+   const tmat=pyr?mat:new THREE.MeshStandardMaterial({color:0xffffff,metalness:1,roughness:.08,envMap:env,envMapIntensity:1.5});
+   const ti=new THREE.InstancedMesh(tg,tmat,tm.length);tm.forEach((m,i)=>ti.setMatrixAt(i,m));g.add(ti);
+   const gap=new THREE.Mesh(new THREE.BoxGeometry(.66,.03,.34),dark);gap.position.set(0,-.585,.38);g.add(gap)}
+  // pyrite: axis-aligned cubic crystals growing out of the cranium
+  if(pyr){const cg=new THREE.BoxGeometry(1,1,1),cm=[],nc=lo?10:hi?30:20;for(let i=0;i<nc;i++){const u=fHash(i*3+1)*Math.PI*2,w=Math.acos(2*fHash(i*3+2)-1);v.set(Math.sin(w)*Math.cos(u),Math.cos(w),Math.sin(w)*Math.sin(u));if(v.z>.35&&v.y<.35)continue;if(v.y<-.4)continue;
+      skullSculpt(v,o);const s=.035+fHash(i*7)**2*.08;o.multiplyScalar(.985);cm.push(new THREE.Matrix4().compose(o.clone(),new THREE.Quaternion().setFromEuler(new THREE.Euler((fHash(i)-.5)*.5,(fHash(i+9)-.5)*.5,(fHash(i+5)-.5)*.5)),new THREE.Vector3(s,s,s)))}
     const ci=new THREE.InstancedMesh(cg,mat,cm.length);cm.forEach((m,i)=>ci.setMatrixAt(i,m));g.add(ci)}
-  g.traverse(o=>{o.frustumCulled=false});
+  // sparkly glints (additive, they bloom on High / Medium)
+  g.userData.glints=[];{const ng=lo?0:pyr?(hi?14:9):(hi?6:4);const gm=new THREE.SpriteMaterial({map:glintTex(),color:pyr?0xffe7a0:0xffffff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,fog:false});
+    for(let i=0;i<ng;i++){const u=(fHash(i*17+(pyr?3:9))-.5)*2.4,w=.25+fHash(i*29)*1.1;v.set(Math.sin(u)*Math.sin(w),Math.cos(w),Math.cos(u)*Math.sin(w));skullSculpt(v,o);const sp=new THREE.Sprite(gm.clone());sp.position.copy(o.multiplyScalar(1.02));sp.scale.setScalar(.0001);sp.userData={ph:fHash(i*41)*6,sp:1.5+fHash(i*53)*2.5,sz:(pyr?.16:.2)+fHash(i)*.1};g.add(sp);g.userData.glints.push(sp)}}
+  g.traverse(q=>{q.frustumCulled=false});
   const url=ATR_SKULL_GLB[kind];if(url&&typeof _gltf!=='undefined'){_gltf.load(url,gl=>{const m=gl.scene;const b=new THREE.Box3().setFromObject(m),s=1.6/Math.max(...b.getSize(new THREE.Vector3()).toArray());m.scale.setScalar(s);
-    b.setFromObject(m);m.position.sub(b.getCenter(new THREE.Vector3()));while(g.children.length)g.remove(g.children[0]);g.add(m)},undefined,()=>{})}
+    b.setFromObject(m);m.position.sub(b.getCenter(new THREE.Vector3()));while(g.children.length)g.remove(g.children[0]);g.add(m);g.userData.glints=[]},undefined,()=>{})}
   return g}
+function skullGlints(sk,t){for(const sp of sk.userData.glints||[]){const u=sp.userData,a=Math.max(0,Math.sin(t*u.sp+u.ph));const k=a**8;sp.scale.setScalar(.0001+u.sz*k);sp.material.opacity=k}}
 // ---- canvas helpers
 function fTextTex(w,h,draw){return canvasTex(w,h,(g,W,H)=>{g.clearRect(0,0,W,H);draw(g,W,H)},{nomip:false})}
 function fNeonText(g,txt,x,y,size,font,col){g.font=`${size}px ${font||'Anton, Impact, sans-serif'}`;const mw=g.canvas.width*.92,tw=g.measureText(txt).width;if(tw>mw){size=size*mw/tw;g.font=`${size}px ${font||'Anton, Impact, sans-serif'}`}g.textAlign='center';g.textBaseline='middle';
@@ -382,9 +430,14 @@ function atriumBuild(W,L,th){const lo=!QHI,hi=GFX.tier==='high',H=th.H,grp=W.grp
   const cap=add(new THREE.Mesh(new THREE.CylinderGeometry(1.4,1.4,.06,lo?24:48),S(0x16161a,.15,.5)));cap.position.set(PX,.93,PZ);
   for(const y of [.12,.88]){const r=add(new THREE.Mesh(new THREE.TorusGeometry(y<.5?1.49:1.41,.022,6,lo?36:72),neon));r.rotation.x=Math.PI/2;r.position.set(PX,y,PZ)}
   box(PX,PZ,1.5,1.5);
-  for(const [kind,sx] of [['pyrite',-.62],['chrome',.62]]){
+  // plaque reads PYRITE (left) · CHROME (right) as seen from the entrance (looking north, +x is on the viewer's left) -> pyrite at +x, chrome at -x
+  const hiEnv=hi?neonEnv():null;
+  for(const [kind,sx] of [['pyrite',.62],['chrome',-.62]]){
     const ped=add(new THREE.Mesh(new THREE.CylinderGeometry(.42,.46,.22,lo?18:36),S(0x1c1c20,.2,.7)));ped.position.set(PX+sx,1.07,PZ);
-    const sk=buildSkull(kind,lo);sk.scale.setScalar(.36);sk.position.set(PX+sx,1.5,PZ);add(sk);A.spin.push({o:sk,ped,s:kind==='pyrite'?.32:-.27})}
+    const sk=buildSkull(kind,lo,kind==='chrome'&&hiEnv?{env:hiEnv}:null);sk.scale.setScalar(.42);sk.position.set(PX+sx,1.56,PZ);add(sk);A.spin.push({o:sk,ped,s:kind==='pyrite'?.32:-.27,kind})}
+  // key spotlight from above the entrance side + yellow rim light from behind (High); Medium gets the key light only; Low none (env + emissive only)
+  // key light: a visible cone from the ceiling onto the skulls (additive, High/Medium); rim light is a fresnel term in the skull shader (all tiers, no extra scene lights)
+  // (no extra scene lights: they would relight every material in the hub; rim light is a fresnel term in the skull shader, the glints bloom)
   {const t=fTextTex(512,160,(g,W0,H0)=>{g.fillStyle='#0a0a0a';g.fillRect(0,0,W0,H0);g.strokeStyle='#FFD400';g.lineWidth=6;g.strokeRect(5,5,W0-10,H0-10);
       g.fillStyle='#FFD400';g.textAlign='center';g.font='46px Anton, Impact, sans-serif';g.fillText('PYRITE  ·  CHROME',W0/2,62);g.font='700 22px "Space Mono", monospace';g.fillText("MR. TOASTY'S SKULLS · CENTERPIECE",W0/2,112)});
     const pq=add(new THREE.Mesh(new THREE.PlaneGeometry(.9,.28),new THREE.MeshBasicMaterial({map:t,toneMapped:false})));pq.position.set(PX,.62,PZ-1.5);pq.rotation.set(-.25,Math.PI,0)}
@@ -465,7 +518,7 @@ function atriumCube(A,now){const C=A.cube;if(!C)return;const F=fFeatured();if(!F
   const U=C.U;if(C.tr>0){C.tr+=1/60;U.uM.value=Math.min(1,C.tr/.7);U.uG.value=Math.sin(Math.min(1,C.tr/.7)*Math.PI)*(QHI?1:.6);if(C.tr>=.7){C.tr=0;U.uG.value=0}}
   else if(Math.random()<.002)U.uG.value=.5;else U.uG.value*=.85;U.uT.value=now/1000}
 function atriumTick(dt,now){const A=FEAT.atr;if(!A||!A.W||A.W.dead||!A.W.grp.visible)return;if(world!==A.W&&!(UNI.W.hub&&UNI.W.hub.grp.visible))return;A.t+=dt;
-  for(const s of A.spin){s.o.rotation.y+=dt*s.s;s.ped.rotation.y=s.o.rotation.y}
+  for(const s of A.spin){if(FEAT.face)s.o.rotation.y=Math.PI+FEAT.face*(s.kind==='pyrite'?1:-1);else s.o.rotation.y+=dt*s.s;s.ped.rotation.y=s.o.rotation.y;skullGlints(s.o,A.t)}
   if(A.cube){A.cube.g.rotation.y+=dt*.12;atriumCube(A,now)}
   for(const sp of A.holo){const u=sp.userData;u.a+=dt*u.sp*.25;sp.position.set(Math.sin(u.a)*u.r,u.y+Math.sin(A.t*.6+u.ph)*.35,Math.cos(u.a)*u.r*.8);sp.material.opacity=.42+.13*Math.sin(A.t*2+u.ph)}
   for(const f of A.flick){if(f.t>0){f.t-=dt;f.m.opacity=f.b*(Math.random()<.5?.25:1);if(f.t<=0)f.m.opacity=f.b}else if(Math.random()<dt*.18)f.t=.12+Math.random()*.25}
