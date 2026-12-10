@@ -470,7 +470,77 @@ function atriumTick(dt,now){const A=FEAT.atr;if(!A||!A.W||A.W.dead||!A.W.grp.vis
   for(const sp of A.holo){const u=sp.userData;u.a+=dt*u.sp*.25;sp.position.set(Math.sin(u.a)*u.r,u.y+Math.sin(A.t*.6+u.ph)*.35,Math.cos(u.a)*u.r*.8);sp.material.opacity=.42+.13*Math.sin(A.t*2+u.ph)}
   for(const f of A.flick){if(f.t>0){f.t-=dt;f.m.opacity=f.b*(Math.random()<.5?.25:1);if(f.t<=0)f.m.opacity=f.b}else if(Math.random()<dt*.18)f.t=.12+Math.random()*.25}
   for(const g of A.glitch){if(Math.random()<dt*.25){g.o.position.x=g.x+(Math.random()-.5)*.12;g.o.rotation.y=g.ry+(Math.random()-.5)*.3;g.j=.1}else if(g.j>0){g.j-=dt;if(g.j<=0){g.o.position.x=g.x;g.o.rotation.y=g.ry}}}}
-function fpTick(dt,now){atriumTick(dt,now)}
+function fpTick(dt,now){atriumTick(dt,now);FEAT.fr=(FEAT.fr||0)+1;fpTickA(dt,now);if(typeof fpTickB==='function')fpTickB(dt);if(typeof fpTickC==='function'&&FEAT.fr%2===0)fpTickC(dt*2);if(typeof fpTickD==='function')fpTickD(dt)}
+// ======================= Batch A: piece peek cards + marketplace links, minimap wing labels, teleport pads =======================
+// marketplace link from contract + token id only (never a wallet): OpenSea (ETH / Base), objkt (Tezos), Magic Eden + Tensor (Solana)
+function mktLinks(it){const u=String(it[4]||'');let m;
+  if((m=/opensea\.io\/assets\/(ethereum|base|matic|optimism|arbitrum)\/(0x[0-9a-fA-F]{40})\/(\d{1,80})/.exec(u)))return [{l:'OpenSea',u:`https://opensea.io/assets/${m[1]}/${m[2]}/${m[3]}`}];
+  if((m=/objkt\.com\/tokens\/(KT1[1-9A-HJ-NP-Za-km-z]{33})\/(\d{1,40})/.exec(u)))return [{l:'objkt',u:`https://objkt.com/tokens/${m[1]}/${m[2]}`}];
+  if((m=/magiceden\.io\/item-details\/([1-9A-HJ-NP-Za-km-z]{32,44})/.exec(u)))return [{l:'Magic Eden',u:`https://magiceden.io/item-details/${m[1]}`},{l:'Tensor',u:`https://www.tensor.trade/item/${m[1]}`}];
+  if((m=/^https:\/\/([a-z0-9.-]+blockscout\.com)\/token\/(0x[0-9a-fA-F]{40})\/instance\/(\d{1,80})/.exec(u)))return [{l:'explorer',u:`https://${m[1]}/token/${m[2]}/instance/${m[3]}`}];
+  return []}
+const PEEK={k:-1,key:'',el:null,t:0};
+function peekInit(){if(PEEK.el)return PEEK.el;const st=document.createElement('style');st.textContent=`
+#peek{position:fixed;left:50%;bottom:calc(64px + var(--sai-b,0px));transform:translateX(-50%);z-index:30;width:min(440px,calc(100vw - 24px));background:#000e;border:2px solid #FFD400;box-shadow:0 0 0 1px #000,0 0 18px #ffd40055,4px 0 #ff2bd655,-4px 0 #19f2f255;padding:10px 12px 9px;font-family:"Space Mono",monospace;color:#fff;pointer-events:none;opacity:0;transition:opacity .18s;overflow:hidden}
+#peek.on{opacity:1}#peek .pk{font-size:10px;letter-spacing:.22em;color:#FFD400;display:flex;justify-content:space-between;gap:8px}#peek .pt{font-family:Anton,Impact,sans-serif;font-size:clamp(18px,3vw,24px);text-transform:uppercase;color:#FFD400;text-shadow:2px 0 #ff2bd6,-2px 0 #19f2f2;margin:3px 0 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#peek .pa{font-size:12px;color:#ddd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#peek .pl{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap;align-items:center}#peek a{pointer-events:auto;background:#FFD400;color:#000;font-weight:700;font-size:12px;padding:5px 9px;text-decoration:none;letter-spacing:.04em}#peek a.alt{background:#000;color:#FFD400;border:1px solid #FFD400}
+#peek .ph{font-size:10px;color:#aaa;letter-spacing:.08em;margin-left:auto}#peek.on .pt{animation:pkg 2.6s steps(1) infinite}@keyframes pkg{0%,92%,100%{transform:none}94%{transform:translateX(2px) skewX(-6deg)}96%{transform:translateX(-2px)}}
+body.peek #prompt{display:none!important}body.touch #peek{bottom:auto;top:calc(var(--tbh,64px) + 10px);width:min(380px,calc(100vw - 24px))}`;document.head.appendChild(st);
+  const el=document.createElement('div');el.id='peek';el.setAttribute('aria-live','polite');document.body.appendChild(el);PEEK.el=el;return el}
+function peekShow(k){const el=peekInit(),W=world,it=W.items[k],key=W.key+':'+k;if(PEEK.key===key&&el.classList.contains('on'))return;PEEK.key=key;PEEK.k=k;
+  const ar=artistOf(W.key,it),coll=(DATA[W.key].colls[it[1]]||''),chain=String(it[3]||'').toUpperCase(),L=mktLinks(it);PEEK.links=L;
+  const ch=CHAIN_TAG&&CHAIN_TAG[it[3]]?CHAIN_TAG[it[3]]:chain;
+  el.innerHTML=`<div class="pk"><span>◆ ${esc(CHAIN_LONG&&CHAIN_LONG[ch]?CHAIN_LONG[ch].toUpperCase():chain)}</span><span>${it[9]?'MR. TOASTY ORIGINAL':'COLLECTED'}</span></div><div class="pt">${esc(it[0])}</div>
+   <div class="pa">${ar?'by '+esc(ar):'Artist not listed · see the listing'}${coll&&coll!=='_no_collection'&&!it[9]?' · '+esc(cleanName(coll)):''}</div>
+   <div class="pl">${L.map((x,i)=>`<a href="${x.u}" target="_blank" rel="noopener noreferrer" class="${i?'alt':''}">${i?'':'VIEW / BUY · '}${esc(x.l)} ↗</a>`).join('')}<span class="ph">${touchMode?'tap VIEW for the full card':'E full card · B view / buy'}</span></div>`;
+  if(touchMode){const r=document.getElementById('roomnav'),q=r&&r.getBoundingClientRect();if(q&&q.height)el.style.top=(q.bottom+8)+'px'}else el.style.top='';el.classList.add('on');document.body.classList.add('peek')}
+function peekHide(){if(!PEEK.el||!PEEK.el.classList.contains('on'))return;PEEK.el.classList.remove('on');document.body.classList.remove('peek');PEEK.key='';PEEK.k=-1}
+function peekTick(){if(!world||UNI.leaving||TOUR.on||TOUR.pick||overlayOpen()||(PRIZE&&PRIZE.going)||SHOT&&!qs.has('peek')){peekHide();return}
+  const f=focus;if(f&&f.k!==undefined&&!f.exit&&!f.special&&world.items[f.k]&&world.pieces.includes(f))peekShow(f.k);else peekHide()}
+addEventListener('keydown',e=>{if(e.code==='KeyB'&&PEEK.k>=0&&PEEK.links&&PEEK.links.length&&!e.repeat&&world&&!overlayOpen()){try{window.open(PEEK.links[0].u,'_blank','noopener')}catch(_){}}});
+// ---- minimap extras: wing labels (other wings at their real position, current wing in the corner) + teleport pads
+function fToAct(q,x,z){const C=UNI.place[q],B=UNI.place[UNI.act];if(!C||!B)return [x,z];let [gx,gz]=rotY(C.a,x,z);gx+=C.x;gz+=C.z;return rotY(-B.a,gx-B.x,gz-B.z)}
+function fMapExtra(g,X,Z){if(!UNI.on||!UNI.act)return;g.save();g.font='bold 9px "Space Mono", monospace';g.textAlign='center';g.textBaseline='middle';
+  const SH={hub:'ATRIUM',eth:'GLITCH',tez:'ARCHIVE',sol:'VAULT'};
+  for(const q of UNI_KEYS){const V=UNI.W[q];if(!V||!V.tb)continue;const b=V.tb;const [x,z]=fToAct(q,(b.x0+b.x1)/2,(b.z0+b.z1)/2);const px=X(x),pz=Z(z);
+    if(q!==UNI.act&&px>8&&px<142&&pz>8&&pz<142){g.fillStyle='rgba(0,0,0,.7)';const w=g.measureText(SH[q]).width+6;g.fillRect(px-w/2,pz-6,w,12);g.fillStyle='#FFD400';g.fillText(SH[q],px,pz)}
+    for(const pd of (V.pads||[])){const [x2,z2]=fToAct(q,pd.x,pd.z),a=X(x2),c=Z(z2);if(a<0||a>150||c<0||c>150)continue;g.fillStyle='#FFD400';g.beginPath();g.moveTo(a,c-4);g.lineTo(a+4,c);g.lineTo(a,c+4);g.lineTo(a-4,c);g.closePath();g.fill()}}
+  g.textAlign='left';g.fillStyle='rgba(0,0,0,.75)';g.fillRect(0,0,150,13);g.fillStyle='#FFD400';g.fillText(SH[UNI.act]+' WING'.replace(' WING',UNI.act==='hub'?'':' WING'),4,7);g.restore()}
+// ---- teleport pads: atrium -> each wing's middle, each wing -> atrium; short glitch transition
+const PADS={busy:0,arm:true,fx:null};
+function padFree(W,x,z,rad){return navFreeish(W,x,z,rad)}
+function navFreeish(W,x,z,rad){for(const b of W.boxes){const dx=Math.abs(x-b.cx),dz=Math.abs(z-b.cz);if(b.a){if(Math.hypot(dx,dz)<b.r+rad)return false}else if(dx<b.hx+rad&&dz<b.hz+rad)return false}return true}
+function padSpots(W){const k=W.key;if(k==='hub')return [{x:-6.6,z:11.4,to:'eth'},{x:12.6,z:-6.6,to:'tez'},{x:-12.8,z:-4.4,to:'sol'}];
+  const rooms=W.rooms.filter(r=>r.art&&r.rect);if(!rooms.length)return [];let cx=0,cz=0;for(const r of rooms){cx+=r.rect.x;cz+=r.rect.z}cx/=rooms.length;cz/=rooms.length;
+  const rs=rooms.slice().sort((a,b)=>Math.hypot(a.rect.x-cx,a.rect.z-cz)-Math.hypot(b.rect.x-cx,b.rect.z-cz));
+  for(const r of rs.slice(0,8)){const q=r.rect;for(let i=0;i<25;i++){const x=q.x+(fHash(i*5+1)-.5)*q.w*.5,z=q.z+(fHash(i*5+2)-.5)*q.d*.5;if(padFree(W,x,z,1.3))return [{x,z,to:'hub',room:r.label}]}}
+  return []}
+function padsBuild(W){const lo=!QHI,neon=gfxNeonMat(),grp=W.grp;W.pads=[];
+  const fl=new THREE.PlaneGeometry(1,1);fl.rotateX(-Math.PI/2);
+  const disc=new THREE.MeshBasicMaterial({map:texPool(),color:new THREE.Color(0xFFD400).multiplyScalar(.55),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6});
+  for(const s of padSpots(W)){const g=new THREE.Group();g.position.set(s.x,0,s.z);grp.add(g);
+    const r1=new THREE.Mesh(new THREE.RingGeometry(.78,.86,lo?32:64),neon);r1.rotation.x=-Math.PI/2;r1.position.y=.016;g.add(r1);
+    const r2=new THREE.Mesh(new THREE.RingGeometry(.5,.54,lo?24:48),neon);r2.rotation.x=-Math.PI/2;r2.position.y=.017;g.add(r2);
+    const d=new THREE.Mesh(fl,disc.clone());d.scale.set(2.2,1,2.2);d.position.y=.015;g.add(d);
+    let beam=null;if(!lo){beam=new THREE.Mesh(new THREE.CylinderGeometry(.8,.8,2.6,24,1,true),new THREE.MeshBasicMaterial({map:gfxGradTex(),color:new THREE.Color(0xFFD400).multiplyScalar(.22),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));beam.rotation.x=Math.PI;beam.position.y=1.3;g.add(beam)}
+    const name=s.to==='hub'?'LOBBY ATRIUM':GAL[s.to].name;
+    const t=fTextTex(512,128,(c,W0,H0)=>{c.fillStyle='rgba(0,0,0,.75)';c.fillRect(0,0,W0,H0);c.strokeStyle='#FFD400';c.lineWidth=5;c.strokeRect(3,3,W0-6,H0-6);c.font='700 26px "Space Mono", monospace';c.fillStyle='#FFD400';c.textAlign='center';c.fillText('TELEPORT ⟶',W0/2,40);fNeonText(c,name.toUpperCase(),W0/2,88,50)});
+    const lb=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false,toneMapped:false,fog:false}));lb.scale.set(1.9,.48,1);lb.position.y=2.45;g.add(lb);
+    W.pads.push({x:s.x,z:s.z,to:s.to,g,d,beam,ph:fHash(s.x*7|0)*6})}}
+function padFx(){if(PADS.fx)return PADS.fx;const st=document.createElement('style');st.textContent=`#tpfx{position:fixed;inset:0;z-index:60;pointer-events:none;opacity:0;background:repeating-linear-gradient(0deg,#000 0 3px,#ffd40022 3px 5px),#000;mix-blend-mode:normal}
+#tpfx.go{animation:tpg .62s steps(8) forwards}#tpfx i{position:absolute;left:0;right:0;height:9%;background:#FFD400;opacity:.85;mix-blend-mode:difference}
+@keyframes tpg{0%{opacity:0;transform:none}15%{opacity:.85;transform:translateX(-8px)}30%{opacity:1;transform:translateX(10px) skewX(8deg)}55%{opacity:1;transform:none;filter:hue-rotate(90deg)}75%{opacity:.7;transform:translateX(-5px)}100%{opacity:0;transform:none}}`;document.head.appendChild(st);
+  const el=document.createElement('div');el.id='tpfx';for(let i=0;i<4;i++){const b=document.createElement('i');b.style.top=(10+i*22)+'%';el.appendChild(b)}document.body.appendChild(el);return PADS.fx=el}
+function padGo(pd){if(PADS.busy)return;PADS.busy=1;PADS.arm=false;const el=padFx();el.classList.remove('go');void el.offsetWidth;el.classList.add('go');try{gfxPulse(1)}catch(_){}try{if(typeof sndBlip==='function')sndBlip()}catch(_){}
+  setTimeout(()=>{try{const to=pd.to;if(!UNI.W[to])uniBuildWing(to);const V=UNI.W[to];if(!V.pads)padsBuild(V);const back=to==='hub'?V.pads.find(p=>p.to===world.key)||V.pads[0]:V.pads[0];
+      uniActivate(to,false);if(back){placeAt(back.x,back.z,P.yaw)}else{P.x=V.spawn.x;P.z=V.spawn.z}P.vx=P.vz=0;toast(to==='hub'?'LOBBY ATRIUM':GAL[to].name.toUpperCase())}catch(e){console.warn('pad',e)}PADS.busy=0},230)}
+function padsTick(dt){if(!world||!UNI.on)return;for(const q of UNI_KEYS){const V=UNI.W[q];if(V&&!V.pads&&V.grp)padsBuild(V)}
+  const W=world;if(!W.pads)return;const t=performance.now()/1000;let near=1e9,hit=null;
+  for(const pd of W.pads){const s=1+.08*Math.sin(t*3+pd.ph);pd.d.scale.set(2.2*s,1,2.2*s);if(pd.beam)pd.beam.material.opacity=.7+.3*Math.sin(t*4+pd.ph);
+    const d=Math.hypot(P.x-pd.x,P.z-pd.z);if(d<near){near=d;hit=pd}}
+  if(TOUR.on)PADS.arm=false;else if(near>1.5)PADS.arm=true;
+  if(PADS.arm&&hit&&near<.72&&!TOUR.on&&!overlayOpen()&&!UNI.leaving&&!(PRIZE&&PRIZE.going))padGo(hit)}
+function fpTickA(dt,now){try{peekTick()}catch(e){if(!peekTick.e){peekTick.e=1;console.warn('peek',e)}}try{padsTick(dt)}catch(e){if(!padsTick.e){padsTick.e=1;console.warn('pads',e)}}}
 
 // ======================= graphics quality + post-processing (2026-12-09 graphics update) =======================
 // tiers: high = post (MSAA scene target, bloom, vignette, rare glitch pulse) + planar floor reflection + 6 picture spots
@@ -3609,6 +3679,7 @@ function drawMap(){
     if(!b.a)g.fillRect(X(b.cx-b.hx),Z(b.cz+b.hz),Math.max(1,b.hx*2*sc),Math.max(1,b.hz*2*sc));
     else{g.save();g.translate(X(b.cx),Z(b.cz));g.rotate(b.a);g.fillRect(-b.hx*sc,-b.hz*sc,b.hx*2*sc,b.hz*2*sc);g.restore()}
   }
+  try{fMapExtra(g,X,Z)}catch(e){}
   const px=75,pz=75;g.fillStyle='#FFD400';g.beginPath();g.arc(px,pz,3.4,0,7);g.fill();
   g.strokeStyle='#FFD400';g.lineWidth=2;g.beginPath();g.moveTo(px,pz);g.lineTo(px-Math.sin(P.yaw)*10,pz+Math.cos(P.yaw)*10);g.stroke();
 }
@@ -4494,7 +4565,7 @@ setInterval(()=>{const idle=world&&!overlayOpen()&&cardK<0&&$('enter').classList
 }
 window.__ttImm={wake,idle:()=>root.classList.contains('ttidle'),post:ttPost};}
 const m0=qs.get('m');if(m0&&GAL[m0])enterGallery(m0);else if(qs.get('from')==='prize')enterGallery('hub');else if(qs.has('enter'))enterGallery('hub');
-window.__tt={FEAT,THREE,GFX,GFX_TIER,gfxSet,gfxPulse,gfxRender,PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
+window.__tt={FEAT,PEEK,PADS,mktLinks,THREE,GFX,GFX_TIER,gfxSet,gfxPulse,gfxRender,PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
 </script>
 </body>
 </html>
