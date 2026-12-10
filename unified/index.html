@@ -324,6 +324,47 @@ let PR_MAX=gfxPR(GFX.tier),PR_CUR=PR_MAX;
 renderer.setPixelRatio(PR_CUR);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 const SCENE0=new THREE.Scene();let scene=SCENE0;
+// ======================= Batch D: Mr. Toasty tour guide (skull-headed toaster, speech bubbles) + live visitor names / cap / glitch =======================
+const GUIDE={m:null,on:qs.get('guide')!=='off',x:0,z:0,yaw:0,ph:0,lastP:null,lastAt:null,lastPh:'',bub:null,bt:0,qi:0,legs:[]};
+const GUIDE_Q=['Follow me, art lover ⚡','This way! Mind the crumbs 🍞','Stay glitchy, it gets better 💀','Keep up, I am a very fast toaster','Next one is a banger','Toast first, questions later'];
+function guideBuild(){const lo=!QHI,g=new THREE.Group();const t=toasterMesh(lo);t.scale.setScalar(1.45);t.position.y=.42;g.add(t);
+  const sk=buildSkull('chrome',lo);sk.scale.setScalar(.2);sk.position.set(0,1.02,0);g.add(sk);g.userData.sk=sk;
+  const lm=new THREE.MeshStandardMaterial({color:0x222222,metalness:.8,roughness:.3});for(const sx of [-1,1]){const l=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.42,8),lm);l.position.set(sx*.18,.21,0);g.add(l);GUIDE.legs.push(l);
+    const f=new THREE.Mesh(new THREE.BoxGeometry(.1,.04,.16),gfxNeonMat());f.position.set(sx*.18,.02,.03);g.add(f);GUIDE.legs.push(f)}
+  g.scale.setScalar(1.35);g.visible=false;g.traverse(o=>{o.frustumCulled=false});scene.add(g);GUIDE.m=g;return g}
+function guideBubble(){if(GUIDE.bub)return GUIDE.bub;const st=document.createElement('style');st.textContent=`#gbub{position:fixed;z-index:22;max-width:min(280px,60vw);background:#FFD400;color:#000;font:700 13px/1.3 "Space Mono",monospace;padding:8px 11px;border:2px solid #000;box-shadow:3px 3px 0 #000,-2px 0 #ff2bd6,2px 0 #19f2f2;pointer-events:none;transform:translate(-50%,-100%);opacity:0;transition:opacity .2s}#gbub.on{opacity:1}#gbub:after{content:"";position:absolute;left:50%;bottom:-10px;margin-left:-8px;border:8px solid transparent;border-top-color:#FFD400;border-bottom:0}#gbub b{display:block;font-size:10px;letter-spacing:.2em}body.photo #gbub{visibility:hidden}`;document.head.appendChild(st);
+  const e=document.createElement('div');e.id='gbub';document.body.appendChild(e);GUIDE.bub=e;return e}
+function guideSay(txt){const b=guideBubble();b.innerHTML='<b>MR. TOASTY</b>'+esc(txt);b.classList.add('on');GUIDE.bt=4.8;GUIDE.said=txt}
+const _gv=new THREE.Vector3();
+function guideTick(dt){if(!GUIDE.on)return;const on=TOUR.on&&world&&!UNI.leaving&&!(PRIZE&&PRIZE.going);if(!on){if(GUIDE.m)GUIDE.m.visible=false;if(GUIDE.bub)GUIDE.bub.classList.remove('on');GUIDE.lastP=null;GUIDE.lastPh='';return}
+  const g=GUIDE.m||guideBuild();if(g.parent!==scene)scene.add(g);const W=world,fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),rx=-fz,rz=fx,p=TOUR.p;let tx,tz,face=null;
+  if(TOUR.at&&p){tx=p.pos.x+p.nrm.x*1.05+(-p.nrm.z)*1.15;tz=p.pos.z+p.nrm.z*1.05+p.nrm.x*1.15;face=Math.atan2(P.x-tx,P.z-tz)}
+  else{tx=P.x+fx*3.2+rx*.8;tz=P.z+fz*3.2+rz*.8;if(!navFreeish(W,tx,tz,.3)){tx=P.x+fx*1.3;tz=P.z+fz*1.3}}
+  if(!g.visible||Math.hypot(g.position.x-tx,g.position.z-tz)>9){GUIDE.x=tx;GUIDE.z=tz;g.visible=true}
+  const bd=(GUIDE.x-P.x)*fx+(GUIDE.z-P.z)*fz,gd=Math.hypot(tx-GUIDE.x,tz-GUIDE.z);if(face===null&&(bd<1.2||gd>3.5)){GUIDE.x=tx;GUIDE.z=tz}
+  const k=Math.min(1,dt*3.2),ox=GUIDE.x,oz=GUIDE.z;GUIDE.x+=(tx-GUIDE.x)*k;GUIDE.z+=(tz-GUIDE.z)*k;const sp=Math.hypot(GUIDE.x-ox,GUIDE.z-oz)/Math.max(dt,1e-3);
+  const want=face!==null?face:(sp>.15?Math.atan2(GUIDE.x-ox,GUIDE.z-oz):Math.atan2(P.x-GUIDE.x,P.z-GUIDE.z));let dy=want-GUIDE.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));GUIDE.yaw+=dy*Math.min(1,dt*5);
+  GUIDE.ph+=dt*(2+Math.min(6,sp*3));g.position.set(GUIDE.x,Math.abs(Math.sin(GUIDE.ph))*.06*Math.min(1,sp),GUIDE.z);g.rotation.y=GUIDE.yaw;
+  GUIDE.legs.forEach((l,i)=>{const s=(i<2?-1:1)*Math.sin(GUIDE.ph)*.12*Math.min(1,sp);l.position.z=(i%2?.03:0)+s});if(g.userData.sk)g.userData.sk.rotation.y=Math.sin(performance.now()/700)*.35;
+  // lines: a new stop, arriving at a stop, switching wings
+  if(p&&p!==GUIDE.lastP){GUIDE.lastP=p;const it=W.items[p.k];guideSay(GUIDE.qi++===0?`Hi, I'm Mr. Toasty! First stop: “${it[0]}”`:`${GUIDE_Q[GUIDE.qi%GUIDE_Q.length]} · next: “${it[0]}”`);GUIDE.lastAt=false}
+  if(p&&TOUR.at&&!GUIDE.lastAt){GUIDE.lastAt=true;const it=W.items[p.k],ar=artistOf(W.key,it);guideSay(it[9]?`“${it[0]}”. One of mine! 💀`:`“${it[0]}”${ar?' by '+ar:''}. Tap VIEW for the full card`)}
+  if(TOUR.ph!==GUIDE.lastPh){if(TOUR.ph==='xfer')guideSay('Hold on to your crumbs: next wing!');GUIDE.lastPh=TOUR.ph}
+  const b=GUIDE.bub;if(b){GUIDE.bt-=dt;if(GUIDE.bt<=0)b.classList.remove('on');else{_gv.set(GUIDE.x,1.85,GUIDE.z).project(camera);if(_gv.z<1&&Math.abs(_gv.x)<1.1&&Math.abs(_gv.y)<1.1){b.style.left=Math.max(90,Math.min(innerWidth-90,(_gv.x*.5+.5)*innerWidth))+'px';let ty=Math.max(110,(-_gv.y*.5+.5)*innerHeight);const cap=document.getElementById('tourcap');if(cap&&cap.offsetParent){const r=cap.getBoundingClientRect();if(r.height)ty=Math.min(ty,r.top-14)}b.style.top=Math.max(96,ty)+'px';b.classList.add('on')}else b.classList.remove('on')}}}
+// ---- live visitors: optional short name (sanitised, max 12 chars, saved on this device), lower cap, glitchy look; still presence only, no chat
+const RTX={cap:QHI?12:6};
+function rtName(n){return typeof n==='string'?n.normalize('NFKC').replace(/<[^>]*>/g,'').replace(/[^A-Za-z0-9 _.\-]/g,'').replace(/\s+/g,' ').trim().slice(0,12):''}
+function rtMyName(){try{return rtName(localStorage.getItem('tt3d.vname')||'')||undefined}catch(e){return undefined}}
+function rtNameTex(n){return fTextTex(256,64,(c,W0,H0)=>{c.fillStyle='rgba(0,0,0,.7)';c.fillRect(0,8,W0,48);c.font='700 30px "Space Mono", monospace';c.textAlign='center';c.fillStyle='#ff2bd6';c.fillText(n,W0/2-2,42);c.fillStyle='#19f2f2';c.fillText(n,W0/2+2,42);c.fillStyle='#FFD400';c.fillText(n,W0/2,42)})}
+function rtxTick(dt){if(!RT||!RT.g)return;for(const g of RT.g.values()){if(!g.m)continue;
+    if(g.n!==g.nl){g.nl=g.n;if(g.ns){g.m.remove(g.ns);g.ns.material.map.dispose();g.ns.material.dispose();g.ns=null}if(g.n){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:rtNameTex(g.n),transparent:true,depthWrite:false,toneMapped:false,fog:false}));s.scale.set(1.1,.28,1);s.position.y=.62;g.m.add(s);g.ns=s}}
+    const r=Math.random();g.m.scale.set(r<.04?1.35:1,r>.97?.7:1,1);if(g.ns)g.ns.material.opacity=r<.05?.3:1}}
+function rtxUI(){if(RTX.ui)return;const mb=document.querySelector('#menu .btns');if(!mb)return;RTX.ui=1;const b=document.createElement('button');b.id='mName';const lab=()=>{const n=rtMyName();b.textContent='👤 Visitor name: '+(n||'none')};lab();
+  b.title='Optional short name other visitors see above your toaster ghost (12 characters max, letters and numbers). Presence only, no chat';
+  b.addEventListener('click',e=>{e.stopPropagation();let v=null;try{v=prompt('Name other visitors see above your ghost (optional, 12 characters max). Leave empty for none.',rtMyName()||'')}catch(_){}if(v===null)return;const n=rtName(v);try{if(n)localStorage.setItem('tt3d.vname',n);else localStorage.removeItem('tt3d.vname')}catch(_){}lab();RT.lastSend=0});
+  const after=document.getElementById('mSky')||document.getElementById('mGfx');if(after)after.after(b);else mb.appendChild(b)}
+function fpTickD(dt){if(UNI.on&&world&&!RT.off)rtxUI();try{guideTick(dt)}catch(e){if(!guideTick.e){guideTick.e=1;console.warn('guide',e)}}try{rtxTick(dt)}catch(e){if(!rtxTick.e){rtxTick.e=1;console.warn('rtx',e)}}}
+
 // ======================= Batch C: 7 hidden toasters -> secret glitch door -> Secret Skull Vault; sky modes (NY / local / cycle) + neon storm =======================
 const TST={n:7,mask:0,chip:null,door:null,vault:null,inV:false,busy:0,arm:true};
 (()=>{try{const f=qs.get('toasters');if(f==='reset')localStorage.removeItem('tt3d.toast7');else if(f&&/^\d$/.test(f))localStorage.setItem('tt3d.toast7',String((1<<Math.min(7,+f))-1));TST.mask=(+localStorage.getItem('tt3d.toast7')||0)&127}catch(e){}})();
@@ -4416,7 +4457,7 @@ function buildRadio(W){const L=W.L;let ri=W.rooms.findIndex(r=>r.own&&r.art);if(
     prompt:t=>`<b>TOASTER RADIO</b> · ♪ ${esc(RADIO.title)} by ${esc(RADIO.by)} — ${t?'tap RADIO':'click or press E'} to switch it ${SND.radio&&!SND.radio.on?'on':'off'}`,btn:'RADIO'};
   g.traverse(o=>{if(o.isMesh)o.userData.special=1});W.specials.push(sp);W.radio={pos,ri,g,note};}
 // ---------------------------------------------------------------- live visitors: toaster ghosts over public MQTT (no account)
-const RT={ws:null,ui:0,id:Math.random().toString(36).slice(2,10),topic:'',ok:false,buf:new Uint8Array(0),pid:1,lastSend:0,lx:1e9,lz:1e9,ly:1e9,g:new Map(),pingT:0,retry:0,tmr:0,off:qs.get('rt')==='off'||qs.get('ghosts')==='off',url:''};
+const RT={ws:null,ui:0,id:Math.random().toString(36).slice(2,10),topic:'',ok:false,buf:new Uint8Array(0),pid:1,lastSend:0,lx:1e9,lz:1e9,ly:1e9,g:new Map(),pingT:0,retry:0,tmr:0,off:qs.get('live')!=='1'||qs.get('rt')==='off'||qs.get('ghosts')==='off',url:''};
 const RT_URLS=qs.get('rt')&&qs.get('rt')!=='off'?[qs.get('rt')]:['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
 const _enc=new TextEncoder(),_dec=new TextDecoder();
 const mqStr=s=>{const b=_enc.encode(s),o=new Uint8Array(b.length+2);o[0]=b.length>>8;o[1]=b.length&255;o.set(b,2);return o};
@@ -4445,8 +4486,8 @@ function rtPkt(h,p){const ty=h>>4;
 function rtMsg(o){if(!o||typeof o.i!=='string'||o.i.length>16||o.i===RT.id)return;const now=performance.now();
   if(o.b){const g=RT.g.get(o.i);if(g){if(g.m)scene.remove(g.m);RT.g.delete(o.i)}return}
   const x=+o.x,z=+o.z,y=+o.y||0;if(!isFinite(x)||!isFinite(z)||Math.abs(x)>3000||Math.abs(z)>3000)return;
-  let g=RT.g.get(o.i);if(!g){if(RT.g.size>=24)return;g={x,z,y,tx:x,tz:z,ty:y,t:now,m:null,ph:Math.random()*6};RT.g.set(o.i,g)}
-  g.tx=x;g.tz=z;g.ty=y;g.t=now}
+  let g=RT.g.get(o.i);if(!g){if(RT.g.size>=RTX.cap)return;g={x,z,y,tx:x,tz:z,ty:y,t:now,m:null,ph:Math.random()*6};RT.g.set(o.i,g)}
+  g.tx=x;g.tz=z;g.ty=y;g.t=now;g.n=rtName(o.n)}
 function ghostMesh(){const W=world;if(!W._gh){const yel=new THREE.MeshBasicMaterial({color:0xffd400,transparent:true,opacity:.42,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false}),
     dark=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.55,depthWrite:false,toneMapped:false}),glow=new THREE.SpriteMaterial({map:texGlow(),color:0xffd400,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,fog:false});
     W._gh={yel,dark,glow,body:rbox(.56,.38,.34,.08,2),slot:rbox(.17,.05,.24,.02,1),toast:rbox(.15,.17,.05,.03,1),eye:new THREE.CircleGeometry(.045,12),lev:rbox(.08,.03,.05,.01,1)}}
@@ -4459,7 +4500,7 @@ function rtTick(dt,now){
   if(!RT.ws&&!RT.tmr)rtConnect();
   if(RT.ok){if((RT.pingT-=dt)<=0){RT.pingT=20;rtSend(new Uint8Array([0xC0,0]))}
     const mv=Math.hypot(P.x-RT.lx,P.z-RT.lz)>0.04||Math.abs(P.yaw-RT.ly)>0.04,iv=mv?200:2500;
-    if(now-RT.lastSend>=iv&&!document.hidden){RT.lastSend=now;RT.lx=P.x;RT.lz=P.z;RT.ly=P.yaw;rtPub({i:RT.id,x:+P.x.toFixed(2),z:+P.z.toFixed(2),y:+P.yaw.toFixed(2),r:SECRET.inside?-2:roomAt(P.x,P.z)})}}
+    if(now-RT.lastSend>=iv&&!document.hidden){RT.lastSend=now;RT.lx=P.x;RT.lz=P.z;RT.ly=P.yaw;rtPub({i:RT.id,x:+P.x.toFixed(2),z:+P.z.toFixed(2),y:+P.yaw.toFixed(2),r:SECRET.inside?-2:roomAt(P.x,P.z),n:rtMyName()})}}
   let n=0;for(const [id,g] of RT.g){if(now-g.t>8000){if(g.m)scene.remove(g.m);RT.g.delete(id);continue}n++;
     if(!g.m)g.m=ghostMesh();const k=Math.min(1,dt*6);g.x+=(g.tx-g.x)*k;g.z+=(g.tz-g.z)*k;let dy=g.ty-g.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));g.y+=dy*k;g.ph+=dt*2.2;
     g.m.position.set(g.x,1.25+Math.sin(g.ph)*.08,g.z);g.m.rotation.y=g.y;g.m.visible=Math.hypot(g.x-P.x,g.z-P.z)<45;
@@ -4794,7 +4835,7 @@ setInterval(()=>{const idle=world&&!overlayOpen()&&cardK<0&&$('enter').classList
 }
 window.__ttImm={wake,idle:()=>root.classList.contains('ttidle'),post:ttPost};}
 const m0=qs.get('m');if(m0&&GAL[m0])enterGallery(m0);else if(qs.get('from')==='prize')enterGallery('hub');else if(qs.has('enter'))enterGallery('hub');
-window.__tt={FEAT,PEEK,PADS,mktLinks,THREE,PHOTO,FAU,photoSet,photoApply,TST,SKY,skyMode,vaultGo,tstCount,GFX,GFX_TIER,gfxSet,gfxPulse,gfxRender,PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
+window.__tt={FEAT,PEEK,PADS,mktLinks,THREE,PHOTO,FAU,photoSet,photoApply,TST,SKY,skyMode,vaultGo,tstCount,GUIDE,RT,rtMsg,RTX,GFX,GFX_TIER,gfxSet,gfxPulse,gfxRender,PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
 </script>
 </body>
 </html>
