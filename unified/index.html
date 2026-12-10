@@ -324,6 +324,91 @@ let PR_MAX=gfxPR(GFX.tier),PR_CUR=PR_MAX;
 renderer.setPixelRatio(PR_CUR);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 const SCENE0=new THREE.Scene();let scene=SCENE0;
+// ======================= Batch B: photo mode (filters, PNG, Twitter share) + spatial audio (ambient synth, positional hums, volume) =======================
+const PHOTO={on:false,f:'none',el:null,btn:null,busy:false};
+const PH_F=[['none','Clean'],['scan','Scanlines'],['rgb','RGB split'],['vhs','VHS'],['mono','Mono-yellow']];
+function photoInit(){if(PHOTO.el)return;const st=document.createElement('style');st.textContent=`
+#bPhoto .ic{font-size:13px}body.touch #bPhoto{position:fixed;right:12px;z-index:21;min-width:44px}
+body.photo #hud,body.photo #peek,body.photo #bPhoto,body.photo #joy,body.photo #tview,body.photo #ghostct{visibility:hidden!important}
+#phbar{position:fixed;left:50%;bottom:calc(14px + var(--sai-b,0px));transform:translateX(-50%);z-index:40;display:none;gap:6px;flex-wrap:wrap;justify-content:center;width:min(720px,calc(100vw - 20px));font-family:"Space Mono",monospace}
+body.photo #phbar{display:flex}#phbar button{background:#000c;color:#FFD400;border:1.5px solid #FFD400;font:700 12px "Space Mono",monospace;padding:8px 10px;letter-spacing:.05em;cursor:pointer;min-height:36px}#phbar button.on,#phbar button.pri{background:#FFD400;color:#000}
+#phbar .sep{flex-basis:100%;height:0}#phtag{position:fixed;left:14px;top:12px;z-index:40;display:none;font:700 12px "Space Mono",monospace;color:#FFD400;background:#000a;padding:4px 8px;letter-spacing:.2em}body.photo #phtag{display:block}
+#phov{position:fixed;inset:0;z-index:12;pointer-events:none;display:none}body.photo #phov{display:block}
+#phov.scan,#phov.vhs{background:repeating-linear-gradient(0deg,#0008 0 1px,transparent 1px 3px)}#phov.vhs{box-shadow:inset 0 0 120px #000c}
+canvas.ph-rgb{filter:url(#phRGB)}canvas.ph-vhs{filter:url(#phRGB) saturate(.75) contrast(1.1) blur(.4px)}canvas.ph-mono{filter:url(#phMono)}`;document.head.appendChild(st);
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('width','0');svg.setAttribute('height','0');svg.style.position='absolute';
+  svg.innerHTML=`<filter id="phRGB" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="r"/><feOffset in="r" dx="-4" result="r2"/><feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="g"/><feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="b"/><feOffset in="b" dx="4" result="b2"/><feBlend in="r2" in2="g" mode="screen" result="rg"/><feBlend in="rg" in2="b2" mode="screen"/></filter>
+  <filter id="phMono" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".3 .59 .11 0 0 .25 .5 .09 0 0 0 0 0 0 0 0 0 0 1 0"/><feComponentTransfer><feFuncR type="gamma" exponent=".8" amplitude="1.25"/><feFuncG type="gamma" exponent=".8" amplitude="1.25"/></feComponentTransfer></filter>`;document.body.appendChild(svg);
+  const ov=document.createElement('div');ov.id='phov';document.body.appendChild(ov);const tag=document.createElement('div');tag.id='phtag';tag.textContent='◉ PHOTO MODE';document.body.appendChild(tag);
+  const bar=document.createElement('div');bar.id='phbar';bar.innerHTML=PH_F.map(([k,l])=>`<button data-f="${k}">${l}</button>`).join('')+`<span class="sep"></span><button class="pri" id="phSave">⤓ Save PNG</button><button id="phTw">Share on Twitter</button><button id="phX">✕ Close</button>`;document.body.appendChild(bar);
+  bar.addEventListener('pointerdown',e=>e.stopPropagation());bar.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;if(b.dataset.f)photoFilter(b.dataset.f);else if(b.id==='phSave')photoSave();else if(b.id==='phTw')photoTweet();else if(b.id==='phX')photoSet(false)});
+  PHOTO.el=bar;photoFilter(LS.get('phf','none'));
+  const top=document.querySelector('#hud .top'),bm=document.getElementById('bMap');const btn=document.createElement('button');btn.id='bPhoto';btn.title='Photo mode: hide the HUD, add a filter, save a PNG or share on Twitter (P)';btn.setAttribute('aria-label','Photo mode');btn.innerHTML='<span class="ic">📷</span><span class="lb"> Photo</span>';
+  if(bm&&bm.parentNode===top)bm.after(btn);else document.getElementById('hud').appendChild(btn);btn.addEventListener('click',e=>{e.stopPropagation();photoSet(!PHOTO.on)});PHOTO.btn=btn;
+  if(touchMode)document.body.appendChild(btn);photoPlace()}
+function photoPlace(){const b=PHOTO.btn;if(!b)return;if(touchMode){if(b.parentNode!==document.body)document.body.appendChild(b);const r=document.getElementById('roomnav');const q=r&&r.getBoundingClientRect();if(q&&q.height){b.style.top=(q.bottom+8)+'px';b.style.left='12px';b.style.right='auto';b.style.height='44px';b.style.width='44px'}b.querySelector('.lb').style.display='none'}
+  else{const top=document.querySelector('#hud .top'),bm=document.getElementById('bMap');if(b.parentNode!==top&&bm)bm.after(b);b.style.top=b.style.height='';b.querySelector('.lb').style.display=''}}
+function photoFilter(f){PHOTO.f=f;LS.set('phf',f);const cv=renderer.domElement;cv.classList.remove('ph-rgb','ph-vhs','ph-mono');const ov=document.getElementById('phov');ov.className='';
+  if(PHOTO.on){if(f==='rgb'||f==='vhs'||f==='mono')cv.classList.add('ph-'+f);if(f==='scan'||f==='vhs')ov.className=f}
+  for(const b of PHOTO.el.querySelectorAll('button[data-f]'))b.classList.toggle('on',b.dataset.f===f)}
+function photoSet(on){photoInit();if(on&&(TOUR.on||(PRIZE&&PRIZE.going)||!world))return;PHOTO.on=on;document.body.classList.toggle('photo',on);photoFilter(PHOTO.f);
+  if(on){try{if(document.pointerLockElement)document.exitPointerLock()}catch(_){}try{gfxCalm&&(GFX.calm=1)}catch(_){}toast('PHOTO MODE · drag to frame the shot')}}
+function photoGrab(){return new Promise(res=>requestAnimationFrame(()=>{try{const s=renderer.domElement,w=s.width,h=s.height,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(s,0,0);res(c)}catch(e){res(null)}}))}
+function photoApply(c,f){const g=c.getContext('2d'),w=c.width,h=c.height;if(f!=='none'){const im=g.getImageData(0,0,w,h),d=im.data,o=new Uint8ClampedArray(d),sh=Math.max(2,Math.round(w/320));
+    for(let y=0;y<h;y++){const jit=f==='vhs'&&((y>>3)*2654435761>>>0)%97<3?Math.round((fHash(y)-.5)*w*.02):0,dark=(f==='scan'||f==='vhs')&&y%3===0?.55:1;
+      for(let x=0;x<w;x++){const i=(y*w+x)*4;let r,gg,b;
+        if(f==='rgb'||f==='vhs'){const xr=Math.min(w-1,Math.max(0,x+jit-sh)),xb=Math.min(w-1,Math.max(0,x+jit+sh)),xg=Math.min(w-1,Math.max(0,x+jit));r=o[(y*w+xr)*4];gg=o[(y*w+xg)*4+1];b=o[(y*w+xb)*4+2]}else{r=o[i];gg=o[i+1];b=o[i+2]}
+        if(f==='vhs'){const l=(r+gg+b)/3;r=l+(r-l)*.75;gg=l+(gg-l)*.75;b=l+(b-l)*.75;const n=(Math.random()-.5)*26;r+=n;gg+=n;b+=n}
+        if(f==='mono'){const l=Math.pow((.3*r+.59*gg+.11*b)/255,.8)*1.25;r=255*l;gg=212*l;b=0}
+        d[i]=r*dark;d[i+1]=gg*dark;d[i+2]=b*dark;d[i+3]=255}}
+    g.putImageData(im,0,0)}
+  if(f==='vhs'){g.font=`700 ${Math.round(h*.045)}px "Space Mono", monospace`;g.fillStyle='#fff';g.shadowColor='#000';g.shadowBlur=4;g.fillText('PLAY ▶',w*.04,h*.09);const t=new Date();g.fillText(`${t.toLocaleDateString('en-US')}  ${t.toLocaleTimeString('en-US',{hour12:false})}`,w*.04,h*.95);g.shadowBlur=0}
+  const fs=Math.max(12,Math.round(h*.026)),pad=fs*.7,txt='THE TOASTER ART GALLERY · THERAPY TOASTER';g.font=`700 ${fs}px "Space Mono", monospace`;const tw=g.measureText(txt).width;
+  g.fillStyle='rgba(0,0,0,.75)';g.fillRect(w-tw-pad*3,h-fs-pad*2.2,tw+pad*2,fs+pad*1.4);g.fillStyle='#FFD400';g.fillText(txt,w-tw-pad*2,h-pad*1.5);return c}
+async function photoSave(){if(PHOTO.busy)return;PHOTO.busy=true;try{const c=await photoGrab();if(!c){photoMsg('Could not capture this frame');return}photoApply(c,PHOTO.f);
+    const name=`toaster-gallery-${(world&&world.key)||'x'}-${Date.now().toString(36)}.png`;
+    await new Promise(r=>c.toBlob(b=>{if(b){const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);FEAT.lastPhoto={name,w:c.width,h:c.height,size:b.size}}r()},'image/png'));photoMsg('SAVED · '+name)}finally{PHOTO.busy=false}}
+function photoMsg(m){const t=document.getElementById('phtag');if(!t)return;t.textContent=m;clearTimeout(photoMsg.t);photoMsg.t=setTimeout(()=>{t.textContent='◉ PHOTO MODE'},2600)}
+function photoURL(){return location.origin+location.pathname}
+function photoTweet(){const W=world,where=W?(W.key==='hub'?'the lobby atrium':GAL[W.key].name):'the gallery';const txt=`Walking through ${where} in Mr. Toasty's 3D Toaster Art Gallery 🍞💀⚡`;
+  const u=`https://twitter.com/intent/tweet?text=${encodeURIComponent(txt)}&url=${encodeURIComponent(photoURL())}`;FEAT.lastTweet=u;try{window.open(u,'_blank','noopener')}catch(_){}}
+addEventListener('keydown',e=>{if(e.repeat||!world||!UNI.on)return;if(e.code==='KeyP'&&!(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))){photoSet(!PHOTO.on)}else if(e.code==='Escape'&&PHOTO.on){photoSet(false)}},true);
+// ---- spatial audio: ambient synth pad + positional hums / crackles near animated pieces + volume. Everything rides on SND.ac (created on the first gesture) and its master gain, so mute, the hidden tab and the Prize handoff suspend all of it.
+const FAU={vol:(()=>{try{const v=localStorage.getItem('tt3d.vol');return v===null||isNaN(+v)?.8:Math.max(0,Math.min(1,+v))}catch(e){return .8}})(),bus:null,pad:null,hums:[],t:0,nx:0,ci:0};
+function fauInit(){const ac=SND.ac;if(!ac||FAU.bus)return;const lo=!QHI;FAU.bus=ac.createGain();FAU.bus.gain.value=1;FAU.bus.connect(SND.master);
+  // pad: detuned triangles -> slow lowpass sweep; chord changes every ~9 s
+  const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=600;lp.Q.value=2;const pg=ac.createGain();pg.gain.value=0;lp.connect(pg);pg.connect(FAU.bus);
+  const lfo=ac.createOscillator();lfo.frequency.value=.07;const lg=ac.createGain();lg.gain.value=380;lfo.connect(lg);lg.connect(lp.frequency);lfo.start();
+  const n=lo?2:4,osc=[];for(let i=0;i<n;i++){const o=ac.createOscillator();o.type=i%2?'sawtooth':'triangle';o.detune.value=(i-n/2)*7;const g=ac.createGain();g.gain.value=i%2?.25:.6;o.connect(g);g.connect(lp);o.start();osc.push(o)}
+  FAU.pad={lp,pg,osc};
+  const hn=lo?2:4;for(let i=0;i<hn;i++){const pan=ac.createPanner();pan.panningModel=lo||isTouch?'equalpower':'HRTF';pan.distanceModel='inverse';pan.refDistance=1.6;pan.rolloffFactor=2.2;pan.maxDistance=30;
+    const g=ac.createGain();g.gain.value=0;pan.connect(g);g.connect(FAU.bus);const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=110;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=340;bp.Q.value=4;const og=ac.createGain();og.gain.value=.05;o.connect(bp);bp.connect(og);og.connect(pan);o.start();
+    const am=ac.createOscillator();am.frequency.value=.3+i*.13;const amg=ac.createGain();amg.gain.value=.02;am.connect(amg);amg.connect(og.gain);am.start();
+    FAU.hums.push({pan,g,o,bp,p:null,cr:0})}}
+const FAU_CH=[[45,52,57,64],[41,48,53,60],[43,50,55,62],[40,47,52,59]];
+function fauSetPos(pn,x,y,z){if(pn.positionX){pn.positionX.value=x;pn.positionY.value=y;pn.positionZ.value=z}else pn.setPosition(x,y,z)}
+function fauCrackle(h,t){const ac=SND.ac;const s=ac.createBufferSource();s.buffer=SND.noise;const hp=ac.createBiquadFilter();hp.type='bandpass';hp.frequency.value=2500+Math.random()*3000;hp.Q.value=1.5;const e=ac.createGain();const v=.12+Math.random()*.18;
+  e.gain.setValueAtTime(0,t);for(let k=0;k<3+Math.random()*4;k++){const tk=t+k*(.012+Math.random()*.03);e.gain.setValueAtTime(v*Math.random(),tk);e.gain.setValueAtTime(0,tk+.006)}s.connect(hp);hp.connect(e);e.connect(h.pan);s.start(t,Math.random()*1.5,.25)}
+function fauTick(dt){const ac=SND.ac;if(!ac||!SND.master)return;if(!FAU.bus)fauInit();if(!FAU.bus)return;const t=ac.currentTime,W=world;
+  if(ac.state!=='running'||!W)return;const quiet=(cardK>=0||PHOTO.on)?.35:1;
+  // pad chord
+  if(t>=FAU.nx){FAU.nx=t+9;const ch=FAU_CH[FAU.ci++%4],mf=n=>440*Math.pow(2,(n-69)/12);FAU.pad.osc.forEach((o,i)=>o.frequency.setTargetAtTime(mf(ch[i%4])*(i>=2?.5:1),t,1.6))}
+  FAU.pad.pg.gain.setTargetAtTime((W.key==='hub'?.03:.018)*quiet*(SECRET.inside?.3:1),t,1.2);
+  const nowW=performance.now();if(nowW<FAU.t&&FAU.wk===W.key)return;FAU.t=nowW+330;FAU.wk=W.key; // wall-clock throttle (the loop caps dt, so frame time would lag on slow devices)
+  // nearest animated pieces (in the active wing) get a hum voice
+  const cand=[];for(const p of W.pieces){const it=W.items[p.k];if(!it||!it[11]||p.d2===undefined||p.d2>12*12)continue;cand.push(p)}cand.sort((a,b)=>a.d2-b.d2);
+  FAU.hums.forEach((h,i)=>{const p=cand[i];if(!p){h.g.gain.setTargetAtTime(0,t,.5);h.p=null;return}
+    if(h.p!==p){h.p=p;const hz=55*(1+((p.k*37)%5)/4);h.o.frequency.setTargetAtTime(hz,t,.3);h.bp.frequency.setTargetAtTime(hz*3,t,.3)}
+    fauSetPos(h.pan,p.pos.x+p.nrm.x*.3,p.pos.y,p.pos.z+p.nrm.z*.3);h.g.gain.setTargetAtTime(.9*quiet,t,.4);
+    if(Math.random()<.22)fauCrackle(h,t+Math.random()*.3)})}
+function fauVol(v){FAU.vol=Math.max(0,Math.min(1,v));LS.set('vol',String(FAU.vol));const s=document.querySelectorAll('.fvol input');s.forEach(e=>{if(+e.value!==Math.round(FAU.vol*100))e.value=Math.round(FAU.vol*100)});if(FAU.vol>0&&!SND.on)sndSet(true)}
+function fauUI(){if(FAU.ui)return;FAU.ui=1;const st=document.createElement('style');st.textContent=`.fvol{display:flex;align-items:center;gap:10px;font:700 12px "Space Mono",monospace;color:#FFD400;letter-spacing:.06em;padding:6px 2px}.fvol input{flex:1;accent-color:#FFD400}`;document.head.appendChild(st);
+  const mk=()=>{const d=document.createElement('label');d.className='fvol';d.innerHTML=`<span>♪ VOLUME</span><input type="range" min="0" max="100" step="5" value="${Math.round(FAU.vol*100)}" aria-label="Volume">`;d.querySelector('input').addEventListener('input',e=>fauVol(e.target.value/100));d.addEventListener('pointerdown',e=>e.stopPropagation());d.addEventListener('click',e=>e.stopPropagation());return d};
+  const mb=document.querySelector('#menu .btns');if(mb)mb.appendChild(mk());const rb=document.querySelector('#rooms .box h3');if(rb)rb.after(mk());
+  const b=document.getElementById('bSnd');if(b)b.addEventListener('contextmenu',e=>{e.preventDefault();fauVol(FAU.vol>=.95?.25:FAU.vol+.25);toast('VOLUME '+Math.round(FAU.vol*100)+'%')})}
+addEventListener('keydown',e=>{if(!UNI.on||!world)return;if(e.key==='-'||e.key==='_'){fauVol(FAU.vol-.1);toast('VOLUME '+Math.round(FAU.vol*100)+'%')}else if(e.key==='='||e.key==='+'){fauVol(FAU.vol+.1);toast('VOLUME '+Math.round(FAU.vol*100)+'%')}});
+function fpTickB(dt){if(UNI.on&&world){photoInit();fauUI();if((FEAT.pb=(FEAT.pb||0)+dt)>1){FEAT.pb=0;photoPlace()}}try{fauTick(dt)}catch(e){if(!fauTick.e){fauTick.e=1;console.warn('audio',e)}}}
+
 // ======================= 2026-12-10 feature pack (unified test build) =======================
 const FEAT={atr:null,t:0,face:qs.has('skullface')?(+qs.get('skullface')||0.0001):0};
 const ATR_SKULL_GLB={pyrite:qs.get('skullglb_pyrite')||'',chrome:qs.get('skullglb_chrome')||''}; // swap in a real scan later: set a .glb URL here (or via the flag)
@@ -4193,7 +4278,7 @@ function sndSynthTick(){const ac=SND.ac,S=SND.radio.syn;if(!S||!SND.radio.on)ret
     {const s=ac.createBufferSource();s.buffer=SND.noise;const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=6000;const e=ac.createGain();e.gain.setValueAtTime(beat%2?.06:.03,t+.33);e.gain.exponentialRampToValueAtTime(.001,t+.38);s.connect(hp);hp.connect(e);e.connect(S.lp);s.start(t+.33,Math.random(),.06)}
     S.next+=.68;S.i++}}
 function sndTick(dt){const ac=SND.ac;if(!ac)return;const t=ac.currentTime,W=world,live=!!W&&SND.on&&!document.hidden;
-  SND.master.gain.setTargetAtTime(live?1:0,t,.25);
+  SND.master.gain.setTargetAtTime(live?FAU.vol:0,t,.25);
   const R=SND.radio;
   if(!live){if(R&&R.el&&!R.el.paused)R.el.pause();return}
   // footsteps on the walk cycle (heel strike = lowest point of the head bob)
@@ -4618,7 +4703,7 @@ setInterval(()=>{const idle=world&&!overlayOpen()&&cardK<0&&$('enter').classList
 }
 window.__ttImm={wake,idle:()=>root.classList.contains('ttidle'),post:ttPost};}
 const m0=qs.get('m');if(m0&&GAL[m0])enterGallery(m0);else if(qs.get('from')==='prize')enterGallery('hub');else if(qs.has('enter'))enterGallery('hub');
-window.__tt={FEAT,PEEK,PADS,mktLinks,THREE,GFX,GFX_TIER,gfxSet,gfxPulse,gfxRender,PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
+window.__tt={FEAT,PEEK,PADS,mktLinks,THREE,PHOTO,FAU,photoSet,photoApply,GFX,GFX_TIER,gfxSet,gfxPulse,gfxRender,PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
 </script>
 </body>
 </html>
