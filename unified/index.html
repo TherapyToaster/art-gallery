@@ -324,6 +324,97 @@ let PR_MAX=gfxPR(GFX.tier),PR_CUR=PR_MAX;
 renderer.setPixelRatio(PR_CUR);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 const SCENE0=new THREE.Scene();let scene=SCENE0;
+// ======================= Batch C: 7 hidden toasters -> secret glitch door -> Secret Skull Vault; sky modes (NY / local / cycle) + neon storm =======================
+const TST={n:7,mask:0,chip:null,door:null,vault:null,inV:false,busy:0,arm:true};
+(()=>{try{const f=qs.get('toasters');if(f==='reset')localStorage.removeItem('tt3d.toast7');else if(f&&/^\d$/.test(f))localStorage.setItem('tt3d.toast7',String((1<<Math.min(7,+f))-1));TST.mask=(+localStorage.getItem('tt3d.toast7')||0)&127}catch(e){}})();
+const tstCount=()=>{let c=0;for(let i=0;i<7;i++)if(TST.mask>>i&1)c++;return c};
+const TST_PLAN={hub:[0],eth:[1,2],tez:[3,4],sol:[5,6]};
+function toasterMesh(lo){const g=new THREE.Group();const chrome=new THREE.MeshStandardMaterial({color:0xd8d8d8,metalness:1,roughness:.18,envMap:envTex(),envMapIntensity:1.2});
+  const body=new THREE.Mesh(new THREE.BoxGeometry(.5,.32,.3,1,1,1),chrome);body.position.y=.16;g.add(body);
+  const slot=new THREE.MeshBasicMaterial({color:0x000000});for(const dz of [-.06,.06]){const s=new THREE.Mesh(new THREE.BoxGeometry(.36,.02,.045),slot);s.position.set(0,.321,dz);g.add(s)}
+  const glow=gfxNeonMat();for(const dz of [-.06,.06]){const s=new THREE.Mesh(new THREE.BoxGeometry(.34,.012,.03),glow);s.position.set(0,.33,dz);g.add(s)}
+  const lev=new THREE.Mesh(new THREE.BoxGeometry(.04,.05,.06),glow);lev.position.set(.27,.2,0);g.add(lev);
+  const band=new THREE.Mesh(new THREE.BoxGeometry(.505,.03,.305),glow);band.position.y=.06;g.add(band);
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:texPool(),color:0xFFD400,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:lo?.55:.8,fog:false}));halo.scale.set(1.3,1.3,1);halo.position.y=.18;g.add(halo);g.userData.halo=halo;
+  return g}
+function tstSpots(W,ids){if(W.key==='hub')return [{i:ids[0],x:15.4,z:-13.9}];const rs=W.rooms.filter(r=>r.art&&r.rect&&r.rect.w>5&&r.rect.d>5);if(!rs.length)return [];const out=[];
+  ids.forEach((id,j)=>{const start=Math.floor(rs.length*(j?.78:.38));for(let t=0;t<rs.length&&out.length<=j;t++){const r=rs[(start+t)%rs.length].rect;
+    for(const [sx,sz] of [[1,1],[-1,-1],[1,-1],[-1,1]]){const x=r.x+sx*(r.w/2-.85),z=r.z+sz*(r.d/2-.85);if(navFreeish(W,x,z,.6)&&!(W.pads||[]).some(p=>Math.hypot(p.x-x,p.z-z)<2.5)){out.push({i:id,x,z});break}}}});return out}
+function tstBuild(V){V.tst=[];const lo=!QHI;if(V.key==='hub'){const t=fTextTex(1024,96,(c,W0,H0)=>{c.fillStyle='rgba(0,0,0,.6)';c.fillRect(0,10,W0,76);c.font='700 30px "Space Mono", monospace';c.textAlign='center';c.fillStyle='#FFD400';c.fillText('RUMOUR: 7 TOASTERS GLOW IN THE DARK…',W0/2,58)});const h=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false,toneMapped:false,fog:false,opacity:.85}));h.scale.set(2.2,.21,1);h.position.set(6.6,2.24,-12.5);V.grp.add(h);TST.hint=h}for(const s of tstSpots(V,TST_PLAN[V.key]||[])){const m=toasterMesh(lo);m.position.set(s.x,.04,s.z);m.rotation.y=fHash(s.i*13)*6.28;V.grp.add(m);const t={...s,m,got:!!(TST.mask>>s.i&1)};m.visible=!t.got;V.tst.push(t)}}
+function tstChip(){if(TST.chip)return TST.chip;const st=document.createElement('style');st.textContent=`#tstc{position:fixed;left:12px;bottom:calc(52px + var(--sai-b,0px));z-index:21;font:700 12px "Space Mono",monospace;color:#FFD400;background:#000c;border:1.5px solid #FFD400;padding:5px 9px;letter-spacing:.12em;display:none}#tstc.on{display:block}#tstc.pop{animation:tstp .9s steps(6);transform-origin:left bottom}@keyframes tstp{0%{transform:scale(1.4);background:#FFD400;color:#000}100%{transform:none}}body.photo #tstc{visibility:hidden}`;document.head.appendChild(st);
+  const e=document.createElement('div');e.id='tstc';e.title='Hidden glowing toasters found. Find all 7…';document.body.appendChild(e);TST.chip=e;tstChipUpd();return e}
+function tstChipUpd(){const e=TST.chip;if(!e)return;const c=tstCount();e.textContent=c>=7?'🍞 7 / 7 · A GLITCH DOOR OPENED IN THE ATRIUM':`🍞 ${c} / 7 TOASTERS`;e.classList.toggle('on',c>0);
+  if(touchMode){const r=document.getElementById('roomnav'),q=r&&r.getBoundingClientRect();if(q&&q.height){e.style.top=(q.bottom+8+(document.getElementById('bPhoto')?52:0))+'px';e.style.bottom='auto'}}else{e.style.top='';e.style.bottom=''}}
+function tstGet(t){t.got=true;TST.mask|=1<<t.i;try{localStorage.setItem('tt3d.toast7',String(TST.mask))}catch(e){}tstChip();tstChipUpd();TST.chip.classList.remove('pop');void TST.chip.offsetWidth;TST.chip.classList.add('pop');
+  t.m.visible=false;try{gfxPulse(.6)}catch(_){}try{sndGlitch()}catch(_){}const c=tstCount();toast(c>=7?'ALL 7 TOASTERS FOUND · A GLITCH DOOR OPENED IN THE LOBBY ATRIUM':`TOASTER ${c} / 7 FOUND`);if(c>=7)tstDoor()}
+// secret glitch door: north wall of the atrium, left of the Glitch Chamber door (clear of the Prize door and its arrival spot)
+const VDOOR={x:-13.6,z:14.88};
+function tstDoor(){const H=UNI.W.hub;if(!H||!H.grp)return;if(TST.door){TST.door.visible=true;return}const g=new THREE.Group();g.position.set(VDOOR.x,0,VDOOR.z);g.rotation.y=Math.PI;H.grp.add(g);
+  const p=new THREE.Mesh(new THREE.PlaneGeometry(1.7,2.7),glitchMatX(3));p.position.y=1.35;g.add(p);const fr=gfxNeonMat();
+  for(const [w,h,x,y] of [[1.9,.08,0,2.74],[.08,2.74,-.91,1.37],[.08,2.74,.91,1.37]]){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,.06),fr);b.position.set(x,y,.03);g.add(b)}
+  const t=fTextTex(512,96,(c,W0,H0)=>{fNeonText(c,'SECRET · 7/7',W0/2,62,46)});const lb=new THREE.Mesh(new THREE.PlaneGeometry(1.8,.34),new THREE.MeshBasicMaterial({map:t,transparent:true,toneMapped:false,depthWrite:false}));lb.position.y=3.05;g.add(lb);TST.door=g}
+// the vault: a small pocket room built far outside the atrium (hub-local coordinates), walls are collision boxes hidden from the map
+function vaultSpot(){const H=UNI.W.hub;for(const [x,z] of [[0,-90],[90,-90],[-90,-90],[0,-140],[140,0],[-140,0]]){let ok=true;for(const q of UNI_KEYS){const V=UNI.W[q];if(!V||!V.tb||q==='hub')continue;const C=UNI.place[q],b=V.tb;
+      for(const [a,c] of [[b.x0,b.z0],[b.x1,b.z0],[b.x0,b.z1],[b.x1,b.z1],[(b.x0+b.x1)/2,(b.z0+b.z1)/2]]){const [gx,gz]=rotY(C.a,a,c);if(Math.abs(gx+C.x-x)<40&&Math.abs(gz+C.z-z)<40)ok=false}}if(ok)return {x,z}}return {x:0,z:-90}}
+function vaultBuild(){if(TST.vault)return TST.vault;const H=UNI.W.hub,o=vaultSpot(),g=new THREE.Group();g.position.set(o.x,0,o.z);H.grp.add(g);const lo=!QHI,R=4.2,HH=4.2;
+  const wm=glitchMatX(0),fm=glitchMatX(1);const fl=new THREE.Mesh(new THREE.PlaneGeometry(R*2,R*2),fm);fl.rotation.x=-Math.PI/2;g.add(fl);const ce=new THREE.Mesh(new THREE.PlaneGeometry(R*2,R*2),wm);ce.rotation.x=Math.PI/2;ce.position.y=HH;g.add(ce);
+  for(let i=0;i<4;i++){const w=new THREE.Mesh(new THREE.PlaneGeometry(R*2,HH),wm);const a=i*Math.PI/2;w.position.set(Math.sin(a)*R,HH/2,Math.cos(a)*R);w.rotation.y=a+Math.PI;g.add(w);
+    const bx={cx:o.x+Math.sin(a)*(R+.25),cz:o.z+Math.cos(a)*(R+.25),hx:i%2?.25:R+.5,hz:i%2?R+.5:.25,a:0,secret:true};bx.r=Math.hypot(bx.hx,bx.hz);H.boxes.push(bx);if(H.boxesOwn&&H.boxesOwn!==H.boxes)H.boxesOwn.push(bx)}
+  // trophy: big golden toaster + 4 skulls on pedestals
+  const tro=toasterMesh(lo);tro.scale.setScalar(2.2);tro.position.set(0,.95,0);g.add(tro);const ped=new THREE.Mesh(new THREE.CylinderGeometry(.75,.85,.9,lo?16:32),new THREE.MeshStandardMaterial({color:0x111111,roughness:.4,metalness:.6}));ped.position.y=.45;g.add(ped);
+  const rng=new THREE.Mesh(new THREE.TorusGeometry(.82,.03,8,lo?32:64),gfxNeonMat());rng.rotation.x=Math.PI/2;rng.position.y=.9;g.add(rng);
+  const tb={cx:o.x,cz:o.z,hx:.95,hz:.95,a:0,secret:true};tb.r=Math.hypot(.95,.95);H.boxes.push(tb);if(H.boxesOwn&&H.boxesOwn!==H.boxes)H.boxesOwn.push(tb);
+  const sk=[];[[-2.7,-2.7],[2.7,-2.7],[-2.7,2.7],[2.7,2.7]].forEach(([x,z],i)=>{const p=new THREE.Mesh(new THREE.CylinderGeometry(.32,.38,1.1,lo?12:24),ped.material);p.position.set(x,.55,z);g.add(p);
+    const s=buildSkull(i%2?'chrome':'pyrite',lo);s.scale.setScalar(.34);s.position.set(x,1.45,z);g.add(s);sk.push(s);const b={cx:o.x+x,cz:o.z+z,hx:.4,hz:.4,a:0,secret:true};b.r=.57;H.boxes.push(b);if(H.boxesOwn&&H.boxesOwn!==H.boxes)H.boxesOwn.push(b)});
+  const t1=fTextTex(1024,160,(c,W0,H0)=>{fNeonText(c,"MR. TOASTY'S SECRET SKULL VAULT",W0/2,96,72)});const s1=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1),new THREE.MeshBasicMaterial({map:t1,transparent:true,toneMapped:false,depthWrite:false}));s1.position.set(0,3.2,R-.05);s1.rotation.y=Math.PI;g.add(s1);
+  const t2=fTextTex(1024,128,(c,W0,H0)=>{c.font='700 44px "Space Mono", monospace';c.fillStyle='#FFD400';c.textAlign='center';c.fillText('YOU FOUND ALL 7 TOASTERS · STAY GLITCHY',W0/2,76)});const s2=new THREE.Mesh(new THREE.PlaneGeometry(6.4,.8),new THREE.MeshBasicMaterial({map:t2,transparent:true,toneMapped:false,depthWrite:false}));s2.position.set(0,2.4,R-.05);s2.rotation.y=Math.PI;g.add(s2);
+  // exit portal on the south wall
+  const ex=new THREE.Mesh(new THREE.PlaneGeometry(1.5,2.5),glitchMatX(3));ex.position.set(0,1.25,-R+.05);g.add(ex);const t3=fTextTex(512,96,(c,W0,H0)=>{fNeonText(c,'⟵ BACK TO THE ATRIUM',W0/2,62,40)});const s3=new THREE.Mesh(new THREE.PlaneGeometry(2,.38),new THREE.MeshBasicMaterial({map:t3,transparent:true,toneMapped:false,depthWrite:false}));s3.position.set(0,2.8,-R+.06);g.add(s3);
+  const pl=new THREE.PointLight(0xffd27a,lo?6:10,9,1.6);pl.position.set(0,3.4,0);g.add(pl);
+  TST.vault={g,o,R,sk,tro};return TST.vault}
+function vaultGo(inn){if(TST.busy)return;TST.busy=1;TST.arm=false;const el=padFx();el.classList.remove('go');void el.offsetWidth;el.classList.add('go');try{gfxPulse(1)}catch(_){}try{sndGlitch()}catch(_){}
+  setTimeout(()=>{try{if(UNI.act!=='hub')uniActivate('hub',false);if(inn){const V=vaultBuild();placeAt(V.o.x,V.o.z-V.R+1.3,Math.PI);TST.inV=true;toast("MR. TOASTY'S SECRET SKULL VAULT")}else{placeAt(VDOOR.x,VDOOR.z-1.8,0);TST.inV=false}P.vx=P.vz=0;P.pitch=0}catch(e){console.warn('vault',e)}TST.busy=0},230)}
+function tstTick(dt){if(!world||!UNI.on)return;for(const q of UNI_KEYS){const V=UNI.W[q];if(V&&V.grp&&!V.tst&&(q!=='hub'||V.pads))tstBuild(V)}
+  if(!TST.chip&&tstCount()>0)tstChip();if(tstCount()>=7&&!TST.door&&UNI.W.hub)tstDoor();
+  const W=world,t=performance.now()/1000;if(TST.chip&&(TST.ct=(TST.ct||0)+dt)>1){TST.ct=0;tstChipUpd()}
+  for(const s of W.tst||[]){if(s.got)continue;s.m.position.y=.04+Math.sin(t*2+s.i)*.04;s.m.rotation.y+=dt*.6;const h=s.m.userData.halo;if(h)h.material.opacity=(QHI?.8:.55)*(.75+.25*Math.sin(t*5+s.i));
+    if(Math.hypot(P.x-s.x,P.z-s.z)<1.15&&!TOUR.on)tstGet(s)}
+  if(W.key!=='hub')return;const busy=TOUR.on||overlayOpen()||UNI.leaving||(PRIZE&&PRIZE.going);
+  if(TST.vault){const V=TST.vault;for(const s of V.sk)s.rotation.y+=dt*.8;V.tro.rotation.y+=dt*.4;const inside=Math.abs(P.x-V.o.x)<V.R+1&&Math.abs(P.z-V.o.z)<V.R+1;TST.inV=inside;
+    if(inside){const d=Math.hypot(P.x-V.o.x,P.z-(V.o.z-V.R));if(d>1.6)TST.arm=true;if(TST.arm&&d<.9&&!busy)vaultGo(false)}}
+  if(TST.door&&TST.door.visible&&!TST.inV){const d=Math.hypot(P.x-VDOOR.x,P.z-VDOOR.z);if(d>1.8)TST.arm=true;if(TST.arm&&d<.85&&!busy)vaultGo(true)}}
+// ---- sky: ?sky=auto (default: the gallery's shared outdoor day/weather from exterior-fx) | ny (New York time) | local (visitor's clock) | cycle (a full day every 6 minutes) | storm (neon storm, lightning). Menu toggle saves it on this device.
+// exterior-fx installs its own window.__ttClock/__ttWx after this module code runs, so we remember those (SKY.ext) and re-assert our override once it appears.
+const SKY={mode:'auto',t0:performance.now(),storm:false,nx:0,fl:0,bolt:null,rain:null,ext:null,clk:null,wx:null};
+const SKY_MODES=['auto','ny','local','cycle','storm'],SKY_LAB={auto:'Gallery sky',ny:'New York time',local:'Your local time',cycle:'Day cycle (6 min)',storm:'Neon storm'};
+const skyNY=()=>{try{const p=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date());const g=t=>+(p.find(x=>x.type===t)||{value:0}).value;return (g('hour')%24)+g('minute')/60}catch(e){const d=new Date();return d.getHours()+d.getMinutes()/60}};
+function skyMode(m,save){if(!SKY_MODES.includes(m))m='auto';SKY.mode=m;if(save)try{localStorage.setItem('tt3d.sky',m)}catch(e){}
+  const X=SKY.ext||{};
+  if(m==='ny')SKY.clk=skyNY;
+  else if(m==='local')SKY.clk=()=>{const d=new Date();return d.getHours()+d.getMinutes()/60};
+  else if(m==='cycle'){const h0=(()=>{const d=new Date();return d.getHours()+d.getMinutes()/60})();SKY.t0=performance.now();SKY.clk=()=>(h0+(performance.now()-SKY.t0)/360000*24)%24}
+  else if(m==='storm')SKY.clk=()=>22.5;else SKY.clk=null;
+  if(SKY.clk)window.__ttClock=SKY.clk;else if(X.clk)window.__ttClock=X.clk;else delete window.__ttClock;
+  SKY.storm=m==='storm'||qs.get('storm')==='on';SKY.wx=SKY.storm?(SKY.wx&&SKY.wx.neon?SKY.wx:skyWx()):null;
+  if(SKY.wx)window.__ttWx=SKY.wx;else if(X.wx)window.__ttWx=X.wx;else delete window.__ttWx;
+  const b=document.getElementById('mSky');if(b)b.textContent='☾ Sky: '+SKY_LAB[m];
+  try{for(const q of UNI_KEYS){const V=UNI.W[q];if(V&&V.skyCv){V.todT=0}}if(world)todApply(world,true)}catch(e){}}
+function skyExt(){const c=window.__ttClock;if(c&&c!==SKY.clk&&!SKY.ext){SKY.ext={clk:c,wx:window.__ttWx!==SKY.wx?window.__ttWx:null};skyMode(SKY.mode,false)}}
+function skyWx(){const lo=!QHI;return {neon:1,v:0,dark:.55,draw(g,w,h){g.fillStyle='rgba(30,0,40,.55)';g.fillRect(0,0,w,h);
+    for(let i=0;i<(lo?3:6);i++){const x=(i*97+SKY.fl*13)%w,y=h*(.15+.12*(i%3));const cg=g.createRadialGradient(x,y,2,x,y,w*.35);cg.addColorStop(0,i%2?'rgba(255,43,214,.35)':'rgba(255,212,0,.28)');cg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=cg;g.fillRect(0,0,w,h)}
+    g.strokeStyle='rgba(180,220,255,.35)';g.lineWidth=1;g.beginPath();for(let i=0;i<(lo?40:110);i++){const x=fHash(i*3+SKY.fl)*w,y=fHash(i*7+SKY.fl*.5)*h;g.moveTo(x,y);g.lineTo(x-4,y+14)}g.stroke();
+    if(SKY.bolt){g.fillStyle=`rgba(255,250,220,${.55*SKY.bolt.a})`;g.fillRect(0,0,w,h);g.strokeStyle='#fff';g.shadowColor='#FFD400';g.shadowBlur=14;g.lineWidth=3;g.beginPath();let x=SKY.bolt.x*w,y=0;g.moveTo(x,y);while(y<h){x+=(fHash(y+SKY.bolt.x*99)-.5)*40;y+=h/9;g.lineTo(x,y)}g.stroke();g.shadowBlur=0}}}}
+function skyThunder(){const ac=SND.ac;if(!ac||ac.state!=='running'||!SND.noise)return;const t=ac.currentTime+.4+Math.random()*1.2,s=ac.createBufferSource();s.buffer=SND.noise;s.playbackRate.value=.35;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=160;const e=ac.createGain();e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(.55,t+.08);e.gain.exponentialRampToValueAtTime(.001,t+2.6);s.connect(lp);lp.connect(e);e.connect(SND.master);s.start(t,0,2.7)}
+function skyTick(dt){if(!SKY.storm||!world||!window.__ttWx)return;const W=world,wx=window.__ttWx;SKY.nx-=dt;
+  if(SKY.bolt){SKY.bolt.a-=dt*4;if(SKY.bolt.a<=0)SKY.bolt=null;wx.v++;todApply(W,true);if(SKY.bolt)W.hemi.intensity*=1+2.4*SKY.bolt.a}
+  else if(SKY.nx<=0){SKY.nx=5+Math.random()*9;SKY.bolt={x:.15+Math.random()*.7,a:1};SKY.fl++;wx.v++;try{if(QHI&&cardK<0&&!TOUR.on)gfxPulse(.35)}catch(_){}skyThunder()}
+  else if((SKY.rt=(SKY.rt||0)+dt)>(QHI?.25:.6)){SKY.rt=0;SKY.fl+=.37;wx.v++;todApply(W,true)}}
+function skyUI(){if(SKY.ui)return;const mb=document.querySelector('#menu .btns'),gb=document.getElementById('mGfx');if(!mb)return;SKY.ui=1;const b=document.createElement('button');b.id='mSky';b.title='Skylights: the gallery sky, New York time, your local time, a 6-minute day cycle, or a neon storm. Saved on this device';
+  b.textContent='☾ Sky: '+SKY_LAB[SKY.mode];b.addEventListener('click',e=>{e.stopPropagation();skyMode(SKY_MODES[(SKY_MODES.indexOf(SKY.mode)+1)%SKY_MODES.length],true);toast('SKY · '+SKY_LAB[SKY.mode].toUpperCase())});if(gb)gb.after(b);else mb.appendChild(b);
+  const tt=document.getElementById('todtag');if(tt){tt.style.cursor='pointer';tt.addEventListener('click',e=>{e.stopPropagation();b.click()})}}
+skyMode(qs.get('sky')||(()=>{try{return localStorage.getItem('tt3d.sky')}catch(e){return null}})()||'auto',false);
+function fpTickC(dt){if(UNI.on&&world)skyUI();if(!SKY.ext)skyExt();try{tstTick(dt)}catch(e){if(!tstTick.e){tstTick.e=1;console.warn('toasters',e)}}try{skyTick(dt)}catch(e){if(!skyTick.e){skyTick.e=1;console.warn('sky',e)}}}
+
 // ======================= Batch B: photo mode (filters, PNG, Twitter share) + spatial audio (ambient synth, positional hums, volume) =======================
 const PHOTO={on:false,f:'none',el:null,btn:null,busy:false};
 const PH_F=[['none','Clean'],['scan','Scanlines'],['rgb','RGB split'],['vhs','VHS'],['mono','Mono-yellow']];
@@ -4703,7 +4794,7 @@ setInterval(()=>{const idle=world&&!overlayOpen()&&cardK<0&&$('enter').classList
 }
 window.__ttImm={wake,idle:()=>root.classList.contains('ttidle'),post:ttPost};}
 const m0=qs.get('m');if(m0&&GAL[m0])enterGallery(m0);else if(qs.get('from')==='prize')enterGallery('hub');else if(qs.has('enter'))enterGallery('hub');
-window.__tt={FEAT,PEEK,PADS,mktLinks,THREE,PHOTO,FAU,photoSet,photoApply,GFX,GFX_TIER,gfxSet,gfxPulse,gfxRender,PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
+window.__tt={FEAT,PEEK,PADS,mktLinks,THREE,PHOTO,FAU,photoSet,photoApply,TST,SKY,skyMode,vaultGo,tstCount,GFX,GFX_TIER,gfxSet,gfxPulse,gfxRender,PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
 </script>
 </body>
 </html>
