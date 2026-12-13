@@ -943,7 +943,10 @@ THREE.ShaderChunk.tonemapping_fragment='#if defined( TONE_MAPPING )\n\tgl_FragCo
 const FSQ=(()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,2,0,0,2],2));
   const m=new THREE.Mesh(g);m.frustumCulled=false;const s=new THREE.Scene();s.add(m);return {m,s,c:new THREE.OrthographicCamera(-1,1,1,-1,0,1)}})();
 const GFX_VS='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
-const gfxMat=(fs,u)=>new THREE.ShaderMaterial({vertexShader:GFX_VS,fragmentShader:fs,uniforms:u,depthTest:false,depthWrite:false,toneMapped:false});
+// (2026-12-13 black boxes) any NaN / Inf pixel (degenerate normal, 0/0, atan(0,0), half-float overflow > 65504) used to be smeared by the bloom
+// mip chain into big black squares on real GPUs. Every post pass now scrubs its inputs: non-finite -> 0, colour clamped to [0,64], alpha to [0,1].
+const GFX_SAN='bool gfxBad(float x){return (floatBitsToUint(x)&0x7f800000u)==0x7f800000u;}\nvec4 gfxSan(vec4 c){if(gfxBad(c.r)||gfxBad(c.g)||gfxBad(c.b)||gfxBad(c.a))return vec4(0.,0.,0.,1.);return vec4(clamp(c.rgb,0.,64.),clamp(c.a,0.,1.));}\nvec4 gfxTx(sampler2D t,vec2 u){return gfxSan(texture(t,u));}\n';
+const gfxMat=(fs,u)=>new THREE.ShaderMaterial({vertexShader:GFX_VS,fragmentShader:GFX_SAN+fs.replace(/texture2D\(/g,'gfxTx('),uniforms:u,depthTest:false,depthWrite:false,toneMapped:false});
 const GFXS={
   pre:gfxMat(`uniform sampler2D tS;uniform vec2 uT;uniform float uThr,uNeon;varying vec2 vUv;
     vec3 tap(vec2 uv){vec4 c=texture2D(tS,uv);float n=clamp(1.-abs(c.a-.5)*4.,0.,1.),t=smoothstep(.8,.95,c.a);float l=max(c.r,max(c.g,c.b));float k=.5*uThr;
@@ -980,7 +983,7 @@ const GFX_TIER={high:{label:'High',post:true,msaa:4,fxaa:false,bloomDiv:2,lv:4,r
 Object.assign(GFX,{post:false,refl:false,rt:null,ldr:null,bl:[],rr:null,w:0,h:0,gl:0,glT:0,next:0,slow:0,neonMats:[],
   R:{tex:{value:null},mat:{value:new THREE.Matrix4()},s:{value:0},j:{value:new THREE.Vector2()}},vcam:new THREE.PerspectiveCamera(),frames:0,thr:.8,neon:.7,bloom:.9,vig:.3});
 GFX.R.tex.value=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);GFX.R.tex.value.needsUpdate=true;
-function gfxApply(){const T=GFX_TIER[GFX.tier];GFX.post=T.post&&!GFX.noPost;GFX.refl=T.refl&&!GFX.noRefl;GFX.R.s.value=GFX.refl?1:0;
+function gfxApply(){const T=GFX_TIER[GFX.tier];GFX.post=T.post&&!GFX.noPost&&GFX.capOK!==false;GFX.refl=T.refl&&!GFX.noRefl&&GFX.capOK!==false;GFX.R.s.value=GFX.refl?1:0;
     GFX.w=0;document.documentElement.dataset.gfx=GFX.tier;const b=document.getElementById('mGfx');if(b)b.textContent='✦ Graphics: '+T.label}
 function gfxNeonMat(dim){ // exact brand yellow on every tier; alpha 0.5 marks it as a bloom source for the post chain
   const m=new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false});m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.a='+(dim?'0.625':'0.5')+';')};m.customProgramCacheKey=()=>'gfxneon'+(dim?'d':'');if(dim)m.color.multiplyScalar(.85);return m}
@@ -1008,17 +1011,29 @@ function gfxReflect(scn,cam){ // planar mirror of the floor plane (y = 0), Refle
 function gfxFloor(m,key){ // floor material: + planar reflection (high tier only; strength 0 otherwise)
   const k={hub:.3,eth:.26,tez:.16,sol:.1}[key]??.16,prev=m.onBeforeCompile,pk=m.customProgramCacheKey;
   m.onBeforeCompile=(sh,r)=>{prev.call(m,sh,r);sh.uniforms.uRefl=GFX.R.tex;sh.uniforms.uRM=GFX.R.mat;sh.uniforms.uRS=GFX.R.s;sh.uniforms.uRJ=GFX.R.j;sh.uniforms.uRK={value:k};
-    sh.fragmentShader='uniform sampler2D uRefl;uniform mat4 uRM;uniform float uRS,uRK;uniform vec2 uRJ;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`if(uRS>0.){vec4 rp=uRM*vec4(vWP,1.);vec2 ru=rp.xy/rp.w;float rg=clamp(roughnessFactor,0.,1.);vec2 o=uRJ*(1.+6.*rg)+vec2(.0015*(fbm(vWP*3.1)-.5));
+    sh.fragmentShader='uniform sampler2D uRefl;uniform mat4 uRM;uniform float uRS,uRK;uniform vec2 uRJ;\nbool gfxBadR(float x){return (floatBitsToUint(x)&0x7f800000u)==0x7f800000u;}\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`if(uRS>0.){vec4 rp=uRM*vec4(vWP,1.);vec2 ru=rp.xy/rp.w;float rg=clamp(roughnessFactor,0.,1.);vec2 o=uRJ*(1.+6.*rg)+vec2(.0015*(fbm(vWP*3.1)-.5));
       vec3 rc=pow((texture2D(uRefl,ru+o).rgb+texture2D(uRefl,ru+vec2(-o.x,o.y)).rgb+texture2D(uRefl,ru+vec2(o.x,-o.y)).rgb+texture2D(uRefl,ru-o).rgb)*.25,vec3(2.2));
-      float ndv=clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);float fr=.3+.7*pow(1.-ndv,3.);
+      rc=(gfxBadR(rc.r)||gfxBadR(rc.g)||gfxBadR(rc.b))?vec3(0.):min(max(rc,0.),vec3(16.));float ndv=clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);float fr=.3+.7*pow(1.-ndv,3.);
       outgoingLight+=rc*uRS*uRK*fr*(1.-.55*rg);}
 #include <opaque_fragment>`)};
   m.customProgramCacheKey=()=>(pk?pk.call(m):'')+'|refl';return m}
 function gfxPulse(s){if(GFX.post)GFX.gl=Math.max(GFX.gl,s||.6)}
 function gfxCalm(){ // no glitch while looking at a piece, in a card / menu, or while the tour is showing a stop
   return !!(focus||overlayOpen()||(TOUR.on&&TOUR.ph!=='walk'))}
+// (black boxes) lit meshes with zero-length vertex normals (degenerate / welded tips, sphere poles after displacement) make
+// normalize(vNormal) = NaN on real GPUs (SwiftShader returns 0), i.e. NaN pixels that the bloom chain spread into black squares.
+// Every 3 s, check geometries not seen yet (new wings, statues loading in) and replace such normals with (0,1,0).
+const _gfxNC=new WeakSet();
+function gfxFixNormals(root){let fixed=0;root.traverse(o=>{const g=o.geometry;if(!g||_gfxNC.has(g))return;_gfxNC.add(g);const n=g.attributes&&g.attributes.normal;
+  if(!n||n.itemSize!==3||n.isInterleavedBufferAttribute||!n.array)return;const a=n.array;let ch=0;
+  for(let i=0;i+2<a.length;i+=3){const l=a[i]*a[i]+a[i+1]*a[i+1]+a[i+2]*a[i+2];if(!(l>1e-12)){a[i]=0;a[i+1]=1;a[i+2]=0;ch++}}
+  if(ch){n.needsUpdate=true;fixed+=ch}});if(fixed){GFX.nFixed=(GFX.nFixed||0)+fixed;console.info('gfx: fixed '+fixed+' zero normals')}return fixed}
 function gfxRender(scn,cam,dt){
   if(UNI.leaving)return;
+  {const t=performance.now();if(!GFX.nT||t-GFX.nT>3000){GFX.nT=t;try{gfxFixNormals(scn)}catch(_){}}}
+  // safe fallback: post / reflection need renderable half-float targets; without them the targets are incomplete (black) -> direct render
+  if(GFX.capOK===undefined){try{const e=renderer.extensions;GFX.capOK=!!(e.has('EXT_color_buffer_float')||e.has('EXT_color_buffer_half_float'))}catch(_){GFX.capOK=true}
+    if(!GFX.capOK){GFX.noPost=GFX.noRefl=true;gfxApply();console.info('gfx: no half-float render targets -> post off')}}
   if(!GFX.post){renderer.setRenderTarget(null);renderer.render(scn,cam);UNI.calls=renderer.info.render.calls;UNI.tris=renderer.info.render.triangles;return}
   gfxTargets();const T=GFX_TIER[GFX.tier];
   if(GFX.refl&&GFX.rr)gfxReflect(scn,cam);
@@ -4654,7 +4669,7 @@ void main(){float t=floor(uT*9.);vec3 Y=vec3(1.,.83,0.);vec3 c;
   c=uC*(.82+.08*scan);c=mix(c,Y*(.4+.6*h(vec2(floor(vU.y*40.),t))),max(burst*tear,step(.985,h(vec2(floor(vU.y*60.),t*1.7)))*.7));
   c=mix(c,vec3(0.),burst*step(.6,h(floor(vU*vec2(12.,30.))+t))*.8);}
  else { // portal swirl
-  vec2 p=vU-.5;float r=length(p)*2.,a=atan(p.y,p.x);float s=sin(a*5.+r*14.-uT*5.);c=mix(vec3(0.),Y,smoothstep(.2,.9,s)*(1.-r*.6))+Y*smoothstep(.15,0.,abs(r-.98))*1.2;if(r>1.)discard;}
+  vec2 p=vU-.5;float r=length(p)*2.,a=atan(p.y,abs(p.x)+abs(p.y)<1e-5?1.:p.x);float s=sin(a*5.+r*14.-uT*5.);c=mix(vec3(0.),Y,smoothstep(.2,.9,s)*(1.-r*.6))+Y*smoothstep(.15,0.,abs(r-.98))*1.2;if(r>1.)discard;}
  gl_FragColor=vec4(c,1.);}`;
 function glitchMatX(mode,col){return new THREE.ShaderMaterial({uniforms:{uT:GL_T,uM:{value:mode},uC:{value:new THREE.Color(col||0)}},vertexShader:GLITCH_VS,fragmentShader:GLITCH_FS,side:mode>=2?THREE.DoubleSide:THREE.FrontSide})}
 // pick an outer wall with nothing behind it, cut a walk-through gap; props keep clear because it is registered as a doorway
