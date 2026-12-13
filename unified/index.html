@@ -4940,7 +4940,7 @@ buildOutside();
 let EXT=null;try{EXT=initExterior({THREE,scene:outScene,OUT,renderer,camera,qs,isTouch,QHI,SND,nyHour,SHOT,MAXANI})}catch(e){console.warn('exterior-fx',e)}
 const extHint=()=>$('lhint').textContent=touchMode?'Tap the main entrance to walk in · swipe to look along the street':'Click the main entrance to walk in · move the mouse to look around · or press Enter';extHint();window.__extHint=extHint;
 function setDbh(){document.documentElement.style.setProperty('--dbh',($('doors').offsetHeight||90)+'px')}setDbh();addEventListener('resize',setDbh);
-setTimeout(()=>$('load').classList.add('hide'),150);setTbh();
+setTimeout(()=>$('load').classList.add('hide'),150);setTbh();try{new ResizeObserver(setTbh).observe(document.querySelector('#hud .top'))}catch(e){}
 {const TTMIN=(window.parent&&window.parent!==window)||qs.has('immersive');
 let act=performance.now(),travel=0,dx0=0,dy0=0,t0=0,told=false;const root=document.documentElement;
 if(TTMIN)root.classList.add('ttmin');
