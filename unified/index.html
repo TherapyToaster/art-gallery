@@ -2683,9 +2683,9 @@ function buildWorld(key){
   for(const lg of lblG.values()){const tx=canvasTex(512,96,(g,w,h)=>{g.fillStyle='rgba(8,8,8,.92)';g.fillRect(0,0,w,h);g.fillStyle=lg.col||'#FFD400';g.fillRect(0,0,w,5);g.fillRect(0,h-5,w,5);if(lg.col){g.fillRect(0,0,10,h);g.fillRect(w-10,0,10,h)}
       g.textAlign='center';g.textBaseline='alphabetic';g.fillStyle=lg.col||'#FFD400';fitFont(g,'400 {s}px Anton, Impact, sans-serif',lg.t1,w-40,lg.t2?56:70,26);g.fillText(lg.t1,w/2,lg.t2?50:64);
       if(lg.t2){g.fillStyle=lg.own?'#e8e0c4':'#9aa0a6';fitFont(g,'400 {s}px "Space Mono",monospace',lg.t2,w-40,20,11);g.fillText(lg.t2,w/2,80)}});
-    addIM(planeG,new THREE.MeshBasicMaterial({map:tx,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),lg.mats)}
+    addIM(planeG,new THREE.MeshBasicMaterial({map:tx,toneMapped:false,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-3}),lg.mats)}
   const isGold=c=>{const q=new THREE.Color(c),hsl={};q.getHSL(hsl);return hsl.h>.08&&hsl.h<.16&&hsl.s>.35&&hsl.l>.3&&hsl.l<.75&&c!==0xFFD400};
-  addIM(planeG,new THREE.MeshBasicMaterial({map:shadowTex(),color:0x000000,transparent:true,opacity:key==='tez'?.42:.6,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),fshadow);
+  addIM(planeG,new THREE.MeshBasicMaterial({map:shadowTex(),color:0x000000,transparent:true,opacity:key==='tez'?.42:.6,depthWrite:false,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-2}),fshadow);
   th.frames.forEach((f,i)=>{addIM(BG,isGold(f.c)?gm(f.c,.32):lm(f.c,{roughness:f.c===0xffffff?.5:.42,envMapIntensity:.35}),bars[i]);addIM(BG,lm(f.mc,{roughness:.95,envMapIntensity:.1}),mats[i])});
   addIM(BG,new THREE.MeshBasicMaterial({color:th.plaque[2]}),plaq);
   addIM(hG,th.lamp==='brass'?gm(0xc9a24a):lm(0x161616,{roughness:.35,metalness:.6}),heads);
@@ -4278,12 +4278,13 @@ function buildOutside(){
     dI.onload=()=>{dOk=true;drawLeaf()};dI.src=doorImg[k];drawLeaf();
     // two hinged leaves (open outward into the recess as you walk in) instead of one flat plane with a painted seam
     const leafMat=new THREE.MeshBasicMaterial({map:lt,fog:false}),LW=1.7;grp.leaves=[];
+    const leafBack=new THREE.MeshBasicMaterial({map:canvasTex(170,250,(g,w,h)=>{g.fillStyle='#0b0a09';g.fillRect(0,0,w,h);g.strokeStyle='#FFD400';g.lineWidth=4;g.strokeRect(10,10,w-20,h-20);g.lineWidth=1.5;g.strokeRect(22,22,w-44,h-44);g.fillStyle='#FFD400';g.fillRect(18,h*.5-5,w-36,10);g.fillStyle='#2a2620';g.fillRect(30,40,w-60,h*.5-60);g.fillRect(30,h*.5+20,w-60,h*.5-60)}),side:THREE.BackSide,fog:false});
     for(const s of [-1,1]){const lg2=new THREE.PlaneGeometry(LW,OH),uv=lg2.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,s<0?uv.getX(i)*.5:.5+uv.getX(i)*.5);
-      lg2.translate(-s*LW/2,0,0);const piv=new THREE.Group();piv.position.set(x+s*LW,BASE+OH/2,0.1);const lf=new THREE.Mesh(lg2,leafMat);lf.userData.door=k;piv.add(lf);sc.add(piv);
+      lg2.translate(-s*LW/2,0,0);const piv=new THREE.Group();piv.position.set(x+s*LW,BASE+OH/2,0.1);const lf=new THREE.Mesh(lg2,leafMat);lf.userData.door=k;piv.add(lf);piv.add(new THREE.Mesh(lg2,leafBack));sc.add(piv);
       piv.userData.s=s;grp.leaves.push(piv);if(k==='tez')OUT.hit.push(lf)}
     const leaf=grp.leaves[0].children[0];grp.leaf=leaf;
     // what you see through the opening: a lit hall in the wing's own colours
-    const portal=canvasTex(256,384,(g,w,h)=>{const P2={eth:['#07050b','#1a1322','#2a0f3a','#c9a24a','#ffd9a0'],tez:['#dfe2e6','#ecebe8','#c9a77a','#111111','#ffffff'],sol:['#050505','#1d1f22','#2a2b2d','#FFD400','#ffe27a']}[k];
+    const portal=canvasTex(256,384,(g,w,h)=>{const P2={eth:['#07050b','#1a1322','#2a0f3a','#c9a24a','#ffd9a0'],tez:['#060509','#17161b','#0d0c10','#FFD400','#ffe27a'],sol:['#050505','#1d1f22','#2a2b2d','#FFD400','#ffe27a']}[k];
       const vx=w/2,vy=h*.46;g.fillStyle=P2[0];g.fillRect(0,0,w,h);
       g.fillStyle=P2[1];g.beginPath();g.moveTo(0,0);g.lineTo(vx-34,vy-40);g.lineTo(vx-34,vy+30);g.lineTo(0,h*.82);g.fill();g.beginPath();g.moveTo(w,0);g.lineTo(vx+34,vy-40);g.lineTo(vx+34,vy+30);g.lineTo(w,h*.82);g.fill();
       g.fillStyle=P2[2];g.beginPath();g.moveTo(0,h*.82);g.lineTo(vx-34,vy+30);g.lineTo(vx+34,vy+30);g.lineTo(w,h*.82);g.lineTo(w,h);g.lineTo(0,h);g.fill();
@@ -4374,11 +4375,12 @@ function goDoor(k){
   if(OUT.trans)return;k='tez';
   const p=camera.position.clone();
   OUT.trans={t:0,k,from:p,fromYaw:camera.rotation.y};
+  {const lb=$('lobby');lb.style.transition='opacity .3s';lb.style.opacity='0';lb.style.pointerEvents='none'}
 }
 function toOutside(fromKey){ttOut=true;tellParent('exit');ttLeaveFs();renderer.toneMapping=THREE.NoToneMapping;
   closeCard();if(document.pointerLockElement)document.exitPointerLock();
   disposeWorld();hideMenu(false);$('rooms').classList.add('hide');hideHint(false);resetInputs();
-  $('hud').classList.add('hide');$('lobby').classList.remove('hide');
+  $('hud').classList.add('hide');$('lobby').classList.remove('hide');$('lobby').style.opacity='';$('lobby').style.pointerEvents='';
   OUT.trans=null;OUT.yaw=0;OUT.lastKey=fromKey||null;if(OUT.doors)for(const d of OUT.doors){for(const pv of d.leaves||[])pv.rotation.y=0;if(d.shutter)d.shutter.position.y=d.shutterY}
   OUT.camX=OUT.tx=0;
   $('fade').style.opacity=1;OUT.fadeIn=0;
@@ -4400,7 +4402,7 @@ function outTick(dt,now){
   let cx=OUT.camX+Math.sin(t*0.25)*0.35,cy=hy+Math.sin(t*0.4)*0.05,cz=dist,lx=OUT.camX*(por?1:0.75),ly=ty,lz=0,yaw=OUT.yaw;
   if(OUT.trans){const T=OUT.trans;T.t+=dt/0.95;const e=Math.min(1,T.t),q=e*e*(3-2*e);const dx=DOORX[T.k];
     cx=T.from.x+(dx-T.from.x)*q;cy=T.from.y+(2.0-T.from.y)*q;cz=T.from.z+(2.6-T.from.z)*q;lx=dx;ly=ty+(2.4-ty)*q;lz=0;
-    {const o=Math.min(1,Math.max(0,(e-0.04)/0.5)),oq=o*o*(3-2*o);for(const d of OUT.doors){if(d.k!==T.k)continue;for(const pv of d.leaves)pv.rotation.y=pv.userData.s*1.42*oq;if(d.shutter)d.shutter.position.y=d.shutterY+0.9*Math.min(1,o*1.6)}}
+    {const o=Math.min(1,Math.max(0,(e-0.04)/0.5)),oq=o*o*(3-2*o);for(const d of OUT.doors){if(d.k!==T.k)continue;for(const pv of d.leaves)pv.rotation.y=pv.userData.s*1.05*oq;if(d.shutter)d.shutter.position.y=d.shutterY+0.9*Math.min(1,o*1.6)}}
     $('fade').style.opacity=Math.max(0,(e-0.62)/0.38);
     if(e>=1){OUT.trans=null;enterGallery('hub');return}}
   else if(OUT.fadeIn!==undefined&&OUT.fadeIn<1){OUT.fadeIn+=dt/0.5;$('fade').style.opacity=Math.max(0,1-OUT.fadeIn)}
@@ -4424,7 +4426,8 @@ addEventListener('keydown',e=>{if(world||!OUT.ready)return;const m={Digit1:1,Dig
 // ---------- picture-light spot pool + adaptive resolution ----------
 function updateSpots(dt){const W=world;if(!W||!W.spots||!W.spots.length)return;
   if(!W._spT||(W._spT-=dt)<=0){W._spT=0.35;const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);
-    const c=W.pieces.filter(p=>p.d2<11*11&&((p.pos.x-P.x)*fx+(p.pos.z-P.z)*fz)>-1.5&&(p.nrm.x*(P.x-p.pos.x)+p.nrm.z*(P.z-p.pos.z))>0).sort((a,b)=>a.d2-b.d2).slice(0,W.spots.length);
+    const lit=new Set();for(const sp of W.spots)if(sp.userData.want)lit.add(sp.userData.want);const scr=p=>Math.sqrt(p.d2)+(((p.pos.x-P.x)*fx+(p.pos.z-P.z)*fz)<-2?2:0)-(lit.has(p)?2.5:0);
+    const c=W.pieces.filter(p=>p.d2<11*11&&(p.nrm.x*(P.x-p.pos.x)+p.nrm.z*(P.z-p.pos.z))>0.2).map(p=>[p,scr(p)]).sort((a,b)=>a[1]-b[1]).slice(0,W.spots.length).map(a=>a[0]);
     const keep=new Set(c);for(const sp of W.spots)if(sp.userData.p&&!keep.has(sp.userData.p))sp.userData.want=null;else if(sp.userData.p)keep.delete(sp.userData.p);
     for(const p of keep){const sp=W.spots.find(s=>!s.userData.p||s.userData.want===null&&s.userData.v<0.02);if(!sp)break;sp.userData.p=p;sp.userData.want=p;sp.userData.v=0;
       sp.position.set(p.pos.x+p.nrm.x*1.25,p.pos.y+2.5,p.pos.z+p.nrm.z*1.25);sp.target.position.set(p.pos.x,p.pos.y-0.25,p.pos.z);sp.target.updateMatrixWorld()}}
@@ -4804,7 +4807,7 @@ function tourStart(sel){const W=world;if(!W||TOUR.on)return;
   if(!sel){if(W.key==='hub'){tourChooser(true);return}sel=W.key}
   tourChooser(false);closeCard();hideHint(true);hideMenu(false);hideRooms(false);resetInputs();unlockPtr();$('enter').classList.add('hide');
   const grand=sel==='grand';TOUR.legs=grand?['eth','tez','sol']:[sel];TOUR.per=grand?TOUR_PER.grand:TOUR_PER.wing;
-  TOUR.k=Math.min(40,Math.max(1,+qs.get('tourspeed')||1));TOUR.man=false;TOUR.done=0;TOUR.leg=-1;TOUR.stops=[];TOUR.i=-1;TOUR.kt=TOUR.jt=TOUR.ma=TOUR.wa=0;TOUR.px=null;TOUR.skips=0;TOUR.log=[];
+  TOUR.k=Math.min(40,Math.max(1,+qs.get('tourspeed')||1));TOUR.man=false;TOUR.done=0;TOUR.leg=-1;TOUR.stops=[];TOUR.i=-1;TOUR.kt=TOUR.jt=TOUR.ma=TOUR.wa=0;TOUR.px=null;TOUR.skips=0;TOUR.log=[];TOUR.p=null;
   TOUR.tot=TOUR.legs.length*TOUR.per;TOUR.on=true;document.body.classList.add('touring');$('bTour').classList.add('on');$('bTour').querySelector('.lb').textContent=' Stop';
   $('tourcap').classList.remove('hide');TOUR.ui='';
   if(W.key===TOUR.legs[0]){TOUR.leg=0;TOUR.stops=tourPick(W,TOUR.per);TOUR.tot=TOUR.stops.length+(TOUR.legs.length-1)*TOUR.per;if(!TOUR.stops.length){tourStop();toast('Nothing to tour here');return}tourNext()}
@@ -4818,7 +4821,7 @@ function tourNext(){if(!TOUR.on)return;TOUR.i++;
     tourStop();toast('TOUR COMPLETE · thanks for visiting');return}
   const p=TOUR.stops[TOUR.i],[sx,sz]=standFor(p);TOUR.goal=[sx,sz];TOUR.p=p;TOUR.f0=0;TOUR.stuck=0;TOUR.wt=0;TOUR.wm=0;TOUR.walkT=0;tourCap(false);
   const r=tourFindPath(world,P.x,P.z,sx,sz);if(r&&r.len<70){TOUR.path=r.pts;TOUR.pi=1;TOUR.ph='walk';TOUR.spd=0}else{TOUR.ph='fadeout';TOUR.t=0}}
-function tourCap(at){const p=TOUR.p,W=world;if(!p||!W){$('tck').textContent='GUIDED TOUR';$('tct').textContent='…';$('tca').textContent='moving to the next wing';return}
+function tourCap(at){const p=TOUR.p,W=world;if(!p||!W||!W.items[p.k]){$('tck').textContent='GUIDED TOUR';$('tct').textContent='…';$('tca').textContent='moving to the next wing';return}
   const it=W.items[p.k],D0=DATA[W.key],ar=artistOf(W.key,it),co=D0.colls[it[1]]||'';
   $('tck').textContent=`${at?'NOW SHOWING':'NEXT STOP'} · ${TOUR.done+TOUR.i+1} / ${TOUR.tot}${it[9]?' · MR. TOASTY ORIGINAL':''}`;$('tct').textContent=it[0];
   $('tca').textContent=[ar?'by '+ar:'',co&&co.toUpperCase()!==String(ar).toUpperCase()?co:''].filter(Boolean).join(' · ');TOUR.at=!!at;$('tourcap').classList.toggle('walking',!at)}
