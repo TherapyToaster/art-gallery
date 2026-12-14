@@ -4411,9 +4411,11 @@ function outTick(dt,now){
   for(const l of OUT.lights){l.m.rotation.z=Math.sin(t*0.5+l.ph)*0.55;l.m.rotation.x=Math.PI-0.12+Math.sin(t*0.37+l.ph)*0.12}
   for(const d of OUT.doors){const hot=OUT.hover===d.k;d.glow.material.opacity+=((hot?.95:.42+Math.sin(t*1.6+d.x)*.06)-d.glow.material.opacity)*Math.min(1,dt*8)}
   // camera
-  const lim=por?9.0:3.2;OUT.tx=Math.max(-lim,Math.min(lim,OUT.tx));OUT.camX+=(OUT.tx-OUT.camX)*Math.min(1,dt*6);
-  setFov(por?66:58);if(camera.far<150){camera.far=220;camera.updateProjectionMatrix()}
-  const asp=innerWidth/innerHeight,dist=por?(innerHeight/innerWidth>1.9?17.5:16):Math.max(20,Math.min(40,47/asp)), hy=por?3.4:4.6, ty=por?5.6:4.6;
+  setFov(por?72:58);if(camera.far<150){camera.far=220;camera.updateProjectionMatrix()}
+  // portrait/phone: pull the camera back so the whole 38 m facade (+1 m margin each side) fits the screen width.
+  // fitDist = half-width / (tan(vFov/2) * aspect); never closer than the old 16/17.5 m, capped at 62 m. Landscape/desktop unchanged.
+  const asp=innerWidth/innerHeight,fitDist=(19+1)/(Math.tan(camera.fov*Math.PI/360)*asp),dist=por?Math.min(62,Math.max(innerHeight/innerWidth>1.9?17.5:16,fitDist)):Math.max(20,Math.min(40,47/asp)), hy=por?3.4:4.6, ty=por?(dist>=fitDist-.01?6.7-.13*2*dist*Math.tan(camera.fov*Math.PI/360):5.6):4.6; // fitted: aim low so the facade sits in the upper part of the view, above the door cards
+  const lim=por?(dist>=fitDist-.01?1.5:9.0):3.2;OUT.tx=Math.max(-lim,Math.min(lim,OUT.tx));OUT.camX+=(OUT.tx-OUT.camX)*Math.min(1,dt*6);
   let cx=OUT.camX+Math.sin(t*0.25)*0.35,cy=hy+Math.sin(t*0.4)*0.05,cz=dist,lx=OUT.camX*(por?1:0.75),ly=ty,lz=0,yaw=OUT.yaw;
   if(OUT.trans){const T=OUT.trans;T.t+=dt/0.95;const e=Math.min(1,T.t),q=e*e*(3-2*e);const dx=DOORX[T.k];
     cx=T.from.x+(dx-T.from.x)*q;cy=T.from.y+(2.0-T.from.y)*q;cz=T.from.z+(2.6-T.from.z)*q;lx=dx;ly=ty+(2.4-ty)*q;lz=0;
