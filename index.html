@@ -781,9 +781,18 @@ function fFeatured(){if(FEAT.featured)return FEAT.featured;const out=[];
   return FEAT.featured=out}
 // ======================= live Tag Wall mural in the Lobby Atrium (north wall, east of the Glitch Chamber arch, under the MR. TOASTY'S GALLERY neon)
 // A plane on the blank wall shows the newest tags from the tt-tagwall API (tag-wall.js keeps the data and polls). The texture is redrawn only when the
-// tag list or a tag image changes; 2048x584 on desktop, 1024x292 on phones / Low graphics. Click or tap it (or press E near it) to open the spray editor.
-const TW3={X:10.2,Y:3.84,W:8.6,H:2.45,mesh:null,cv:null,tex:null,bg:null,imgs:new Map(),sig:'',tags:[],timer:0,draws:0};
-function tw3Size(){return (isTouch||GFX.tier==='low')?[1024,292]:[2048,584]}
+// tag list or a tag image changes; 2048x1216 on desktop, 1024x608 on phones; the mural runs from the floor (y 0) to 5.06 m / Low graphics. Click or tap it (or press E near it) to open the spray editor.
+const TW3={X:10.2,Y:2.53,W:8.6,H:5.06,mesh:null,cv:null,tex:null,bg:null,imgs:new Map(),sig:'',tags:[],timer:0,draws:0};
+// Move (never remove) the glitch sculpture at (11.8, 12.6) and the planter at (10.5, 13.9) that block the lower mural:
+// sculpture to the left of the mural by the column, planter to the right of the mural by the corner plant. Their collision boxes move with them.
+const TW3_MOVES=[{from:[11.8,12.6],to:[5.2,12.6]},{from:[10.5,13.9],to:[15.2,13.7]}];
+function tw3ClearFront(grp,W){const V=grp.position.constructor?null:null;let moved=0;
+  for(const mv of TW3_MOVES){const dx=mv.to[0]-mv.from[0],dz=mv.to[1]-mv.from[1];
+    for(const o of grp.children){const p=o.position;if(Math.abs(p.x-mv.from[0])<.6&&Math.abs(p.z-mv.from[1])<.6&&o!==TW3.mesh){p.x+=dx;p.z+=dz;moved++}}
+    for(const b of W.boxes){if(Math.abs(b.cx-mv.from[0])<.02&&Math.abs(b.cz-mv.from[1])<.02){b.cx=mv.to[0];b.cz=mv.to[1];moved++}}
+    for(const b of W.boxesOwn||[]){if(Math.abs(b.cx-mv.from[0])<.02&&Math.abs(b.cz-mv.from[1])<.02){b.cx=mv.to[0];b.cz=mv.to[1]}}}
+  W._nav=null;TW3.moved=moved}
+function tw3Size(){return (isTouch||GFX.tier==='low')?[1024,608]:[2048,1216]}
 function tw3Hash(s,k){let h=2166136261^k;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return ((h>>>0)%100000)/100000}
 function tw3Bg(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),s=w/2048;
   g.fillStyle='#1d1715';g.fillRect(0,0,w,h);const bh=Math.round(44*s),bw=Math.round(120*s),m=Math.max(1,Math.round(4*s));
@@ -798,7 +807,7 @@ function tw3Img(t){let im=TW3.imgs.get(t.id);if(im)return im;im=new Image();im.c
 function tw3Soon(){if(TW3.timer)return;TW3.timer=setTimeout(()=>{TW3.timer=0;tw3Draw()},350)}
 function tw3Draw(){const cv=TW3.cv;if(!cv)return;const g=cv.getContext('2d'),w=cv.width,h=cv.height,s=w/2048,tags=TW3.tags.slice(0,200);TW3.draws++;
   g.globalAlpha=1;g.drawImage(TW3.bg,0,0);
-  const head=Math.round(96*s),pad=Math.round(26*s),NF=w>=2048?18:12,nF=Math.min(NF,tags.length),cols=nF<=3?3:nF<=8?4:(w>=2048?6:4),rows=Math.max(1,Math.ceil(nF/cols)); // few tags: bigger tiles
+  const head=Math.round(96*s),pad=Math.round(26*s),NF=w>=2048?24:16,nF=Math.min(NF,tags.length),cols=nF<=2?2:nF<=6?3:nF<=12?4:(w>=2048?6:4),rows=Math.max(1,Math.ceil(nF/cols)); // full-height wall: more tiles; few tags: bigger tiles
   const top=head+pad*.4,cw=(w-pad*2)/cols,chh=(h-top-pad*.6)/rows,tw=Math.min(cw*1.04,chh*2.08),th=tw/2;
   // back layer: older tags, smaller, fading with age (they get painted over)
   for(let i=tags.length-1;i>=NF;i--){const t=tags[i],im=tw3Img(t);if(!im._ok)continue;const a=Math.max(.12,.5-(i-NF)/(200-NF)*.38),sc=.42+tw3Hash(t.id,3)*.25,ww=tw*sc,hh=ww/2;
@@ -915,6 +924,8 @@ function atriumBuild(W,L,th){const lo=!QHI,hi=GFX.tier==='high',H=th.H,grp=W.grp
      const r=add(new THREE.Mesh(new THREE.TorusGeometry(.42,.015,6,lo?16:32),neon));r.rotation.x=Math.PI/2;r.position.set(x,.7,z);box(x,z,.45,.45)}}
   if(hi||GFX.tier==='med'){const g=new THREE.CylinderGeometry(1,1.35,H,4,1,true);g.rotateY(Math.PI/4);const m=new THREE.MeshBasicMaterial({map:gfxGradTex(),color:new THREE.Color(0xfff0c8).multiplyScalar(hi?.028:.02),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false});
     const sh=add(new THREE.Mesh(g,m));sh.scale.set(9/1.414,1,6/1.414);sh.position.set(0,H/2,0);A.shaft=sh}
+  // tag wall floor mural: slide the glitch sculpture + planter that stood in front of it out to the sides (2026-12-15, Coty: "make it go to the floor")
+  try{tw3ClearFront(grp,W)}catch(e){console.warn('tagwall3d move',e)}
   // 6) wing signposts: glowing floor arrows by each wing door + a signpost by the desk
   {const fl=new THREE.PlaneGeometry(1,1);fl.rotateX(-Math.PI/2);
    const arrow=(name,col)=>fTextTex(1024,512,(g,W0,H0)=>{g.fillStyle=col;g.shadowColor=col;g.shadowBlur=24;g.beginPath();g.moveTo(W0/2,30);g.lineTo(W0/2+150,200);g.lineTo(W0/2+60,200);g.lineTo(W0/2+60,300);g.lineTo(W0/2-60,300);g.lineTo(W0/2-60,200);g.lineTo(W0/2-150,200);g.closePath();g.fill();
@@ -5120,6 +5131,6 @@ window.__ttImm={wake,idle:()=>root.classList.contains('ttidle'),post:ttPost};}
 const m0=qs.get('m');if(m0&&GAL[m0])enterGallery(m0);else if(qs.get('from')==='prize')enterGallery('hub');else if(qs.has('enter'))enterGallery('hub');
 window.__tt={FEAT,PEEK,PADS,mktLinks,THREE,PHOTO,FAU,photoSet,photoApply,TST,SKY,skyMode,vaultGo,tstCount,GUIDE,RT,rtMsg,RTX,GFX,GFX_TIER,gfxSet,gfxPulse,gfxRender,PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
 </script>
-<script src="tag-wall.js?v=2" defer></script><!-- live Tag Wall in the lobby (tt-tagwall API) -->
+<script src="tag-wall.js?v=3" defer></script><!-- live Tag Wall in the lobby (tt-tagwall API) -->
 </body>
 </html>
