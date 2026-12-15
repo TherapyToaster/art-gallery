@@ -196,6 +196,7 @@ body.touring #prompt,body.touring #tview{display:none!important}
 #lobby .door.wing .chain{font-size:8px;letter-spacing:.06em;line-height:1.25}
 #lobby .door.wing h2{font-size:13px;line-height:1.05}
 #lobby .foot .desc{display:none}#lobby .foot{font-size:11px}}
+@media(max-width:600px){#lobby .door.wing[data-jump="xr"]{grid-column:1/-1}#lobby .door.wing[data-jump="xr"] .ct{display:block;font-size:9px;line-height:1.3;color:#f0d2ea}}
 html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
 *{scrollbar-width:none;-ms-overflow-style:none}*::-webkit-scrollbar{display:none;width:0;height:0}
@@ -220,7 +221,7 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
 <div id="hud" class="hide">
   <div class="top">
     <div class="mname" id="mname"></div>
-    <button data-go="hub">ATRIUM</button><button data-go="eth">GLITCH</button><button data-go="tez">ARCHIVE</button><button data-go="sol">VAULT</button>
+    <button data-go="hub">ATRIUM</button><button data-go="eth">GLITCH</button><button data-go="tez">ARCHIVE</button><button data-go="sol">VAULT</button><button data-go="xr">CROSSROADS</button>
     <span id="todtag" class="chip"></span><button id="bTour" title="Guided tour: walks you past the best pieces. Pause or Stop any time; walking or dragging hard takes control back" aria-label="Guided tour"><span class="ic">▶</span><span class="lb"> Tour</span></button><button id="bSnd" aria-label="Sound"><span class="ic">🔊</span><span class="lb"> Sound</span></button><button id="bRooms" title="Jump to any room or other gallery" aria-label="Rooms"><span class="ic">☰</span><span class="lb"> Rooms</span></button><button id="bMap">Map</button><button id="bFs">Full screen</button><button id="bHelp" title="Controls help" aria-label="Controls help">?</button><button id="bLobby" title="Leave the gallery and go back outside">⏏ Exit</button>
   </div>
   <div id="cross"></div>
@@ -238,7 +239,7 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
 
 <div id="hint" class="hide"><div class="hbox"><h4 id="hh"></h4><div id="hb"></div><div class="tiny" id="ht"></div><button class="hx" id="hx">Got it</button></div></div>
 <div id="tourpick" class="hide"><div class="tpb"><div class="tck">GUIDED TOUR</div><div class="tct">Where to?</div><div class="tca">Pause or stop any time · walking or dragging takes control back</div>
-    <button data-t="grand">▶ Grand tour · all three wings · 15 stops</button><button data-t="eth">The Glitch Chamber · 13 stops</button><button data-t="tez">The Collector's Archive · 13 stops</button><button data-t="sol">The Skull Vault · 13 stops</button><button id="tpx">Cancel</button></div></div>
+    <button data-t="grand">▶ Grand tour · all four wings · 20 stops</button><button data-t="eth">The Glitch Chamber · 13 stops</button><button data-t="tez">The Collector's Archive · 13 stops</button><button data-t="sol">The Skull Vault · 13 stops</button><button data-t="xr">The Crossroads · 13 stops</button><button id="tpx">Cancel</button></div></div>
   <div id="tourpause" class="hide"><div id="tpt">⏸ TOUR PAUSED</div><div class="tpbtn"><button id="tpGo">▶ Resume</button><button id="tpEnd">■ Stop tour</button></div></div>
 <div id="dragdot" class="hide"></div>
 <div id="menu" class="ovl hide"><div class="box"><h3>Paused</h3><div class="btns"><button class="pri" id="mResume">▶ Resume</button><button id="mRooms">☰ Rooms &amp; other galleries</button><button id="mFs">⛶ Full screen</button><button id="mHelp">? Controls</button><button id="mGfx" title="Graphics quality: High (bloom, reflections), Medium, Low (smoothest on phones). Saved on this device">✦ Graphics</button><button id="mLobby">⌂ Back to the lobby</button><button id="mExit">⏏ Exit to the street</button></div></div></div>
@@ -274,7 +275,7 @@ import {initExterior} from './exterior-fx.js?v=1'; // exterior graphics: sky, da
 
 const GAL={
   hub:{name:'The Toaster Art Gallery',chain:'All chains',ac:'#FFD400',wall:0x0b0b0d,floor:0x050505,sky:'Ethereum · Base · Tezos · Solana'},
-  eth:{name:'The Glitch Chamber',chain:'Multi-chain + Ethereum',ac:'#9b5cff',wall:0x0d0a14,floor:0x07060a,sky:'Ethereum · Base · Robinhood Chain · Optimism'},
+  eth:{name:'The Glitch Chamber',chain:'Ethereum + Base',ac:'#9b5cff',wall:0x0d0a14,floor:0x07060a,sky:'Ethereum · Base · Robinhood Chain · Optimism'},
   tez:{name:"The Collector's Archive",chain:'Tezos',ac:'#2c7bff',wall:0x090c14,floor:0x05070b,sky:'Tezos'},
   sol:{name:'The Skull Vault',chain:'Solana',ac:'#14f195',wall:0x08110d,floor:0x050906,sky:'Solana'}
 };
@@ -283,7 +284,8 @@ const $=id=>document.getElementById(id);
 const isTouch=matchMedia('(pointer:coarse)').matches||('ontouchstart' in window&&navigator.maxTouchPoints>0);
 // ---------- unified building: constants (body further down) ----------
 // ======================= UNIFIED BUILDING (one floor plan, four wings) =======================
-// Lobby Atrium (street entrance + directory) with three wings off it, each in its own look:
+// Lobby Atrium (street entrance + directory) with four wings off it, each in its own look:
+//   S  The Crossroads - cross-chain artists, one room each (Eth/Base/Tez/Sol pieces together, chain tag on every label)  [2026-12-14]
 //   N  The Glitch Chamber  - multi-chain artists (Eth/Base/Tez/Sol in one room, chain tag on every label) + Ethereum/Base artists
 //   E  The Collector's Archive - Tezos-only artists
 //   W  The Skull Vault - Mr. Toasty's Solana collections + Solana-only artists
@@ -291,11 +293,21 @@ const isTouch=matchMedia('(pointer:coarse)').matches||('ontouchstart' in window&
 // textures, lights and fog; the others are posed around it from their offset/rotation. Wings build lazily (the one you need
 // first, the rest in idle time) and are culled unless you can see them through a portal.
 const UNI={leaving:false,on:true,W:{},act:null,body:null,place:{},queue:[],fogA:null,mapBoxes:[],mapRooms:[],calls:0,tris:0,cap:isTouch?420:900,lay:{}};
-const UNI_KEYS=['hub','eth','tez','sol'];
-const WING_SHORT={hub:'ATRIUM',eth:'GLITCH CHAMBER',tez:'ARCHIVE',sol:'SKULL VAULT'};
-const WING_DIR={hub:'CENTRE',eth:'NORTH',tez:'WEST',sol:'EAST'};
-const WING_SUB={hub:'Lobby · directory',eth:'Multi-chain + Ethereum / Base artists',tez:'Tezos artists',sol:"Mr. Toasty's Solana collections + Solana artists"};
-const HUB={HW:34,HD:30,P:{eth:{side:'N',o:0,w:6,top:5.0},tez:{side:'E',o:-2,w:4,top:3.6},sol:{side:'W',o:-8,w:6,top:5.0}}};
+const UNI_KEYS=['hub','eth','tez','sol','xr'];
+const WING_SHORT={hub:'ATRIUM',eth:'GLITCH CHAMBER',tez:'ARCHIVE',sol:'SKULL VAULT',xr:'CROSSROADS'};
+const WING_DIR={hub:'CENTRE',eth:'NORTH',tez:'WEST',sol:'EAST',xr:'SOUTH'};
+const WING_SUB={hub:'Lobby · directory',eth:'Ethereum / Base artists',tez:'Tezos artists',sol:"Mr. Toasty's Solana collections + Solana artists",xr:'Artists collected across Ethereum, Tezos, Solana and Base, one room each.'};
+// 2026-12-14 (Coty: "do a cross chain wing and name it something cool and put a description for what it is")
+const XR_SUB='Cross-Chain Wing',XR_DESC="Artists who work on more than one blockchain. Each room brings one artist's Ethereum, Tezos, Solana and Base pieces together under one roof, and every label shows which chain the piece lives on.";
+GAL.xr={name:'The Crossroads',chain:'Cross-Chain Wing',ac:'#FF2BD6',wall:0x0d0a10,floor:0x070509,sky:'Ethereum · Base · Tezos · Solana'};
+// spine of rooms runs south from the atrium's south-east door (between the Archive and Skull Vault footprints), then folds into a short snake once clear of both
+const XR={N0:5,C:4,LW:28,EX:-10.5,XO:5};
+// move every piece of the _x (cross-chain) artists out of its chain wing into DATA.xr (colls / creds re-indexed); nothing duplicated, totals unchanged
+function uniSplitXR(){const X=DATA._x||{},xr={items:[],colls:[],creds:[]},ci=new Map(),cr=new Map();
+  const idx=(arr,m,v)=>{if(!m.has(v)){m.set(v,arr.length);arr.push(v)}return m.get(v)};
+  for(const k of ['eth','tez','sol']){const D=DATA[k],keep=[];for(const it of D.items){if(it[12]&&X[it[12]]){const n=it.slice();n[1]=idx(xr.colls,ci,D.colls[it[1]]);n[2]=idx(xr.creds,cr,D.creds[it[2]]);xr.items.push(n)}else keep.push(it)}D.items=keep}
+  DATA.xr=xr;const C=DATA._meta.counts=DATA._meta.counts||{};for(const k of ['eth','tez','sol','xr']){const its=DATA[k].items,own=its.filter(r=>r[9]).length;C[k]={own,collected:its.length-own}}}
+const HUB={HW:34,HD:30,P:{eth:{side:'N',o:0,w:6,top:5.0},tez:{side:'E',o:-2,w:4,top:3.6},sol:{side:'W',o:-8,w:6,top:5.0},xr:{side:'S',o:10.5,w:4,top:3.6}}};
 const CHAIN_TAG={'Ethereum':'ETH','Base':'BASE','Robinhood Chain':'RBH','Optimism':'OP','Tezos':'TEZ','Solana':'SOL'};
 const CHAIN_LONG={ETH:'ETHEREUM',BASE:'BASE',RBH:'ROBINHOOD CHAIN',OP:'OPTIMISM',TEZ:'TEZOS',SOL:'SOLANA'};
 const CHAIN_COL={ETH:'#a77bff',BASE:'#4d8dff',RBH:'#c6ff3d',OP:'#ff4d4d',TEZ:'#3d9bff',SOL:'#14f195'};
@@ -307,17 +319,17 @@ let DATA;
 let SOLART={};try{SOLART=(await (await fetch('../preview/sol-artists.json',{cache:'no-cache'})).json()).a||{}}catch(e){}
 try{DATA=await (await fetch('gallery-data.json',{cache:'no-cache'})).json();}catch(e){$('ltxt').textContent='Could not load the art gallery. Refresh to try again.';throw e}
 {const AB=(DATA._meta&&DATA._meta.assetBase)||'',fix=u=>(!u||/^(https?:|\/|\.\.\/|b\/|data:)/.test(u))?u:AB+u;for(const k of ['eth','tez','sol'])for(const it of DATA[k].items){it[5]=fix(it[5]);it[6]=fix(it[6]);it[11]=fix(it[11])}}
-DATA.hub={items:[],colls:[],creds:[]};DATA._meta.counts.hub={own:0,collected:0};
+DATA.hub={items:[],colls:[],creds:[]};DATA._meta.counts.hub={own:0,collected:0};uniSplitXR();
 $('lbar').style.width='60%';
 
 // ---------- lobby ----------
 const doorImg={eth:null,tez:null,sol:null};
 for(const k of ['eth','tez','sol']){const it=DATA[k].items;const p=it.find(r=>r[9])||it[0];doorImg[k]=p?p[6]:''}
 const cnt=DATA._meta.counts;
-const nAnim={};for(const k of ['eth','tez','sol'])nAnim[k]=DATA[k].items.filter(r=>r[11]).length;
-{const nAll=['eth','tez','sol'].reduce((s,k)=>s+DATA[k].items.length,0),nA=['eth','tez','sol'].reduce((s,k)=>s+nAnim[k],0);
+const nAnim={};for(const k of ['eth','tez','sol','xr'])nAnim[k]=DATA[k].items.filter(r=>r[11]).length;
+{const nAll=['eth','tez','sol','xr'].reduce((s,k)=>s+DATA[k].items.length,0),nA=['eth','tez','sol','xr'].reduce((s,k)=>s+nAnim[k],0);
  $('doors').innerHTML=`<button class="door main" data-m="tez" style="--dc:#FFD400" aria-label="Enter the gallery through the main entrance"><span class="go">ENTER ▶</span><span class="chain">Main entrance · one building</span><h2>The Toaster Art Gallery</h2><span class="ct">${nAll} pieces · ${nA} animated · Ethereum · Base · Tezos · Solana</span></button>`+
-  ['eth','tez','sol'].map(k=>`<button class="door wing" data-jump="${k}" style="--dc:${GAL[k].ac}" aria-label="Go straight to ${GAL[k].name}"><span class="chain">${WING_DIR[k]} wing · ${WING_SHORT[k]}</span><h2>${GAL[k].name}</h2><span class="ct">${DATA[k].items.length} pieces · ${WING_SUB[k]}</span></button>`).join('')}
+  ['eth','tez','sol','xr'].map(k=>`<button class="door wing" data-jump="${k}" style="--dc:${GAL[k].ac}" aria-label="Go straight to ${GAL[k].name}"><span class="chain">${WING_DIR[k]} wing · ${k==='xr'?XR_SUB:WING_SHORT[k]}</span><h2>${GAL[k].name}</h2><span class="ct">${DATA[k].items.length} pieces · ${WING_SUB[k]}</span></button>`).join('')}
 $('bootct').textContent=`${(cnt.eth.own+cnt.eth.collected)+(cnt.tez.own+cnt.tez.collected)+(cnt.sol.own+cnt.sol.collected)} paintings hung inside ...... OK`;
 
 // ---------- renderer ----------
@@ -509,7 +521,7 @@ function toasterMesh(lo){const g=new THREE.Group();const chrome=new THREE.MeshSt
   const band=new THREE.Mesh(new THREE.BoxGeometry(.505,.03,.305),glow);band.position.y=.06;g.add(band);
   const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:texPool(),color:0xFFD400,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:lo?.55:.8,fog:false}));halo.scale.set(1.3,1.3,1);halo.position.y=.18;g.add(halo);g.userData.halo=halo;
   return g}
-function tstSpots(W,ids){if(W.key==='hub')return [{i:ids[0],x:15.4,z:-13.9}];const rs=W.rooms.filter(r=>r.art&&r.rect&&r.rect.w>5&&r.rect.d>5);if(!rs.length)return [];const out=[];
+function tstSpots(W,ids){if(W.key==='hub')return [{i:ids[0],x:16.0,z:-11.6}];const rs=W.rooms.filter(r=>r.art&&r.rect&&r.rect.w>5&&r.rect.d>5);if(!rs.length)return [];const out=[];
   ids.forEach((id,j)=>{const start=Math.floor(rs.length*(j?.78:.38));for(let t=0;t<rs.length&&out.length<=j;t++){const r=rs[(start+t)%rs.length].rect;
     for(const [sx,sz] of [[1,1],[-1,-1],[1,-1],[-1,1]]){const x=r.x+sx*(r.w/2-.85),z=r.z+sz*(r.d/2-.85);if(navFreeish(W,x,z,.6)&&!(W.pads||[]).some(p=>Math.hypot(p.x-x,p.z-z)<2.5)){out.push({i:id,x,z});break}}}});return out}
 function tstBuild(V){V.tst=[];const lo=!QHI;if(V.key==='hub'){const t=fTextTex(1024,96,(c,W0,H0)=>{c.fillStyle='rgba(0,0,0,.6)';c.fillRect(0,10,W0,76);c.font='700 30px "Space Mono", monospace';c.textAlign='center';c.fillStyle='#FFD400';c.fillText('RUMOUR: 7 TOASTERS GLOW IN THE DARK…',W0/2,58)});const h=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false,toneMapped:false,fog:false,opacity:.85}));h.scale.set(2.2,.21,1);h.position.set(6.6,2.24,-12.5);V.grp.add(h);TST.hint=h}for(const s of tstSpots(V,TST_PLAN[V.key]||[])){const m=toasterMesh(lo);m.position.set(s.x,.04,s.z);m.rotation.y=fHash(s.i*13)*6.28;V.grp.add(m);const t={...s,m,got:!!(TST.mask>>s.i&1)};m.visible=!t.got;V.tst.push(t)}}
@@ -526,8 +538,9 @@ function tstDoor(){const H=UNI.W.hub;if(!H||!H.grp)return;if(TST.door){TST.door.
   for(const [w,h,x,y] of [[1.9,.08,0,2.74],[.08,2.74,-.91,1.37],[.08,2.74,.91,1.37]]){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,.06),fr);b.position.set(x,y,.03);g.add(b)}
   const t=fTextTex(512,96,(c,W0,H0)=>{fNeonText(c,'SECRET · 7/7',W0/2,62,46)});const lb=new THREE.Mesh(new THREE.PlaneGeometry(1.8,.34),new THREE.MeshBasicMaterial({map:t,transparent:true,toneMapped:false,depthWrite:false}));lb.position.y=3.05;g.add(lb);TST.door=g}
 // the vault: a small pocket room built far outside the atrium (hub-local coordinates), walls are collision boxes hidden from the map
-function vaultSpot(){const H=UNI.W.hub;for(const [x,z] of [[0,-90],[90,-90],[-90,-90],[0,-140],[140,0],[-140,0]]){let ok=true;for(const q of UNI_KEYS){const V=UNI.W[q];if(!V||!V.tb||q==='hub')continue;const C=UNI.place[q],b=V.tb;
-      for(const [a,c] of [[b.x0,b.z0],[b.x1,b.z0],[b.x0,b.z1],[b.x1,b.z1],[(b.x0+b.x1)/2,(b.z0+b.z1)/2]]){const [gx,gz]=rotY(C.a,a,c);if(Math.abs(gx+C.x-x)<40&&Math.abs(gz+C.z-z)<40)ok=false}}if(ok)return {x,z}}return {x:0,z:-90}}
+function vaultSpot(){ // 2026-12-14: test every wing's real footprint (built or not), so the hidden vault never lands inside The Crossroads
+  for(const [x,z] of [[0,-90],[90,-90],[-90,-90],[0,-140],[140,0],[-140,0],[60,-170],[0,-260],[200,-200],[-260,-160]]){let ok=true;
+    for(const q of UNI_KEYS){if(q==='hub')continue;for(const F of wingFoot(q,0))if(x+40>F.x0&&x-40<F.x1&&z+40>F.z0&&z-40<F.z1)ok=false}if(ok)return {x,z}}return {x:0,z:-300}}
 function vaultBuild(){if(TST.vault)return TST.vault;const H=UNI.W.hub,o=vaultSpot(),g=new THREE.Group();g.position.set(o.x,0,o.z);H.grp.add(g);const lo=!QHI,R=4.2,HH=4.2;
   const wm=glitchMatX(0),fm=glitchMatX(1);const fl=new THREE.Mesh(new THREE.PlaneGeometry(R*2,R*2),fm);fl.rotation.x=-Math.PI/2;g.add(fl);const ce=new THREE.Mesh(new THREE.PlaneGeometry(R*2,R*2),wm);ce.rotation.x=Math.PI/2;ce.position.y=HH;g.add(ce);
   for(let i=0;i<4;i++){const w=new THREE.Mesh(new THREE.PlaneGeometry(R*2,HH),wm);const a=i*Math.PI/2;w.position.set(Math.sin(a)*R,HH/2,Math.cos(a)*R);w.rotation.y=a+Math.PI;g.add(w);
@@ -831,7 +844,7 @@ function atriumBuild(W,L,th){const lo=!QHI,hi=GFX.tier==='high',H=th.H,grp=W.grp
    const top=add(new THREE.Mesh(new THREE.BoxGeometry(3.6,.07,1.05),S(0x1a1a1e,.12,.6)));top.position.set(DX,1.09,DZ);
    for(const y of [.08,1.0]){const st=add(new THREE.Mesh(new THREE.BoxGeometry(3.42,.03,.02),neon));st.position.set(DX,y,DZ+.43)}
    const lbl=fSign('INFO','WELCOME · TAP ANY PIECE FOR DETAILS',2.4,.75,1024,320);lbl.position.set(DX,.6,DZ+.44);add(lbl);
-   const scr=fSign('THE TOASTER ART GALLERY',`${['eth','tez','sol'].reduce((s,k)=>s+DATA[k].items.length,0)} PIECES · 3 WINGS · FREE ENTRY`,1.7,.55,1024,330);scr.position.set(DX,1.75,DZ+.1);add(scr);
+   const scr=fSign('THE TOASTER ART GALLERY',`${['eth','tez','sol','xr'].reduce((s,k)=>s+DATA[k].items.length,0)} PIECES · 4 WINGS · FREE ENTRY`,1.7,.55,1024,330);scr.position.set(DX,1.75,DZ+.1);add(scr);
    const sb=add(new THREE.Mesh(new THREE.BoxGeometry(1.8,.62,.04),new THREE.MeshBasicMaterial({color:0x050505})));sb.position.set(DX,1.75,DZ+.07);
    const pole=add(new THREE.Mesh(new THREE.BoxGeometry(.05,.6,.05),new THREE.MeshBasicMaterial({color:0x222222})));pole.position.set(DX,1.38,DZ+.05);
    box(DX,DZ,1.8,.55)}
@@ -850,13 +863,13 @@ function atriumBuild(W,L,th){const lo=!QHI,hi=GFX.tier==='high',H=th.H,grp=W.grp
   {const fl=new THREE.PlaneGeometry(1,1);fl.rotateX(-Math.PI/2);
    const arrow=(name,col)=>fTextTex(1024,512,(g,W0,H0)=>{g.fillStyle=col;g.shadowColor=col;g.shadowBlur=24;g.beginPath();g.moveTo(W0/2,30);g.lineTo(W0/2+150,200);g.lineTo(W0/2+60,200);g.lineTo(W0/2+60,300);g.lineTo(W0/2-60,300);g.lineTo(W0/2-60,200);g.lineTo(W0/2-150,200);g.closePath();g.fill();
      g.font='86px Anton, Impact, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(name.toUpperCase(),W0/2,410)});
-   for(const [k,x,z,ry] of [['eth',0,11.2,Math.PI],['tez',13.2,-2,-Math.PI/2],['sol',-13.4,-8,Math.PI/2]]){const m=add(new THREE.Mesh(fl,new THREE.MeshBasicMaterial({map:arrow(GAL[k].name,'#FFD400'),transparent:true,opacity:.85,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})));
+   for(const [k,x,z,ry] of [['eth',0,11.2,Math.PI],['tez',13.2,-2,-Math.PI/2],['sol',-13.4,-8,Math.PI/2],['xr',10.5,-11.2,0]]){const m=add(new THREE.Mesh(fl,new THREE.MeshBasicMaterial({map:arrow(GAL[k].name,'#FFD400'),transparent:true,opacity:.85,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})));
      m.scale.set(4.2,1,2.1);m.position.set(x,.014,z);m.rotation.y=ry;A.flick.push({m:m.material,b:.85,t:0})}
    const SPX=3.4,SPZ=-13.6;const post=add(new THREE.Mesh(new THREE.CylinderGeometry(.06,.08,2.6,8),S(0x111111,.4,.6)));post.position.set(SPX,1.3,SPZ);box(SPX,SPZ,.15,.15);
-   const boards=[['eth','▲ '+GAL.eth.name,0],['tez',GAL.tez.name+' ▶',1],['sol','◀ '+GAL.sol.name,2]];
+   const boards=[['eth','▲ '+GAL.eth.name,0],['tez',GAL.tez.name+' ▶',1],['sol','◀ '+GAL.sol.name,2],['xr','▼ '+GAL.xr.name,3]];
    for(const [k,txt,i] of boards){const t=fTextTex(1024,160,(g,W0,H0)=>{g.fillStyle='#050505';g.fillRect(0,0,W0,H0);g.strokeStyle='#FFD400';g.lineWidth=8;g.strokeRect(4,4,W0-8,H0-8);fNeonText(g,txt.toUpperCase(),W0/2,H0/2+4,78)});
      const b=add(new THREE.Mesh(new THREE.PlaneGeometry(1.9,.3),new THREE.MeshBasicMaterial({map:t,toneMapped:false,side:THREE.DoubleSide})));b.position.set(SPX,2.35-i*.38,SPZ);
-     const tx={eth:[0,15],tez:[17,-2],sol:[-17,-8]}[k];b.rotation.y=Math.atan2(tx[0]-SPX,tx[1]-SPZ)+Math.PI/2;b.position.x+=Math.cos(b.rotation.y)*.0;}}
+     const tx={eth:[0,15],tez:[17,-2],sol:[-17,-8],xr:[10.5,-15]}[k];b.rotation.y=Math.atan2(tx[0]-SPX,tx[1]-SPZ)+Math.PI/2;b.position.x+=Math.cos(b.rotation.y)*.0;}}
   W.atrium=A;return A}
 function atriumCube(A,now){const C=A.cube;if(!C)return;const F=fFeatured();if(!F.length)return;
   if(!C.loading&&now>C.next){C.loading=true;C.idx=(C.idx+1)%F.length;const f=F[C.idx],it=DATA[f.k].items[f.i];
@@ -902,7 +915,7 @@ addEventListener('keydown',e=>{if(e.code==='KeyB'&&PEEK.k>=0&&PEEK.links&&PEEK.l
 // ---- minimap extras: wing labels (other wings at their real position, current wing in the corner) + teleport pads
 function fToAct(q,x,z){const C=UNI.place[q],B=UNI.place[UNI.act];if(!C||!B)return [x,z];let [gx,gz]=rotY(C.a,x,z);gx+=C.x;gz+=C.z;return rotY(-B.a,gx-B.x,gz-B.z)}
 function fMapExtra(g,X,Z){if(!UNI.on||!UNI.act)return;g.save();g.font='bold 9px "Space Mono", monospace';g.textAlign='center';g.textBaseline='middle';
-  const SH={hub:'ATRIUM',eth:'GLITCH',tez:'ARCHIVE',sol:'VAULT'};
+  const SH={hub:'ATRIUM',eth:'GLITCH',tez:'ARCHIVE',sol:'VAULT',xr:'CROSSROADS'};
   for(const q of UNI_KEYS){const V=UNI.W[q];if(!V||!V.tb)continue;const b=V.tb;const [x,z]=fToAct(q,(b.x0+b.x1)/2,(b.z0+b.z1)/2);const px=X(x),pz=Z(z);
     if(q!==UNI.act&&px>8&&px<142&&pz>8&&pz<142){g.fillStyle='rgba(0,0,0,.7)';const w=g.measureText(SH[q]).width+6;g.fillRect(px-w/2,pz-6,w,12);g.fillStyle='#FFD400';g.fillText(SH[q],px,pz)}
     for(const pd of (V.pads||[])){const [x2,z2]=fToAct(q,pd.x,pd.z),a=X(x2),c=Z(z2);if(a<0||a>150||c<0||c>150)continue;g.fillStyle='#FFD400';g.beginPath();g.moveTo(a,c-4);g.lineTo(a+4,c);g.lineTo(a,c+4);g.lineTo(a-4,c);g.closePath();g.fill()}}
@@ -911,7 +924,7 @@ function fMapExtra(g,X,Z){if(!UNI.on||!UNI.act)return;g.save();g.font='bold 9px 
 const PADS={busy:0,arm:true,fx:null};
 function padFree(W,x,z,rad){return navFreeish(W,x,z,rad)}
 function navFreeish(W,x,z,rad){for(const b of W.boxes){const dx=Math.abs(x-b.cx),dz=Math.abs(z-b.cz);if(b.a){if(Math.hypot(dx,dz)<b.r+rad)return false}else if(dx<b.hx+rad&&dz<b.hz+rad)return false}return true}
-function padSpots(W){const k=W.key;if(k==='hub')return [{x:-6.6,z:11.4,to:'eth'},{x:12.6,z:-6.6,to:'tez'},{x:-12.8,z:-4.4,to:'sol'}];
+function padSpots(W){const k=W.key;if(k==='hub')return [{x:-6.6,z:11.4,to:'eth'},{x:12.6,z:-6.6,to:'tez'},{x:-12.8,z:-4.4,to:'sol'},{x:5.4,z:-10.4,to:'xr'}];
   const rooms=W.rooms.filter(r=>r.art&&r.rect);if(!rooms.length)return [];let cx=0,cz=0;for(const r of rooms){cx+=r.rect.x;cz+=r.rect.z}cx/=rooms.length;cz/=rooms.length;
   const rs=rooms.slice().sort((a,b)=>Math.hypot(a.rect.x-cx,a.rect.z-cz)-Math.hypot(b.rect.x-cx,b.rect.z-cz));
   for(const r of rs.slice(0,8)){const q=r.rect;for(let i=0;i<25;i++){const x=q.x+(fHash(i*5+1)-.5)*q.w*.5,z=q.z+(fHash(i*5+2)-.5)*q.d*.5;if(padFree(W,x,z,1.3))return [{x,z,to:'hub',room:r.label}]}}
@@ -1205,7 +1218,7 @@ function buildGroups(key){
         get('own:'+t,{kind:'own',title:t,own:true}).rows.push(r)
       } else get('own',{kind:'own',title:'MR. TOASTY',own:true}).rows.push(r);
       continue}
-    if(r.it[12]&&xN(r.it[12])>=MIN){get('x:'+r.it[12],{kind:'multi',xid:r.it[12]}).rows.push(r);continue}
+    if(r.it[12]&&(key==='xr'||xN(r.it[12])>=MIN)){get('x:'+r.it[12],{kind:'multi',xid:r.it[12]}).rows.push(r);continue}
     const c=creds[r.it[2]];
     if(c){ if(cnt.get(c)>=MIN)get('a:'+c,{kind:'artist',cred:c}).rows.push(r); else get('shared',{kind:'shared',title:'COLLECTED WORKS'}).rows.push(r); continue}
     const ci=r.it[1];
@@ -1222,7 +1235,7 @@ function buildGroups(key){
         if(top[0][1]>=g.rows.length*0.5){g.title=top[0][0];g.sub='BY '+g.cred}
         else {g.title=g.cred;g.sub='ARTIST WALLET'}
       } else {g.title=g.cred.replace(/\.eth$/i,'.eth');g.sub=top.slice(0,2).map(e=>e[0]).join(' · ')}
-    } else if(g.kind==='multi'){const X=(DATA._x||{})[g.xid]||{};g.title=X.title||g.xid;g.chains=X.chains||[];g.sub='MULTI-CHAIN ARTIST · '+g.chains.map(c=>CHAIN_LONG[c]||c).join(' + ')}
+    } else if(g.kind==='multi'){const X=(DATA._x||{})[g.xid]||{};g.title=X.title||g.xid;g.chains=X.chains||[];g.sub='CROSS-CHAIN ARTIST · '+g.chains.map(c=>CHAIN_LONG[c]||c).join(' + ')}
     else if(g.kind==='own'){g.sub=key==='sol'?`COLLECTION · ${g.rows.length} PIECES`:'ORIGINALS BY MR. TOASTY'}
     else if(g.kind==='collection'){g.sub='COLLECTION · ARTIST NOT LISTED'}
     else {g.sub='ARTISTS WITH 1–2 PIECES SHARE THIS ROOM'}
@@ -1429,7 +1442,7 @@ function layoutTez(G,th){
   const capCell=chSlots({x:0,z:0,w:CW,d:CD,doors:{W:[{o:0,w:DW}],E:[{o:0,w:DW}]},entry:'W',cands},th).cap;
   // chain of cells: index 0 = lobby
   const cells=[{g:null}];
-  for(const g of G.groups){const sizes=keyChunks(g,capCell);let off=0;sizes.forEach((c,k)=>{cells.push({g,off,c,k,m:sizes.length});off+=c})}
+  for(const g of G.groups){const sizes=keyChunks(g,Math.min(capCell,30));let off=0;sizes.forEach((c,k)=>{cells.push({g,off,c,k,m:sizes.length});off+=c})}
   const pos=i=>{const r=Math.floor(i/C);let c=i%C;if(r%2)c=C-1-c;return{r,c,x:c*px,z:r*pz}};
   const doorOff=i=>((i%3)-1)*1.8;
   cells.forEach((cl,i)=>{
@@ -1901,8 +1914,8 @@ function placeProps(L,th,key){
       const ord=pickOrder(x,az,used,false),ord2=ord.length?ord:pickOrder(x,az,[],false),t=ord2.find(q=>PSTAT[q]||q==='orb'||q==='neon'||q==='vitrine')||ord2[0],ry=PSTAT[t]?(c%2?Math.PI/2:-Math.PI/2):pr()*6.28,b=pbox(t,ry);
       out.push({t,x,z:az,ry,R:PHALF[t],hx:b.hx,hz:b.hz,a:PSTAT[t]?b.a:0,room:0});note(t,x,az,0)}
   }
-  if(UNI.on){const zs=[];for(const r of L.rooms)for(const s of (r.ch&&r.ch.slots)||[])zs.push(s);
-    for(let i=out.length-1;i>=0;i--){const p=out[i],R=p.R||0.5;if(zs.some(s=>{const nx=Math.sin(s.ry),nz=Math.cos(s.ry),u=(p.x-s.x)*nz-(p.z-s.z)*nx,v=(p.x-s.x)*nx+(p.z-s.z)*nz,hw=Math.max(s.w||0,2.5)/2+0.3;return Math.abs(u)<hw+R&&v>-R&&v<2.2+R})){out.splice(i,1)}}
+  if(UNI.on){const zs=[];for(const r of L.rooms)for(const s of (r.ch&&r.ch.slots)||[])zs.push(s);for(const b of L.boards)if(/^hubxr/.test(b.kind))zs.push({x:b.x,z:b.z,ry:b.ry,w:b.w+1,dz:10});
+    for(let i=out.length-1;i>=0;i--){const p=out[i],R=p.R||0.5;if(zs.some(s=>{const nx=Math.sin(s.ry),nz=Math.cos(s.ry),u=(p.x-s.x)*nz-(p.z-s.z)*nx,v=(p.x-s.x)*nx+(p.z-s.z)*nz,hw=Math.max(s.w||0,2.5)/2+0.3;return Math.abs(u)<hw+R&&v>-R&&v<(s.dz||2.2)+R})){out.splice(i,1)}}
     const keptS=[];for(let i=0;i<out.length;i++){const p=out[i];if(!STAT[p.t])continue;const m=MODELOF(p.t);if(keptS.some(q=>q.m===m&&Math.hypot(q.x-p.x,q.z-p.z)<15)){out.splice(i,1);i--;continue}keptS.push({m,x:p.x,z:p.z})}}
   return out;
 }
@@ -2526,16 +2539,16 @@ function disposeWorld(){
   world=null;
 }
 
-function buildWorld(key){
-  if(!UNI.on)disposeWorld();_seed=11;const _grp=new THREE.Group();_grp.name='wing:'+key;SCENE0.add(_grp);scene=_grp;try{
-  const M=GAL[key],th=TH[key],D0=DATA[key];
+function buildWorld(WK){const key=WK==='xr'?'tez':WK;
+  if(!UNI.on)disposeWorld();_seed=11;const _grp=new THREE.Group();_grp.name='wing:'+WK;SCENE0.add(_grp);scene=_grp;try{
+  const M=GAL[WK],th=TH[WK],D0=DATA[WK];
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=th.exp||1.1;
   const TE=themeEnv(key,th);
-  const GR=buildGroups(key),items=GR.items,n=items.length;
-  const L=(key==='hub'?layoutHub:key==='eth'?layoutEth:key==='tez'?layoutTez:layoutSol)(GR,th);if(UNI.on&&key!=='hub')openPortal(L,key);
+  const GR=buildGroups(WK),items=GR.items,n=items.length;
+  const L=(WK==='xr'?layoutXr:key==='hub'?layoutHub:key==='eth'?layoutEth:key==='tez'?layoutTez:layoutSol)(GR,th);if(UNI.on&&key!=='hub')openPortal(L,WK);
   SECRET.carve=null;if(!UNI.on||key==='eth'){const fence={rect:{x:0,z:-1000,w:4000,d:2000}};if(UNI.on)L.rooms.push(fence);try{SECRET.carve=secretCarve(L,th,key)}catch(e){console.warn('secret',e)}if(UNI.on)L.rooms.splice(L.rooms.indexOf(fence),1)}
-  L.ret=null;if(UNI.on&&key!=='hub'){try{L.ret=retCarve(L,th,key)}catch(e){console.warn('return',e)}}if(UNI.on)uniBenchFix(L);
-  const W={key,M,items,rooms:L.rooms,boxes:[],pieces:[],loaded:0,loading:0,L,groups:GR.groups,th,specials:[],grp:_grp};
+  L.ret=null;if(UNI.on&&key!=='hub'){try{L.ret=retCarve(L,th,WK)}catch(e){console.warn('return',e)}}if(UNI.on)uniBenchFix(L);
+  const W={key:WK,skey:key,M,items,rooms:L.rooms,boxes:[],pieces:[],loaded:0,loading:0,L,groups:GR.groups,th,specials:[],grp:_grp};
   const H=th.H,BB=UNI.on?floorBounds(L):L.bounds,FM=UNI.on?0:2;
   if(!UNI.on){scene.background=new THREE.Color(th.bg);scene.fog=new THREE.Fog(th.fog[0],th.fog[1],th.fog[2])}
   W.hemi=new THREE.HemisphereLight(th.hemi[0],th.hemi[1],th.hemi[2]);scene.add(W.hemi);
@@ -2556,7 +2569,7 @@ function buildWorld(key){
   if(th.ceilKind==='coffer'){const ct=texCoffer();ct.wrapS=ct.wrapT=THREE.RepeatWrapping;ct.repeat.set(fw/5,fd/5);ceilMat=new THREE.MeshBasicMaterial({map:ct})}
   else if(th.ceilKind==='truss'){const rt=texRoof();rt.wrapS=rt.wrapT=THREE.RepeatWrapping;rt.repeat.set(fw/1.8,fd/8);rt.anisotropy=Math.min(4,MAXANI);ceilMat=new THREE.MeshBasicMaterial({map:rt,color:0xc8c8c8})}
   else ceilMat=th.ceilKind==='sky'&&!QHI?new THREE.MeshLambertMaterial({color:0xf6f7f9}):th.ceilKind==='sky'?surfMat(new THREE.MeshStandardMaterial({color:0xf6f7f9,roughness:1,envMap:TE,envMapIntensity:.4}),{grain:.03,ao:1,aoC:1,key:'c'}):new THREE.MeshBasicMaterial({color:0x0b0b0c});
-  const ceil=new THREE.Mesh(new THREE.PlaneGeometry(fw,fd),ceilMat);ceil.rotation.x=Math.PI/2;ceil.position.set(fcx,H,fcz);scene.add(ceil);
+  const ceil=new THREE.Mesh(new THREE.PlaneGeometry(fw,fd),ceilMat);ceil.rotation.x=Math.PI/2;ceil.position.set(fcx,H,fcz);scene.add(ceil);if(WK==='xr'&&UNI.on)xrSplitPlanes(L,[floor,ceil],FM);
   // ---- walls ----
   const wl=L.walls.filter(b=>!b.noRender);
   const wim=new THREE.InstancedMesh(BG,surfMat(QHI?new THREE.MeshStandardMaterial({color:th.wall,roughness:th.wallRough,metalness:0,envMap:TE,envMapIntensity:key==='tez'?.35:.18}):new THREE.MeshLambertMaterial({color:th.wall}),{f:2.2,grain:key==='tez'?.025:.06,ao:key==='tez'?.72:key==='sol'?.62:.5,aoH:key==='tez'?.7:1.1,H:H,aoC:key==='tez'?.86:.7,rv:.2,key:key==='sol'?'wi':'w',ind:key==='sol'?1:0}),wl.length);
@@ -2753,7 +2766,7 @@ function buildWorld(key){
   W.spawn=L.spawn;W.nArtist=L.nArtist;
   try{gfxDecor(W,L,key,th)}catch(e){console.warn('gfx decor',e)}
   if(UNI.on&&key==='hub')try{atriumBuild(W,L,th)}catch(e){console.warn('atrium',e)}
-  featBuild(W,key,th);
+  featBuild(W,WK,th);
   if(!UNI.on){W.body=buildBody();scene.add(W.body)}
   if(!UNI.on)world=W;return W;
   }finally{scene=SCENE0}
@@ -2782,7 +2795,7 @@ function floorBounds(L){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const b of L.walls
   x0=Math.min(x0,b.cx-hx);x1=Math.max(x1,b.cx+hx);z0=Math.min(z0,b.cz-hz);z1=Math.max(z1,b.cz+hz)}return{x0,x1,z0,z1}}
 // layout only (no 3D) - for the atrium's directory + floor-plan board, before the wings are built
 function uniLayout(key){if(UNI.lay[key])return UNI.lay[key];const s0=_seed;_seed=11;const GR=buildGroups(key);
-  const L=(key==='eth'?layoutEth:key==='tez'?layoutTez:layoutSol)(GR,TH[key]);openPortal(L,key);_seed=s0;return UNI.lay[key]={GR,L,place:placeFor(key,L)}}
+  const L=(key==='xr'?layoutXr:key==='eth'?layoutEth:key==='tez'?layoutTez:layoutSol)(GR,TH[key]);openPortal(L,key);_seed=s0;return UNI.lay[key]={GR,L,place:placeFor(key,L)}}
 // ---------------------------------------------------------------- atrium layout
 function layoutHub(G,th){
   const L=newLayout(th),H=th.H,{HW,HD,P}=HUB,ports=hubPorts();
@@ -2803,58 +2816,111 @@ function layoutHub(G,th){
   L.boards.push({x:-inE,z:P.sol.o,ry:Math.PI/2,y:P.sol.top+1.75,w:10,h:2.7,kind:'wing:sol'});
   L.boards.push({x:0,z:-inN,ry:0,y:6.9,w:12,h:3.36,kind:'hubtitle'});
   L.boards.push({x:-9.6,z:-inN,ry:0,y:3.35,w:7.2,h:5.33,kind:'hubmap'});
-  L.boards.push({x:9.6,z:-inN,ry:0,y:3.35,w:7.2,h:5.33,kind:'hubdir'});
+  L.boards.push({x:P.xr.o,z:-inN,ry:0,y:P.xr.top+1.55,w:8.4,h:2.27,kind:'wing:xr'});
   L.boards.push({x:inE,z:9.5,ry:-Math.PI/2,y:3.35,w:7.2,h:5.33,kind:'hubwings'});
   // benches facing the directory boards
-  for(const x of [-9.6,9.6]){L.benches.push({x,z:-HD/2+5.6,a:0});L.walls.push({cx:x,cz:-HD/2+5.6,hx:th.bench.L/2,hz:th.bench.W/2,a:0,y0:0,y1:0,solid:true,noRender:true,bench:true})}
+  for(const x of [-9.6]){L.benches.push({x,z:-HD/2+5.6,a:0});L.walls.push({cx:x,cz:-HD/2+5.6,hx:th.bench.L/2,hz:th.bench.W/2,a:0,y0:0,y1:0,solid:true,noRender:true,bench:true})}
   for(const r of L.rooms)L.lights.push({x:r.rect.x,z:r.rect.z,y:H-2.4});
   L.extra.hub={HW,HD,ports};
   if(!PRIZE.off)prizePlace(L);
   clampPlates(L,th);L.bounds=extent(L.walls);L.nArtist=0;
   return L;
 }
+// ---------------------------------------------------------------- THE CROSSROADS (cross-chain wing, 2026-12-14)
+// Archive cell geometry in a night-gallery skin: buildWorld maps 'xr' -> 'tez' for looks only; data, layout, portal, EXIT loop, NPCs, tour and HUD are its own
+TH.xr=Object.assign({},TH.tez,{fog:[0x0b0810,24,74],bg:0x0b0810,hemi:[0xfff1fa,0x3a3040,1.6],dl:0.42,
+  wall:0x2a2730,dado:0x0b0a0d,dadoH:0.9,crown:0xFF2BD6,base:0x0b0a0d,ceilKind:'dark',
+  frames:[{b:0.05,d:0.07,c:0x0c0c0e,m:0.24,mc:0xf6f4ee},{b:0.055,d:0.07,c:0xcaa56c,m:0.2,mc:0xf8f6f1},{b:0.05,d:0.08,c:0xFF2BD6,m:0.22,mc:0x101012}],
+  plaque:[0.24,0.09,0x111113],lampCol:0xffeef8,lampK:0.09,washCol:0xffe6f6,washK:0.18,floorTint:0x8f7458,
+  bench:{L:3.2,W:0.55,seat:0x2a1630,leg:0xFF2BD6,h:0.44},glow:'#FF2BD6',font:'400 {s}px Anton, Impact, sans-serif',sign:'stencil'});
+function layoutXr(G,th){
+  const L=newLayout(th),H=th.H,CW=20,CD=18,GAP=4.5,DW=4,{N0,C,LW,EX,XO}=XR;
+  const px=CW+T+GAP,pz=CD+T+GAP;
+  const cands=[{x:-4.4,z:4.5,len:6.4,a:0.55},{x:4.4,z:-4.5,len:6.4,a:0.55},{x:-4.4,z:-4.5,len:6.4,a:-0.55},{x:4.4,z:4.5,len:6.4,a:-0.55}];
+  // the spine's rooms have doors on both short walls (one off-centre), so size every room for the tightest door layout
+  const capCell=Math.min(...[{W:[{o:0,w:DW}],E:[{o:0,w:DW}]},{S:[{o:XO,w:DW}],N:[{o:0,w:DW}]},{S:[{o:0,w:DW}],N:[{o:0,w:DW}]},{S:[{o:0,w:DW}],E:[{o:1.8,w:DW}]},{S:[{o:0,w:DW}],W:[{o:-1.8,w:DW}]}].map(d=>chSlots({x:0,z:0,w:CW,d:CD,doors:d,entry:Object.keys(d)[0],cands},th).cap));
+  const cells=[{g:null}];
+  for(const g of G.groups){const sz=keyChunks(g,capCell);let off=0;sz.forEach((c,k)=>{cells.push({g,off,c,k,m:sz.length});off+=c})}
+  // spine (one column, straight away from the atrium) for N0 cells, then a snake of C columns
+  const pos=i=>{if(i<N0)return{r:i,c:0,x:0,z:i*pz};const j=i-N0,rr=Math.floor(j/C);let c=j%C;if(rr%2)c=C-1-c;const r=N0+rr;return{r,c,x:c*px,z:r*pz}};
+  const dirTo=(a,b)=>b.r!==a.r?(b.r>a.r?'N':'S'):(b.c>a.c?'E':'W');
+  const doorOff=i=>((i%3)-1)*1.8,offAt=(i,d)=>(d==='N'||d==='S')?(i===0?XO:0):doorOff(i);
+  cells.forEach((cl,i)=>{const p=pos(i);cl.p=p;const prev=i>0?pos(i-1):null,next=i<cells.length-1?pos(i+1):null;cl.doors={};cl.entry='S';
+    if(prev){cl.entry=dirTo(p,prev);const o=offAt(i-1,dirTo(prev,p));cl.doors[cl.entry]=[{o,w:DW}];cl.entryOff=o}
+    if(next){cl.exitSide=dirTo(p,next);const o=offAt(i,cl.exitSide);cl.doors[cl.exitSide]=[{o,w:DW}];cl.exitOff=o}});
+  cells.forEach((cl,i)=>{
+    const spec={x:cl.p.x,z:cl.p.z,w:i===0?LW:CW,d:CD,doors:cl.doors,entry:i===0?'S':cl.entry,cands:i===0?[]:cands};
+    if(i===0){const room=addRoom(L,spec,null,0,0,0,1,{label:'Entrance'});room.ex=EX;room.ez=cl.p.z-CD/2+3.6;room.yaw=Math.PI;cl.room=room;return}
+    const room=addRoom(L,spec,cl.g,cl.off,cl.c,cl.k,cl.m,{});cl.room=room;if(cl.k===0)cl.g.firstRoom=room});
+  cells.forEach((cl,i)=>{if(i===0)return;const pv=cells[i-1],ent=cl.entry,dv=DIRV[ent],o=cl.entryOff;
+    if(ent==='W'||ent==='E'){const wx=cl.p.x+dv[0]*CW/2,wz=cl.p.z+o,px2=pv.p.x-dv[0]*CW/2,mx=(wx+px2)/2,hl=Math.abs(wx-px2)/2;
+      for(const sg of [-1,1])L.walls.push({cx:mx,cz:wz+sg*(DW/2+T/2),hx:hl,hz:T/2,a:0,y0:0,y1:H,solid:true});
+      L.signs.push({room:cl.room,x:wx+dv[0]*(T/2+0.03),z:wz,ry:dv[0]>0?Math.PI/2:-Math.PI/2,y:th.signY,w:3.5,h:0.95})}
+    else{const pw=i===1?LW:CW,wx=cl.p.x+o,wz=cl.p.z+dv[1]*CD/2,pz2=pv.p.z-dv[1]*CD/2,mz=(wz+pz2)/2,hl=Math.abs(wz-pz2)/2;
+      for(const sg of [-1,1])L.walls.push({cx:wx+sg*(DW/2+T/2),cz:mz,hx:T/2,hz:hl,a:0,y0:0,y1:H,solid:true});
+      L.signs.push({room:cl.room,x:wx,z:wz+dv[1]*(T/2+0.03),ry:dv[1]>0?0:Math.PI,y:th.signY,w:3.5,h:0.95})}});
+  const lob=cells[0].p;
+  L.spawn={x:EX,z:lob.z-CD/2+3.6,yaw:Math.PI};
+  L.exit={x:EX,z:lob.z-CD/2+T/2+0.04,ry:0,nx:0,nz:1};
+  // entry sign (name + what the wing is) on the far wall, beside the door on; artist directory on the side wall (both 4 cm proud of the wall face)
+  L.boards.push({x:-6.2,z:lob.z+CD/2-T/2-0.04,ry:Math.PI,y:3.3,w:10,h:4.6,kind:'hubxrtitle'},{x:lob.x+LW/2-T/2-0.04,z:lob.z+0.6,ry:-Math.PI/2,y:2.95,w:6.6,h:4.88,kind:'hubxrdir'});
+  for(const r of L.rooms)L.lights.push({x:r.rect.x,z:r.rect.z,y:H});
+  L.extra.xr={zt:(N0-.5)*pz,N0,cells:cells.length};
+  clampPlates(L,th);
+  L.bounds=extent(L.walls);L.nArtist=G.groups.length;
+  return L;
+}
 function hubProps(L,out,note,pr){ // the atrium's own pieces: a roped neon showpiece in the middle, plants + two busts against the walls
   const {HW,HD}=HUB,F=T/2+0.06;
   const add=(t,x,z,ry,ring)=>{const b=ring?{hx:RING_R,hz:RING_R,a:0}:pbox(t,ry);out.push({t,x,z,ry,R:ring?RING_R:PHALF[t],hx:b.hx,hz:b.hz,a:ring?0:(PSTAT[t]?b.a:0),room:0,ring:!!ring});note(t,x,z,0)};
   add('neon',0,1.5,0,true);
-  for(const [x,z] of [[-HW/2+F+.47,HD/2-F-.47],[HW/2-F-.47,HD/2-F-.47],[-HW/2+F+.47+1.6,-HD/2+F+.47],[HW/2-F-.47-1.6,-HD/2+F+.47]])add('plant',x,z,Math.atan2(x,z));
+  for(const [x,z] of [[-HW/2+F+.47,HD/2-F-.47],[HW/2-F-.47,HD/2-F-.47],[-HW/2+F+.47+1.6,-HD/2+F+.47],[HW/2-F-.47,-HD/2+F+.47]])add('plant',x,z,Math.atan2(x,z));
   add('apollo',-HW/2+F+PHALF.apollo+.02,7.5,Math.PI/2);add('bustD',HW/2-F-.31-.02,-7.5,-Math.PI/2);
 }
 // ---------------------------------------------------------------- atrium boards
 function hubBoardTex(kind){
-  const R=kind==='hubtitle'?0.28:kind.startsWith('wing:')?0.27:0.74,dw=1024,dh=Math.round(dw*R);
+  const R=kind==='hubtitle'?0.28:kind==='hubxrtitle'?0.46:kind.startsWith('wing:')?0.27:0.74,dw=1024,dh=Math.round(dw*R);
   const Y='#FFD400',AN='Anton, Impact, sans-serif',MONO='"Space Mono",monospace';
   const frame=(g,w,h)=>{g.fillStyle='#050505';g.fillRect(0,0,w,h);g.strokeStyle=Y;g.lineWidth=8;g.strokeRect(8,8,w-16,h-16);g.lineWidth=2;g.strokeRect(22,22,w-44,h-44);
     for(let i=0;i<5;i++){g.fillStyle=i%2?'rgba(255,43,214,.10)':'rgba(25,242,242,.10)';g.fillRect(30+((i*197)%(w-160)),30+((i*83)%(h-60)),110+(i*37)%90,3)}};
   const glitchText=(g,t,x,y)=>{g.fillStyle='rgba(255,43,214,.55)';g.fillText(t,x-3,y);g.fillStyle='rgba(25,242,242,.55)';g.fillText(t,x+3,y);g.fillStyle=Y;g.fillText(t,x,y)};
-  const nPieces=['eth','tez','sol'].reduce((s,k)=>s+DATA[k].items.length,0);
+  const nPieces=['eth','tez','sol','xr'].reduce((s,k)=>s+DATA[k].items.length,0);
   return canvasTex(dw,dh,(g,w,h)=>{frame(g,w,h);g.textAlign='center';g.textBaseline='alphabetic';
     if(kind==='hubtitle'){fitFont(g,'400 {s}px '+AN,'THE TOASTER ART GALLERY',w-90,150,40);glitchText(g,'THE TOASTER ART GALLERY',w/2,h*0.6);
       g.font='700 22px '+MONO;g.fillStyle='#e8e0c4';g.fillText(`${nPieces.toLocaleString('en-US')} PIECES  ·  ETHEREUM · BASE · TEZOS · SOLANA  ·  PROUDLY VETERAN-OWNED`,w/2,h*0.84);return}
     if(kind.startsWith('wing:')){const k=kind.slice(5),M=GAL[k],ac=M.ac;
       g.fillStyle=ac;g.fillRect(30,h-44,w-60,6);
-      g.font='700 22px '+MONO;g.fillStyle=ac;g.fillText((k==='eth'?'▲ ':k==='tez'?'▶ ':'◀ ')+WING_SUB[k].toUpperCase(),w/2,62);
+      g.font='700 22px '+MONO;g.fillStyle=ac;g.fillText(k==='xr'?'▼ CROSS-CHAIN WING · ONE ROOM PER ARTIST, EVERY CHAIN':(k==='eth'?'▲ ':k==='tez'?'▶ ':'◀ ')+WING_SUB[k].toUpperCase(),w/2,62);
       fitFont(g,'400 {s}px '+AN,M.name.toUpperCase(),w-120,130,40);glitchText(g,M.name.toUpperCase(),w/2,h*0.78);return}
-    if(kind==='hubdir'){ // the multi-chain artists, where to find them
-      const X=DATA._x||{},E=uniLayout('eth');g.font='400 64px '+AN;glitchText(g,'MULTI-CHAIN ARTISTS',w/2,96);
-      g.font='400 20px '+MONO;g.fillStyle='#e8e0c4';g.fillText('One room each in THE GLITCH CHAMBER (behind you, through the north arch)',w/2,134);
+    if(kind==='hubxrtitle'){ // The Crossroads entry sign: name, subtitle and what the wing is
+      const ac=GAL.xr.ac,X=DATA._x||{};g.fillStyle=ac;g.fillRect(30,h-40,w-60,6);
+      g.font='700 22px '+MONO;g.fillStyle=ac;g.fillText('SOUTH WING  ·  CROSS-CHAIN WING',w/2,66);
+      fitFont(g,'400 {s}px '+AN,'THE CROSSROADS',w-160,130,50);glitchText(g,'THE CROSSROADS',w/2,186);
+      g.font='400 22px '+MONO;g.fillStyle='#f1ead2';const lines=[];let ln='';for(const wd of XR_DESC.split(' ')){const t=ln?ln+' '+wd:wd;if(g.measureText(t).width>w-120){lines.push(ln);ln=wd}else ln=t}lines.push(ln);
+      lines.forEach((t,i)=>g.fillText(t,w/2,236+i*31));
+      const ch=new Set();for(const k of Object.keys(X))for(const c of X[k].chains||[])ch.add(c);const cs=['ETH','BASE','TEZ','SOL'].filter(c=>ch.has(c));
+      g.font='700 18px '+MONO;let cx=w/2-(cs.length*112-12)/2;const cy=h-96;for(const c of cs){g.fillStyle=CHAIN_COL[c]||'#888';g.fillRect(cx,cy,100,28);g.fillStyle='#050505';g.fillText(c,cx+50,cy+21);cx+=112}
+      g.fillStyle=Y;g.font='700 18px '+MONO;g.fillText(Object.keys(X).length+' ARTISTS  ·  '+DATA.xr.items.length+' PIECES  ·  ONE ROOM EACH',w/2,cy-14);return}
+    if(kind==='hubxrdir'){ // the cross-chain artists and their rooms (stands in The Crossroads lobby; was the atrium's multi-chain directory)
+      const X=DATA._x||{},E=uniLayout('xr');g.font='400 64px '+AN;glitchText(g,'CROSS-CHAIN ARTISTS',w/2,96);
+      g.font='400 20px '+MONO;g.fillStyle='#e8e0c4';g.fillText('One room each, in this order  ·  every chain under one roof',w/2,134);
       const gs=E.GR.groups.filter(x=>x.kind==='multi'&&x.firstRoom),n=gs.length,cols=n>9?2:1,rows=Math.ceil(n/cols),colW=(w-80)/cols,rh=Math.min(52,(h-200)/Math.max(rows,1));
       gs.forEach((x,i)=>{const c=Math.floor(i/rows),r=i%rows,X0=48+c*colW,Y0=190+r*rh,xi=X[x.xid]||{};
-        g.textAlign='left';g.font='700 19px '+MONO;g.fillStyle=Y;g.fillText('RM '+NUMS(x.firstRoom.ri+1),X0,Y0);
+        g.textAlign='left';g.font='700 19px '+MONO;g.fillStyle=GAL.xr.ac;g.fillText('RM '+NUMS(x.firstRoom.ri+1),X0,Y0);
         g.fillStyle='#f4efdc';let fs=24;g.font=`400 ${fs}px ${AN}`;const nm=cleanName(x.title).toUpperCase();while(g.measureText(nm).width>colW*0.46&&fs>14){fs--;g.font=`400 ${fs}px ${AN}`}g.fillText(nm,X0+92,Y0+2);
         let cx=X0+92+Math.min(colW*0.46,g.measureText(nm).width)+12;g.font='700 15px '+MONO;
         for(const c2 of xi.chains||[]){const t=c2+' '+(xi.n?xi.n[c2]:''),tw=g.measureText(t).width+12;g.fillStyle=CHAIN_COL[c2]||'#888';g.fillRect(cx,Y0-17,tw,22);g.fillStyle='#050505';g.fillText(t,cx+6,Y0);cx+=tw+6}});
       return}
     if(kind==='hubwings'){g.font='400 64px '+AN;glitchText(g,'THE WINGS',w/2,96);
-      const rows=[['eth','▶ NORTH ARCH'],['tez','◀ WEST DOOR · THIS WALL'],['sol','▼ EAST GATE · BEHIND YOU']];
-      rows.forEach(([k,dir],i)=>{const M=GAL[k],D0=DATA[k],Y0=190+i*160,gr=uniLayout(k).GR.groups;g.textAlign='left';
-        g.fillStyle=M.ac;g.fillRect(48,Y0-48,10,120);g.font='700 20px '+MONO;g.fillText(dir,74,Y0-26);
+      const rows=[['eth','▶ NORTH ARCH'],['tez','◀ WEST DOOR · THIS WALL'],['sol','▼ EAST GATE · BEHIND YOU'],['xr','◀ SOUTH DOOR · BESIDE THE STREET ENTRANCE']];
+      rows.forEach(([k,dir],i)=>{const M=GAL[k],D0=DATA[k],Y0=176+i*140,gr=uniLayout(k).GR.groups;g.textAlign='left';
+        g.fillStyle=M.ac;g.fillRect(48,Y0-48,10,112);g.font='700 20px '+MONO;g.fillText(dir,74,Y0-26);
         g.fillStyle=Y;fitFont(g,'400 {s}px '+AN,M.name.toUpperCase(),w-140,52,24);g.fillText(M.name.toUpperCase(),74,Y0+24);
         g.font='400 19px '+MONO;g.fillStyle='#e8e0c4';g.fillText(`${D0.items.length} pieces · ${gr.length} rooms of artists / collections · ${WING_SUB[k]}`,74,Y0+56)});
       return}
     if(kind==='hubmap'){ // floor plan of the whole building
       g.font='400 56px '+AN;glitchText(g,'FLOOR PLAN',w/2,84);
-      const wings=['eth','tez','sol'].map(k=>({k,...uniLayout(k)}));const hubL={walls:[{cx:0,cz:HUB.HD/2,hx:HUB.HW/2,hz:T/2},{cx:0,cz:-HUB.HD/2,hx:HUB.HW/2,hz:T/2},{cx:HUB.HW/2,cz:0,hx:T/2,hz:HUB.HD/2},{cx:-HUB.HW/2,cz:0,hx:T/2,hz:HUB.HD/2}]};
+      const wings=['eth','tez','sol','xr'].map(k=>({k,...uniLayout(k)}));const hubL={walls:[{cx:0,cz:HUB.HD/2,hx:HUB.HW/2,hz:T/2},{cx:0,cz:-HUB.HD/2,hx:HUB.HW/2,hz:T/2},{cx:HUB.HW/2,cz:0,hx:T/2,hz:HUB.HD/2},{cx:-HUB.HW/2,cz:0,hx:T/2,hz:HUB.HD/2}]};
       let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;const segs=[];
       const push=(k,b,pl)=>{if(b.noRender||b.bench||(b.y0||0)>0)return;const cs=[[-b.hx,-b.hz],[b.hx,-b.hz],[b.hx,b.hz],[-b.hx,b.hz]].map(([u,v])=>{const ca=Math.cos(b.a||0),sa=Math.sin(b.a||0);const lx=b.cx+u*ca+v*sa,lz=b.cz-u*sa+v*ca;const [gx,gz]=rotY(pl.a,lx,lz);return[gx+pl.x,gz+pl.z]});
         for(const [x,z] of cs){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z)}segs.push({k,cs})};
@@ -2863,7 +2929,7 @@ function hubBoardTex(kind){
       for(const s of segs){g.fillStyle=s.k==='hub'?Y:GAL[s.k].ac;g.beginPath();s.cs.forEach(([x,z],i)=>i?g.lineTo(X(x),Z(z)):g.moveTo(X(x),Z(z)));g.closePath();g.fill()}
       const lab=(t,x,z,c)=>{g.font='400 26px '+AN;g.textAlign='center';g.fillStyle='rgba(0,0,0,.75)';const tw=g.measureText(t).width;g.fillRect(X(x)-tw/2-6,Z(z)-24,tw+12,32);g.fillStyle=c;g.fillText(t,X(x),Z(z))};
       for(const wg of wings){const bb=tightBounds(wg.L),[cx,cz]=rotY(wg.place.a,(bb.x0+bb.x1)/2,(bb.z0+bb.z1)/2);lab(WING_SHORT[wg.k],cx+wg.place.x,cz+wg.place.z,GAL[wg.k].ac)}
-      lab('ATRIUM',0,2,Y);g.fillStyle='#ff2bd6';g.beginPath();g.arc(X(0),Z(-HUB.HD/2+3.2),9,0,7);g.fill();g.font='700 18px '+MONO;g.fillStyle='#ff2bd6';g.textAlign='center';g.fillText('YOU ARE HERE · STREET DOOR',X(0),Math.max(top+10,Z(-HUB.HD/2)-14));return}
+      lab('ATRIUM',0,2,Y);g.fillStyle='#ffffff';g.beginPath();g.arc(X(0),Z(-HUB.HD/2+3.2),9,0,7);g.fill();g.font='700 18px '+MONO;g.fillStyle='#ffffff';g.textAlign='center';g.fillText('YOU ARE HERE · STREET DOOR',X(0),Math.max(top+10,Z(-HUB.HD/2)-14));return}
   },{nomip:false});
 }
 // ---------------------------------------------------------------- building, posing, switching wings
@@ -2910,7 +2976,7 @@ function uniCull(){if(UNI.over)return;const k=UNI.act,B=UNI.place[k],hp=hubPorts
   const seen=(pk)=>{const p=hp[pk],[lx,lz]=rotY(-B.a,p.x-B.x,p.z-B.z),d=Math.hypot(lx-P.x,lz-P.z);_sph.center.set(lx,2.6,lz);_sph.radius=Math.max(3.6,p.w*0.75);return d<5||(d<80&&_fr.intersectsSphere(_sph))};
   let hubVis=true;if(k!=='hub'){hubVis=seen(k);if(UNI.W.hub)UNI.W.hub.grp.visible=hubVis}
   const over=UNI.calls>UNI.cap;
-  for(const q of ['eth','tez','sol']){const V=UNI.W[q];if(!V||q===k)continue;V.grp.visible=hubVis&&seen(q)&&!(over&&k!=='hub')}}
+  for(const q of UNI_KEYS){if(q==='hub')continue;const V=UNI.W[q];if(!V||q===k)continue;V.grp.visible=hubVis&&seen(q)&&!(over&&k!=='hub')}}
 function uniNeighbours(){for(const q of UNI_KEYS){const V=UNI.W[q];if(!V||q===UNI.act||!V.grp.visible)continue;const [lx,lz,ly]=uniLocal(q);
   updateStatues(V,lx,lz,ly);updateTextures(V,lx,lz,true)}}
 function uniTick(dt){if(!UNI.act)return;uniCheck();try{retTick(dt)}catch(e){}try{npcTick(dt)}catch(e){if(!npcTick.err){npcTick.err=1;console.warn('npc',e)}}try{prizeTick(dt)}catch(e){if(!prizeTick.err){prizeTick.err=1;console.warn('prize',e)}}const F=UNI.fogA;if(F&&F.t<1){F.t=Math.min(1,F.t+dt/0.7);SCENE0.fog.color.copy(F.f0).lerp(F.f1,F.t);SCENE0.background.copy(F.b0).lerp(F.b1,F.t)}
@@ -3061,13 +3127,21 @@ function uniStatueFix(L,list,items,th){
 // ---------------------------------------------------------------- wing loop: the last room of each wing gets a signed RETURN door + short walk-through passage back to the Lobby Atrium
 // (2026-12-06 Coty: "make it so the 3 galleries loop back to the lobby" + "a big neon exit sign at the end")
 const RET={specs:{},busy:false,last:null};
+// a wing's footprint(s) in building coordinates, margin m (same box the EXIT loop always used); The Crossroads = two boxes (spine, snake) so it never claims the land between the Archive and the Skull Vault
+function wingFoot(q,m){const ly=uniLayout(q),pl=ly.place,box=L=>{const tb=tightBounds(L);const cs=[[tb.x0,tb.z0],[tb.x1,tb.z0],[tb.x0,tb.z1],[tb.x1,tb.z1]].map(([x,z])=>{const [gx,gz]=rotY(pl.a,x,z);return [gx+pl.x,gz+pl.z]});
+    return {x0:Math.min(...cs.map(c=>c[0]))-m,x1:Math.max(...cs.map(c=>c[0]))+m,z0:Math.min(...cs.map(c=>c[1]))-m,z1:Math.max(...cs.map(c=>c[1]))+m}};
+  const X=ly.L.extra&&ly.L.extra.xr;if(!X)return [box(ly.L)];return [box({walls:ly.L.walls.filter(b=>b.cz<X.zt)}),box({walls:ly.L.walls.filter(b=>b.cz>=X.zt)})]}
+// The Crossroads' floor + ceiling: one plane per cluster (spine, snake) instead of one plane over the whole bounding box (that box reaches under the Skull Vault)
+function xrSplitPlanes(L,meshes,FM){const X=L.extra.xr,parts=[{walls:L.walls.filter(b=>b.cz<X.zt)},{walls:L.walls.filter(b=>b.cz>=X.zt)}].map(floorBounds);
+  for(const m of meshes){const p0=m.geometry.parameters,fw=p0.width,fd=p0.height;
+    parts.forEach((B,i)=>{const w=B.x1-B.x0+FM,d=B.z1-B.z0+FM,g=new THREE.PlaneGeometry(w,d),uv=g.attributes.uv;for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*w/fw,uv.getY(j)*d/fd);
+      const t=i===0?m:new THREE.Mesh(g,m.material);if(i===0){m.geometry.dispose();m.geometry=g}else{t.rotation.copy(m.rotation);m.parent.add(t)}t.position.set((B.x0+B.x1)/2,m.position.y,(B.z0+B.z1)/2)})}}
 function retCarve(L,th,key){if(qs.get('loop')==='off')return null;
   const GW=1.5,UW=2.0,D=5.6,DH=Math.min(th.DH||3.2,3.2),slots=L.slotOf.filter(Boolean),onW=[...L.banners,...L.signs,...L.boards];
   const place=placeFor(key,L),toG=(x,z)=>{const [gx,gz]=rotY(place.a,x,z);return [gx+place.x,gz+place.z]};
   // other wings' footprints + the atrium, in building coordinates
   const foreign=[];{const hx=HUB.HW/2+T+1,hz=HUB.HD/2+T+1;foreign.push({x0:-hx,x1:hx,z0:-hz,z1:hz})}
-  for(const q of ['eth','tez','sol']){if(q===key)continue;const ly=uniLayout(q),tb=tightBounds(ly.L),pl=ly.place;const cs=[[tb.x0,tb.z0],[tb.x1,tb.z0],[tb.x0,tb.z1],[tb.x1,tb.z1]].map(([x,z])=>{const [gx,gz]=rotY(pl.a,x,z);return [gx+pl.x,gz+pl.z]});
-    foreign.push({x0:Math.min(...cs.map(c=>c[0]))-1,x1:Math.max(...cs.map(c=>c[0]))+1,z0:Math.min(...cs.map(c=>c[1]))-1,z1:Math.max(...cs.map(c=>c[1]))+1})}
+  for(const q of UNI_KEYS){if(q==='hub'||q===key)continue;for(const F of wingFoot(q,1))foreign.push(F)}
   const sec=SECRET.carve||null;
   const hit=(R,o)=>{const r=o.a?Math.hypot(o.hx,o.hz):0,hx=o.a?r:o.hx,hz=o.a?r:o.hz;return !(o.cx+hx<R.x0||o.cx-hx>R.x1||o.cz+hz<R.z0||o.cz-hz>R.z1)};
   const rectHit=(R,q)=>!(q.x+q.w/2<R.x0||q.x-q.w/2>R.x1||q.z+q.d/2<R.z0||q.z-q.d/2>R.z1);
@@ -3185,9 +3259,9 @@ function retTick(dt){const t=GL_T.value;for(const k in RET.specs){const S=RET.sp
 // doorways, open passages, EXIT/portal doors, the return vestibule and the secret room. ?npcs=off disables, ?npcs=low / ?npcs=full force the density.
 const NPC={off:qs.get('npcs')==='off',mode:qs.get('npcs')||'',W:{},force:false,upd:0,skip:0,thin:false,ema:0.016,slow:0,ms:{},reloc:0,asides:0,repaths:0,stuckFix:0,lastBuild:0,v:1,simT:0,look:[],dist:0,stuckLog:[]};
 NPC.low=NPC.mode==='low'||(NPC.mode!=='full'&&(isTouch||(navigator.deviceMemory&&navigator.deviceMemory<=2)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=2)));
-const NPC_CNT={hub:2,eth:6,tez:4,sol:5};
+const NPC_CNT={hub:2,eth:6,tez:4,sol:5,xr:3};
 const NPC_ACC=['#FFD400','#FFD400','#FFD400','#FFD400','#FFE45C','#FFB300','#FFF0A8','#FF8A00'];
-const NPC_TINT={eth:'#C9A6FF',tez:'#8CC4FF',sol:'#4DF5B0',hub:'#FFD400'};
+const NPC_TINT={eth:'#C9A6FF',tez:'#8CC4FF',sol:'#4DF5B0',hub:'#FFD400',xr:'#FF8FE6'};
 const NPC_R=0.75,NPC_CS=0.5;
 const npcRng=seed=>{let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};
 const _nfr=new THREE.Frustum(),_npm=new THREE.Matrix4(),_nsp=new THREE.Sphere(),_nv=new THREE.Vector3();
@@ -3857,9 +3931,9 @@ function enterGallery(key){ttOut=false;tellParent('enter');ttAutoFs();
   const c=cnt[key];
   $('lobby').classList.add('hide');OUT.trans=null;$('fade').style.opacity=0;$('hud').classList.remove('hide');
   $('joy').classList.toggle('hide',!touchMode);
-  const nAll=['eth','tez','sol'].reduce((s,k)=>s+DATA[k].items.length,0),nX=Object.keys(DATA._x||{}).length;
+  const nAll=['eth','tez','sol','xr'].reduce((s,k)=>s+DATA[k].items.length,0),nX=Object.keys(DATA._x||{}).length;
   $('eh').textContent=key==='hub'?GAL.hub.name:GAL.hub.name+' · '+W.M.name;
-  $('ep').innerHTML=`One building · ${nAll} pieces · ${nX} multi-chain artists share a room across chains · Glitch Chamber (north), Collector's Archive (west), Skull Vault (east)<br>${touchMode?'Left stick walks, drag to look, tap a painting to see it up close.':'WASD / arrows to walk · mouse to look · click a painting or press E'}`;
+  $('ep').innerHTML=`One building · ${nAll} pieces · Glitch Chamber (north), Collector's Archive (west), Skull Vault (east) · ${nX} cross-chain artists in The Crossroads (south)<br>${touchMode?'Left stick walks, drag to look, tap a painting to see it up close.':'WASD / arrows to walk · mouse to look · click a painting or press E'}`;
   $('ebtn').textContent=touchMode?'Tap to walk in':'Click to walk in';
   if(SHOT||touchMode){$('enter').classList.add('hide');toast(W.M.name);if(touchMode&&!SHOT){$('rot').classList.add('show');setTimeout(()=>$('rot').classList.remove('show'),4000)}maybeHint()}else $('enter').classList.remove('hide');
   try{prizeArrivalUI()}catch(e){}
@@ -4565,10 +4639,10 @@ function sndTick(dt){const ac=SND.ac;if(!ac)return;const t=ac.currentTime,W=worl
   const R=SND.radio;
   if(!live){if(R&&R.el&&!R.el.paused)R.el.pause();return}
   // footsteps on the walk cycle (heel strike = lowest point of the head bob)
-  const st=Math.floor((GAIT.ph-Math.PI/2)/Math.PI);if(st!==SND.lastStep){SND.lastStep=st;if(GAIT.amp>.12&&!overlayOpen())sndStep(GAIT.amp,SECRET.inside?SURF.x:SURF[W.key])}
+  const st=Math.floor((GAIT.ph-Math.PI/2)/Math.PI);if(st!==SND.lastStep){SND.lastStep=st;if(GAIT.amp>.12&&!overlayOpen())sndStep(GAIT.amp,SECRET.inside?SURF.x:SURF[W.skey||W.key])}
   // room tone, a little different in every room
   if((SND.rT-=dt)<=0){SND.rT=.4;const ri=Math.max(0,roomAt(P.x,P.z)),hz=hash1(ri+7),T=SND.tone;
-    const base={hub:[240,.05,.006],eth:[260,.05,.004],tez:[520,.035,0],sol:[200,.06,.014]}[W.key];let f=base[0]*(.8+.45*hz),gn=base[1]*(.85+.3*hash1(ri+3)),hu=base[2];
+    const base={hub:[240,.05,.006],eth:[260,.05,.004],tez:[520,.035,0],sol:[200,.06,.014]}[W.skey||W.key];let f=base[0]*(.8+.45*hz),gn=base[1]*(.85+.3*hash1(ri+3)),hu=base[2];
     if(SECRET.inside){f=1200;gn=.035;hu=.025}
     T.lp.frequency.setTargetAtTime(f,t,.6);T.g.gain.setTargetAtTime(cardK>=0?gn*.4:gn,t,.6);T.hg.gain.setTargetAtTime(hu,t,.6);T.hum.frequency.setTargetAtTime(SECRET.inside?47+Math.random()*6:58,t,.2)}
   // listener = camera
@@ -4835,13 +4909,13 @@ function tourChooser(on){const el=$('tourpick');el.classList.toggle('hide',!on);
 function tourStart(sel){const W=world;if(!W||TOUR.on)return;
   if(!sel){if(W.key==='hub'){tourChooser(true);return}sel=W.key}
   tourChooser(false);closeCard();hideHint(true);hideMenu(false);hideRooms(false);resetInputs();unlockPtr();$('enter').classList.add('hide');
-  const grand=sel==='grand';TOUR.legs=grand?['eth','tez','sol']:[sel];TOUR.per=grand?TOUR_PER.grand:TOUR_PER.wing;
+  const grand=sel==='grand';TOUR.legs=grand?['eth','tez','sol','xr']:[sel];TOUR.per=grand?TOUR_PER.grand:TOUR_PER.wing;
   TOUR.k=Math.min(40,Math.max(1,+qs.get('tourspeed')||1));TOUR.man=false;TOUR.done=0;TOUR.leg=-1;TOUR.stops=[];TOUR.i=-1;TOUR.kt=TOUR.jt=TOUR.ma=TOUR.wa=0;TOUR.px=null;TOUR.skips=0;TOUR.log=[];TOUR.p=null;
   TOUR.tot=TOUR.legs.length*TOUR.per;TOUR.on=true;document.body.classList.add('touring');$('bTour').classList.add('on');$('bTour').querySelector('.lb').textContent=' Stop';
   $('tourcap').classList.remove('hide');TOUR.ui='';
   if(W.key===TOUR.legs[0]){TOUR.leg=0;TOUR.stops=tourPick(W,TOUR.per);TOUR.tot=TOUR.stops.length+(TOUR.legs.length-1)*TOUR.per;if(!TOUR.stops.length){tourStop();toast('Nothing to tour here');return}tourNext()}
   else{TOUR.ph='xfer';TOUR.t=0;TOUR.nextLeg=0;tourCap(false)}
-  toast(grand?'▶ GRAND TOUR · ALL THREE WINGS':'▶ GUIDED TOUR · '+GAL[TOUR.legs[0]].name.toUpperCase())}
+  toast(grand?'▶ GRAND TOUR · ALL FOUR WINGS':'▶ GUIDED TOUR · '+GAL[TOUR.legs[0]].name.toUpperCase())}
 function tourStop(why){if(!TOUR.on&&!TOUR.pick)return;TOUR.stopAt=why||'';const was=TOUR.on;TOUR.on=false;TOUR.pick=false;TOUR.man=false;TOUR.xfer=false;$('tourpick').classList.add('hide');$('tourpause').classList.add('hide');
   document.body.classList.remove('touring');$('tourcap').classList.add('hide');$('tfade').style.opacity=0;const b=$('bTour');if(b){b.classList.remove('on');b.querySelector('.lb').textContent=' Tour'}P.vx=P.vz=0;if(was&&why)toast(why)}
 function tourNext(){if(!TOUR.on)return;TOUR.i++;
@@ -4914,7 +4988,7 @@ $('tourpick').querySelectorAll('[data-t]').forEach(b=>b.onclick=e=>{e.stopPropag
 $('bSnd').onclick=e=>{e.stopPropagation();sndSet(!SND.on)};sndBtn();
 // ---------------------------------------------------------------- hooks
 function featBuild(W,key,th){try{featBuild0(W,key,th)}catch(e){console.warn('extras build',e)}}
-function featBuild0(W,key,th){W.specials=W.specials||[];if(SECRET.carve){buildSecret(W,SECRET.carve,key,th);SECRET.carve=null;SECRET.key=key}else if(!UNI.on||key==='eth')SECRET.spec=null;if(!UNI.on||key==='eth')buildRadio(W);if(UNI.on&&W.L.ret){try{buildReturn(W,W.L.ret,key,th)}catch(e){console.warn('return build',e)}}if(UNI.on&&W.L.prize){try{buildPrize(W,th)}catch(e){console.warn('prize build',e)}}todBuild(W,key,th)}
+function featBuild0(W,key,th){W.specials=W.specials||[];if(SECRET.carve){buildSecret(W,SECRET.carve,key,th);SECRET.carve=null;SECRET.key=key}else if(!UNI.on||key==='eth')SECRET.spec=null;if(!UNI.on||key==='eth')buildRadio(W);if(UNI.on&&W.L.ret){try{buildReturn(W,W.L.ret,key,th)}catch(e){console.warn('return build',e)}}if(UNI.on&&W.L.prize){try{buildPrize(W,th)}catch(e){console.warn('prize build',e)}}todBuild(W,W.skey||key,th)}
 function featEnter(W){if(!TOUR.xfer)tourStop();SND.lastStep=Math.floor((GAIT.ph-Math.PI/2)/Math.PI);SECRET.was=false;
   for(const g of RT.g.values()){if(g.m&&g.m.parent)g.m.parent.remove(g.m);g.m=null}RT.g.clear();const nt='tt-live/museum3d/v1/'+(UNI.on?'u-':'')+W.key;if(RT.topic!==nt){if(RT.topic){rtPub({i:RT.id,b:1});rtUnsub(RT.topic)}RT.topic=nt;rtSub(nt);RT.lastSend=0}}
 function featTick(dt,now,frozen){try{featTick0(dt,now,frozen)}catch(e){if(!featTick.err){featTick.err=1;console.warn('extras',e)}}}
