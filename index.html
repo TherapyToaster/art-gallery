@@ -1122,6 +1122,7 @@ function gfxFixNormals(root){let fixed=0;root.traverse(o=>{const g=o.geometry;if
   if(ch){n.needsUpdate=true;fixed+=ch}});if(fixed){GFX.nFixed=(GFX.nFixed||0)+fixed;console.info('gfx: fixed '+fixed+' zero normals')}return fixed}
 function gfxRender(scn,cam,dt){
   if(UNI.leaving)return;
+  try{arcPortal(scn,cam)}catch(e){if(!arcPortal.err){arcPortal.err=1;console.warn('arc portal',e)}}
   {const t=performance.now();if(!GFX.nT||t-GFX.nT>3000){GFX.nT=t;try{gfxFixNormals(scn)}catch(_){}}}
   // safe fallback: post / reflection need renderable half-float targets; without them the targets are incomplete (black) -> direct render
   if(GFX.capOK===undefined){try{const e=renderer.extensions;GFX.capOK=!!(e.has('EXT_color_buffer_float')||e.has('EXT_color_buffer_half_float'))}catch(_){GFX.capOK=true}
@@ -3046,7 +3047,7 @@ function uniCull(){if(UNI.over)return;const k=UNI.act,B=UNI.place[k],hp=hubPorts
   for(const q of UNI_KEYS){if(q==='hub')continue;const V=UNI.W[q];if(!V||q===k)continue;V.grp.visible=hubVis&&seen(q)&&!(over&&k!=='hub')}}
 function uniNeighbours(){for(const q of UNI_KEYS){const V=UNI.W[q];if(!V||q===UNI.act||!V.grp.visible)continue;const [lx,lz,ly]=uniLocal(q);
   updateStatues(V,lx,lz,ly);updateTextures(V,lx,lz,true)}}
-function uniTick(dt){if(!UNI.act)return;uniCheck();try{retTick(dt)}catch(e){}try{npcTick(dt)}catch(e){if(!npcTick.err){npcTick.err=1;console.warn('npc',e)}}try{prizeTick(dt)}catch(e){if(!prizeTick.err){prizeTick.err=1;console.warn('prize',e)}}const F=UNI.fogA;if(F&&F.t<1){F.t=Math.min(1,F.t+dt/0.7);SCENE0.fog.color.copy(F.f0).lerp(F.f1,F.t);SCENE0.background.copy(F.b0).lerp(F.b1,F.t)}
+function uniTick(dt){if(!UNI.act)return;try{arcTick(dt)}catch(e){if(!arcTick.err){arcTick.err=1;console.warn('arc',e)}}uniCheck();try{retTick(dt)}catch(e){}try{npcTick(dt)}catch(e){if(!npcTick.err){npcTick.err=1;console.warn('npc',e)}}try{prizeTick(dt)}catch(e){if(!prizeTick.err){prizeTick.err=1;console.warn('prize',e)}}const F=UNI.fogA;if(F&&F.t<1){F.t=Math.min(1,F.t+dt/0.7);SCENE0.fog.color.copy(F.f0).lerp(F.f1,F.t);SCENE0.background.copy(F.b0).lerp(F.b1,F.t)}
   else if(F&&F.t>=1){SCENE0.fog.color.copy(F.f1);SCENE0.background.copy(F.b1)}}
 function uniIdle(){ // build the remaining wings in the background, one per idle slot
   const next=UNI_KEYS.find(q=>!UNI.W[q]);if(!next||!world||UNI.leaving)return;const go=()=>{if(!world||UNI.W[next]||UNI.leaving){uniIdle();return}uniBuildWing(next);setTimeout(uniIdle,60)};
@@ -3708,7 +3709,7 @@ function buildPrize(W,th){const S=W.L.prize;if(!S||PRIZE.off)return;const scene=
   scan.position.set(px+S.nx*.085,S.h/2,pz);scan.rotation.y=ry;scan.userData.special=1;add(scan);
   try{const thumb=new THREE.TextureLoader();thumb.crossOrigin='anonymous';const tx=thumb.load(PRIZE.poster,()=>{tx.colorSpace=THREE.SRGBColorSpace;tx.needsUpdate=true});
     const poster=new THREE.Mesh(new THREE.PlaneGeometry(S.w-.2,S.h-.16),new THREE.MeshBasicMaterial({map:tx,transparent:true,opacity:.28,toneMapped:false,depthWrite:false}));
-    poster.position.set(px+S.nx*.07,S.h/2,pz);poster.rotation.y=ry;add(poster)}catch(_){}
+    poster.position.set(px+S.nx*.07,S.h/2,pz);poster.rotation.y=ry;add(poster);PRIZE.posterM=poster}catch(_){}
   const pglow=new THREE.Mesh(new THREE.PlaneGeometry((S.w)*2.0,S.h*1.7),new THREE.MeshBasicMaterial({map:texGlow(),color:M,transparent:true,opacity:.38,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false}));
   pglow.position.set(px+S.nx*.05,S.h/2,pz);pglow.rotation.y=ry;add(pglow);
   const big=th.H>=8,SW=big?4.6:2.9,SH=SW*.375,sy=Math.min(S.h+.16+SH/2,th.H-SH/2-.25);
@@ -3728,8 +3729,9 @@ function buildPrize(W,th){const S=W.L.prize;if(!S||PRIZE.off)return;const scene=
   dm.rotation.x=-Math.PI/2;dm.rotation.z=Math.PI/2;dm.position.set(px+S.nx*1.15,.013,pz);add(dm);
   const pos=new THREE.Vector3(px+S.nx*.2,S.h/2,pz),nrm=new THREE.Vector3(S.nx,0,S.nz);
   const picks=[pane,faceM];picks.forEach(m=>m.userData.special=1);
-  W.specials.push({special:'prize',mesh:pane,pick:picks,pos,nrm,d2:1e9,act:prizeGo,
-    prompt:t=>`<b>TOASTY'S PRIZE FLOOR</b> · arcade of coin pushers and prize machines — ${t?'tap ENTER':'walk in, click or press E'}`,btn:'ENTER'});
+  try{arcHubDoor(W,S,pane,[scan,PRIZE.posterM])}catch(e){console.warn('arc door',e);ARC.on=false}
+  W.specials.push({special:'prize',mesh:pane,pick:picks,pos,nrm,d2:1e9,act:()=>ARC.on?arcJump(true):prizeGo(),
+    prompt:t=>ARC.on?`<b>TOASTY'S PRIZE FLOOR</b> · arcade hall — just walk through the door${t?' (or tap ENTER)':' (or press E)'}`:`<b>TOASTY'S PRIZE FLOOR</b> · arcade of coin pushers and prize machines — ${t?'tap ENTER':'walk in, click or press E'}`,btn:'ENTER'});
   PRIZE.spec=S;PRIZE.gl=gl;PRIZE.glow=glow;PRIZE.bulbs=im;PRIZE.cols=cols;PRIZE.nBulb=pts.length}
 function prizeTick(dt){if(PRIZE.off||!PRIZE.spec)return;const t=GL_T.value;
   if(PRIZE.gl)PRIZE.gl.material.opacity=(Math.sin(t*7.2)>.55?0.85:0.08)+0.08*Math.random();
@@ -3737,7 +3739,183 @@ function prizeTick(dt){if(PRIZE.off||!PRIZE.spec)return;const t=GL_T.value;
   if(PRIZE.bulbs&&PRIZE.bulbs.instanceColor){const im=PRIZE.bulbs,c3=new THREE.Color(),n=PRIZE.nBulb,cols=PRIZE.cols,sh=Math.floor(t*10)%n;
     for(let i=0;i<n;i++){const k=(i+sh)%3;c3.set(cols[k]);im.setColorAt(i,c3)}im.instanceColor.needsUpdate=true}
   if(PRIZE.going||SHOT)return;
-  if(prizeInside(PRIZE.spec))prizeGo()}
+  if(!ARC.on&&prizeInside(PRIZE.spec))prizeGo()}
+// ---------------------------------------------------------------- 2026-12-15 WALK-IN ARCADE (preview arcade-walkin-preview; Coty: "is there no way to have it load so we can freely walk in and out of it from here?")
+// The Prize Floor door is now a real doorway. The arcade hall is a pocket room built inside the same 3D world (hub-local coordinates, far from every
+// wing, like the Skull Vault). The door shows a live view of the hall (a small render-to-texture "portal", sampled in screen space), and the moment you
+// step across the door plane you are carried into the hall with the same speed and facing, so there is no page load, no fade and no loading screen.
+// Walking back through the hall's entrance door brings you back into the atrium the same way. Each cabinet opens its game in an in-gallery overlay;
+// closing it puts you back at the same cabinet. ?arcade=off restores the old door (walk in = load the Prize Floor page).
+const ARC={on:!PRIZE.off&&qs.get('arcade')!=='off',built:false,g:null,O:null,D:null,pX:0,hz:1.66,m:.08,DEP:26,HW:10,H:5.4,cabs:[],rt:null,mat:null,panes:[],pcam:null,
+  clip:new THREE.Plane(),inside:false,play:false,fr:0,thumbsQ:false,cool:0,frame:null,
+  games:[
+    {t:"TOASTY'S PRIZE FLOOR",s:'coin pushers · prize machines · 29 games',u:null,img:'https://therapytoaster.github.io/tt-live/prize-floor/arcade-thumb.jpg',big:1},
+    {t:'FEED FAT COTY',s:'the original',u:'https://therapytoaster.github.io/games/feed-fat-coty/',img:'https://therapytoaster.github.io/games/feed-fat-coty/og.jpg'},
+    {t:'FAT COTY: FINAL BITE',s:'the sequel',u:'https://therapytoaster.github.io/games/final-bite/',img:'https://therapytoaster.github.io/games/final-bite/og.jpg'},
+    {t:'CYBERTRUCK THEN MARS',s:'launch it',u:'https://therapytoaster.github.io/games/cybertruck-then-mars/',img:'https://therapytoaster.github.io/games/cybertruck-then-mars/og.jpg'},
+    {t:'MR. TOASTY: TOASTY BROS',s:'platformer',u:'https://therapytoaster.github.io/toasty-bros/',img:'https://therapytoaster.github.io/tt-live/toasty-bros/arcade-thumb.jpg'},
+    {t:'TOASTER SUMMER',s:'summer run',u:'https://therapytoaster.github.io/toaster-summer-live/',img:'https://therapytoaster.github.io/tt-live/summer/arcade-thumb.jpg'},
+    {t:'TOAST SURVIVORS',s:'therapy hours',u:'https://therapytoaster.github.io/toast-survivors/',img:'https://therapytoaster.github.io/toast-survivors/arcade-thumb.jpg'},
+    {t:'CYBERTOASTER KART',s:'racing',u:'https://therapytoaster.github.io/toaster-kart/',img:'https://therapytoaster.github.io/tt-live/kart/arcade-thumb.jpg'},
+    {t:'BURNT OFFERINGS',s:'arcade',u:'https://therapytoaster.github.io/burnt-offerings/',img:'https://therapytoaster.github.io/tt-live/burnt-offerings/arcade-thumb.jpg'},
+    {t:'SKULLZ: CRUMB DUNGEON',s:'dungeon crawl',u:'https://therapytoaster.github.io/crumb-dungeon/',img:null},
+    {t:'TOASTER PIT',s:'arcade',u:'https://therapytoaster.github.io/toaster-pit/',img:'https://therapytoaster.github.io/tt-live/toaster-pit/arcade-thumb.jpg'},
+    {t:"MR. TOASTY'S CRYPT",s:'crypt crawl',u:'https://therapytoaster.github.io/crypt/',img:'https://therapytoaster.github.io/tt-live/crypt/arcade-thumb.jpg'},
+    {t:"NO SIGNAL SKULLZ",s:"mr. toasty's skullz",u:'https://therapytoaster.github.io/skullz/',img:'https://therapytoaster.github.io/tt-live/skullz/thumb.jpg'},
+    {t:"MR. TOASTY'S NO SIGNAL",s:'arcade',u:'https://therapytoaster.github.io/tt-live/game/',img:'https://therapytoaster.github.io/tt-live/game/thumb.jpg'},
+    {t:'TOASTER TAG WALL',s:'leave your tag',u:'https://therapytoaster.github.io/tt-live/tag-wall/',img:'https://therapytoaster.github.io/tt-live/tag-wall/arcade-thumb.jpg'}]};
+function arcSpot(){const V=(()=>{try{return vaultSpot()}catch(_){return {x:0,z:-90}}})();
+  for(const [x,z] of [[-300,260],[320,300],[-360,-40],[380,-60],[0,420],[-420,-300],[460,-320],[0,-520],[600,0],[-600,0]]){let ok=Math.hypot(x-V.x,z-V.z)>140;
+    for(const q of UNI_KEYS){if(q==='hub'||!ok)continue;for(const F of wingFoot(q,0))if(x+110>F.x0&&x-110<F.x1&&z+110>F.z0&&z-110<F.z1)ok=false}if(ok)return {x,z}}return {x:0,z:900}}
+function arcDoorMat(){if(ARC.mat)return ARC.mat;
+  ARC.mat=new THREE.ShaderMaterial({uniforms:{tP:{value:null},uRes:{value:new THREE.Vector2(1,1)},uT:{value:0}},toneMapped:false,fog:false,depthWrite:true,
+    vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'uniform sampler2D tP;uniform vec2 uRes;uniform float uT;void main(){vec2 uv=gl_FragCoord.xy/uRes;vec3 c=texture2D(tP,uv).rgb;float s=.94+.06*sin(gl_FragCoord.y*1.7+uT*30.);gl_FragColor=vec4(c*s,1.);}'});
+  return ARC.mat}
+function arcCabTex(G,img){const lo=isTouch||!QHI,W0=lo?256:512,H0=lo?448:896,k=W0/512;
+  const draw=(c,w,h)=>{c.fillStyle='#050308';c.fillRect(0,0,w,h);
+    // marquee
+    const mg=c.createLinearGradient(0,0,0,h*.2);mg.addColorStop(0,'#14051a');mg.addColorStop(1,'#07040c');c.fillStyle=mg;c.fillRect(0,0,w,h*.2);
+    c.fillStyle='#FFD400';c.fillRect(0,h*.2-6*k,w,6*k);c.fillRect(0,0,w,6*k);
+    c.textAlign='center';c.textBaseline='middle';c.shadowColor='#ff2bd6';c.shadowBlur=16*k;c.fillStyle='#FFD400';
+    let fs=58*k;c.font=fs+'px Anton, Impact, sans-serif';const tw=c.measureText(G.t).width;if(tw>w*.9){fs*=w*.9/tw;c.font=fs+'px Anton, Impact, sans-serif'}
+    c.fillText(G.t,w/2,h*.1);c.shadowBlur=0;
+    // screen
+    const sx=w*.08,sy=h*.25,sw=w*.84,sh=h*.44;c.fillStyle='#000';c.fillRect(sx-6*k,sy-6*k,sw+12*k,sh+12*k);
+    if(img){const ir=img.width/img.height,r=sw/sh;let dw=sw,dh=sh,ox=0,oy=0;if(ir>r){dw=sh*ir;ox=(sw-dw)/2}else{dh=sw/ir;oy=(sh-dh)/2}
+      c.save();c.beginPath();c.rect(sx,sy,sw,sh);c.clip();c.drawImage(img,sx+ox,sy+oy,dw,dh);c.restore()}
+    else{const g2=c.createLinearGradient(sx,sy,sx+sw,sy+sh);g2.addColorStop(0,'#1a0426');g2.addColorStop(1,'#03161a');c.fillStyle=g2;c.fillRect(sx,sy,sw,sh);
+      c.fillStyle='#00f0ff';c.font=(30*k)+'px Anton, Impact, sans-serif';c.fillText('INSERT TOAST',w/2,sy+sh*.45);c.fillStyle='#ff2bd6';c.font='700 '+(18*k)+'px "Space Mono",monospace';c.fillText('▶ PRESS PLAY',w/2,sy+sh*.62)}
+    c.fillStyle='rgba(0,0,0,.18)';for(let y=sy;y<sy+sh;y+=4*k)c.fillRect(sx,y,sw,2*k);
+    c.strokeStyle='#FFD400';c.lineWidth=4*k;c.strokeRect(sx-6*k,sy-6*k,sw+12*k,sh+12*k);
+    // control deck
+    c.fillStyle='#0c0a12';c.fillRect(0,h*.74,w,h*.26);c.fillStyle='#FFD400';c.fillRect(0,h*.74,w,4*k);
+    c.fillStyle='#00f0ff';c.font='700 '+(22*k)+'px "Space Mono",monospace';c.fillText(G.s.toUpperCase(),w/2,h*.79);
+    const bc=['#ff2bd6','#FFD400','#00f0ff'];for(let i=0;i<3;i++){c.beginPath();c.arc(w*(.3+i*.2),h*.86,16*k,0,7);c.fillStyle=bc[i];c.shadowColor=bc[i];c.shadowBlur=10*k;c.fill()}c.shadowBlur=0;
+    c.fillStyle='#FFD400';c.font='700 '+(26*k)+'px "Space Mono",monospace';c.fillText('▶ PLAY ▶',w/2,h*.95)};
+  return canvasTex(W0,H0,draw)}
+function arcBuild(){if(ARC.built||!ARC.on)return;const H=UNI.W.hub,S=H&&H.L&&H.L.prize;if(!H||!H.grp||!S)return;ARC.built=true;
+  const o=arcSpot(),g=new THREE.Group();g.position.set(o.x,0,o.z);H.grp.add(g);ARC.g=g;ARC.O=o;
+  ARC.pX=S.x+S.nx*(T/2+.02)+S.nx*.08;ARC.D={x:o.x-ARC.pX,z:o.z-S.z};const lo=isTouch||!QHI,DEP=ARC.DEP,HW=ARC.HW,HH=ARC.H,BG=new THREE.BoxGeometry(1,1,1);
+  const add=m=>{g.add(m);return m},box=(cx,cz,hx,hz)=>{const b={cx:o.x+cx,cz:o.z+cz,hx,hz,a:0,secret:true};b.r=Math.hypot(hx,hz);H.boxes.push(b);if(H.boxesOwn&&H.boxesOwn!==H.boxes)H.boxesOwn.push(b)};
+  // floor: dark glass with the atrium's yellow grid
+  const ft=canvasTex(512,512,(c,w,h)=>{c.fillStyle='#07050b';c.fillRect(0,0,w,h);const gr=c.createRadialGradient(w/2,h/2,10,w/2,h/2,w*.7);gr.addColorStop(0,'rgba(60,10,70,.35)');gr.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=gr;c.fillRect(0,0,w,h);
+    c.strokeStyle='rgba(255,212,0,.85)';c.lineWidth=5;c.strokeRect(0,0,w,h);c.strokeStyle='rgba(255,43,214,.25)';c.lineWidth=2;c.beginPath();c.moveTo(w/2,0);c.lineTo(w/2,h);c.moveTo(0,h/2);c.lineTo(w,h/2);c.stroke()});
+  ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(DEP/4,HW*2/4);
+  const fl=add(new THREE.Mesh(new THREE.PlaneGeometry(DEP,HW*2),new THREE.MeshBasicMaterial({map:ft})));fl.rotation.x=-Math.PI/2;fl.position.set(-DEP/2,0,0);
+  const ct=canvasTex(256,256,(c,w,h)=>{c.fillStyle='#030205';c.fillRect(0,0,w,h);c.strokeStyle='#FFD400';c.lineWidth=4;c.strokeRect(8,8,w-16,h-16)});ct.wrapS=ct.wrapT=THREE.RepeatWrapping;ct.repeat.set(DEP/5,HW*2/5);
+  const ce=add(new THREE.Mesh(new THREE.PlaneGeometry(DEP,HW*2),new THREE.MeshBasicMaterial({map:ct})));ce.rotation.x=Math.PI/2;ce.position.set(-DEP/2,HH,0);
+  // walls (single-sided, facing in) + collision
+  const wt=canvasTex(512,256,(c,w,h)=>{const gr=c.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#0a0710');gr.addColorStop(.75,'#120a18');gr.addColorStop(1,'#050307');c.fillStyle=gr;c.fillRect(0,0,w,h);
+    c.fillStyle='rgba(255,43,214,.08)';for(let x=0;x<w;x+=64)c.fillRect(x,0,2,h)});wt.wrapS=THREE.RepeatWrapping;
+  const wall=(w,cx,cz,ry)=>{const t=wt.clone();t.needsUpdate=true;t.repeat.set(w/6,1);const m=add(new THREE.Mesh(new THREE.PlaneGeometry(w,HH),new THREE.MeshBasicMaterial({map:t})));m.position.set(cx,HH/2,cz);m.rotation.y=ry;return m};
+  wall(HW*2,-DEP,0,Math.PI/2);wall(DEP,-DEP/2,-HW,0);wall(DEP,-DEP/2,HW,Math.PI);
+  const sideW=HW-ARC.hz;wall(sideW,0,-(ARC.hz+sideW/2),-Math.PI/2);wall(sideW,0,ARC.hz+sideW/2,-Math.PI/2);
+  const lintH=HH-S.h;const ln=add(new THREE.Mesh(new THREE.PlaneGeometry(ARC.hz*2,lintH),new THREE.MeshBasicMaterial({color:0x07040c})));ln.position.set(0,S.h+lintH/2,0);ln.rotation.y=-Math.PI/2;
+  box(-DEP-.3,0,.3,HW+.6);box(-DEP/2,-HW-.3,DEP/2+.6,.3);box(-DEP/2,HW+.3,DEP/2+.6,.3);
+  box(.3,-(ARC.hz+sideW/2),.3,sideW/2);box(.3,ARC.hz+sideW/2,.3,sideW/2);box(.75,0,.15,ARC.hz+.2); // last one: safety stop just outside the door plane
+  // neon trim: one instanced mesh for every strip (floor line, ceiling line, door frame)
+  const strips=[];const S2=(x,y,z,sx,sy,sz)=>strips.push([x,y,z,sx,sy,sz]);
+  for(const zz of [-HW+.03,HW-.03]){S2(-DEP/2,.06,zz,DEP,.06,.04);S2(-DEP/2,HH-.08,zz,DEP,.06,.04);S2(-DEP/2,2.55,zz,DEP,.03,.03)}
+  S2(-DEP+.03,.06,0,.04,.06,HW*2);S2(-DEP+.03,HH-.08,0,.04,.06,HW*2);
+  S2(-.05,S.h/2,ARC.hz+.05,.06,S.h,.06);S2(-.05,S.h/2,-ARC.hz-.05,.06,S.h,.06);S2(-.05,S.h+.05,0,.06,.06,ARC.hz*2+.16);
+  for(let x=-3;x>-DEP+1;x-=3.5){S2(x,HH-.02,0,.05,.03,HW*2)}
+  const im=new THREE.InstancedMesh(BG,gfxNeonMat(),strips.length),m4=new THREE.Matrix4(),q0=new THREE.Quaternion();
+  strips.forEach((s,i)=>{m4.compose(new THREE.Vector3(s[0],s[1],s[2]),q0,new THREE.Vector3(s[3],s[4],s[5]));im.setMatrixAt(i,m4)});im.instanceMatrix.needsUpdate=true;add(im);
+  // bulbs around the inside door frame (same chase as the atrium door)
+  const pts=[],hw=ARC.hz+.12,hh=S.h+.1;for(let z=-hw;z<=hw;z+=.16)pts.push([-.12,hh,z]);for(let y=hh;y>=0;y-=.16){pts.push([-.12,y,hw]);pts.push([-.12,y,-hw])}
+  const bm=new THREE.InstancedMesh(new THREE.SphereGeometry(.045,6,4),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,fog:false}),pts.length);const cc=new THREE.Color(),cols=[0xFFD400,0xff2bd6,0x00f0ff];
+  pts.forEach((p,i)=>{m4.makeTranslation(p[0],p[1],p[2]);bm.setMatrixAt(i,m4);cc.set(cols[i%3]);bm.setColorAt(i,cc)});bm.instanceMatrix.needsUpdate=true;if(bm.instanceColor)bm.instanceColor.needsUpdate=true;add(bm);ARC.bulbs=bm;ARC.nb=pts.length;
+  // exit sign over the inside of the door
+  const xs=fTextTex(512,96,(c,W0)=>{fNeonText(c,'⟵ BACK TO THE LOBBY',W0/2,52,46)});const xm=add(new THREE.Mesh(new THREE.PlaneGeometry(2.6,.48),new THREE.MeshBasicMaterial({map:xs,transparent:true,toneMapped:false,depthWrite:false})));xm.position.set(-.06,S.h+.55,0);xm.rotation.y=-Math.PI/2;
+  // big neon title over the far wall
+  const tt=canvasTex(1024,256,(c,w,h)=>{c.clearRect(0,0,w,h);c.textAlign='center';c.textBaseline='middle';c.font='120px Anton, Impact, sans-serif';c.shadowColor='#ff2bd6';c.shadowBlur=30;c.fillStyle='#FFD400';c.fillText("TOASTY'S PRIZE FLOOR",w/2,110);
+    c.shadowBlur=10;c.shadowColor='#00f0ff';c.font='700 40px "Space Mono",monospace';c.fillStyle='#00f0ff';c.fillText('ARCADE HALL · WALK UP · PRESS PLAY',w/2,205)});
+  const tm=add(new THREE.Mesh(new THREE.PlaneGeometry(8.4,2.1),new THREE.MeshBasicMaterial({map:tt,transparent:true,toneMapped:false,depthWrite:false})));tm.position.set(-DEP+.06,HH-1.12,0);tm.rotation.y=Math.PI/2;
+  const sideT=(txt,z,ry)=>{const t2=fTextTex(1024,128,(c,W0)=>{fNeonText(c,txt,W0/2,68,84)});const m=add(new THREE.Mesh(new THREE.PlaneGeometry(12,1.5),new THREE.MeshBasicMaterial({map:t2,transparent:true,toneMapped:false,depthWrite:false})));m.position.set(-DEP/2-1.5,HH-.95,z);m.rotation.y=ry};
+  sideT("TOASTY'S ARTCADE",-HW+.05,0);sideT('INSERT TOAST · PLAY FREE',HW-.05,Math.PI);
+  const glowT=texGlow(),gm=new THREE.MeshBasicMaterial({map:glowT,color:0xff2bd6,transparent:true,opacity:.42,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
+  const gw=add(new THREE.Mesh(new THREE.PlaneGeometry(14,7),gm));gw.position.set(-DEP+.1,2.6,0);gw.rotation.y=Math.PI/2;
+  // the portal pane on this side (faces into the hall)
+  const pane=add(new THREE.Mesh(new THREE.PlaneGeometry(ARC.hz*2,S.h),arcDoorMat()));pane.position.set(0,S.h/2,0);pane.rotation.y=-Math.PI/2;pane.userData.special=1;ARC.panes.push(pane);ARC.paneIn=pane;
+  H.specials.push({special:'arcexit',mesh:pane,pick:[pane],pos:new THREE.Vector3(o.x-.2,S.h/2,o.z),nrm:new THREE.Vector3(-1,0,0),d2:1e9,act:()=>arcJump(false),
+    prompt:t=>'<b>BACK TO THE LOBBY</b> · just walk through the door'+(t?' — or tap GO':' — or press E'),btn:'GO'});
+  // cabinets: the Prize Floor centrepiece on the far wall, ARTcade cabinets down both side walls
+  const bodyM=new THREE.MeshBasicMaterial({color:0x0b0910}),sideM=new THREE.MeshBasicMaterial({color:0x17121f});const trim=[];
+  const cab=(G,cx,cz,ry,big)=>{const w=big?3.0:1.25,h=big?3.4:2.25,d=big?1.0:.85;const c=new THREE.Group();c.position.set(cx,0,cz);c.rotation.y=ry;add(c);
+    const b=new THREE.Mesh(BG,[sideM,sideM,bodyM,bodyM,bodyM,bodyM]);b.scale.set(w,h,d);b.position.y=h/2;c.add(b);
+    const tex=arcCabTex(G,null);const f=new THREE.Mesh(new THREE.PlaneGeometry(w*.92,h*.94),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));f.position.set(0,h*.5,d/2+.012);f.userData.special=1;c.add(f);
+    for(const [x,y,sx,sy] of [[-w/2,h/2,.05,h],[w/2,h/2,.05,h],[0,h,w+.05,.05],[0,.03,w+.05,.05]])trim.push({c,x,y,z:d/2+.02,sx,sy});
+    const nx=Math.sin(ry),nz=Math.cos(ry),pos=new THREE.Vector3(o.x+cx+nx*(d/2),1.3,o.z+cz+nz*(d/2));
+    const bx=Math.abs(nx)>.5?d/2:w/2,bz=Math.abs(nx)>.5?w/2:d/2;box(cx,cz,bx,bz);
+    const C={G,f,tex,pos};ARC.cabs.push(C);
+    H.specials.push({special:'arccab',mesh:f,pick:[f],pos,nrm:new THREE.Vector3(nx,0,nz),d2:1e9,act:()=>arcPlay(G),
+      prompt:t=>'<b>'+esc(G.t)+'</b> · '+(G.big?'the full Prize Floor, right here in the gallery':'ARTcade cabinet')+' — '+(t?'tap PLAY':'click or press E to play'),btn:'PLAY'});return C};
+  const G0=ARC.games;cab(G0[0],-DEP+.62,0,Math.PI/2,true);
+  const rest=G0.slice(1),per=Math.ceil(rest.length/2);
+  rest.forEach((G,i)=>{const side=i<per?-1:1,j=i<per?i:i-per,x=-4.2-j*(DEP-7)/(per-1);cab(G,x,side*(HW-.5),side<0?0:Math.PI,false)});
+  const tm2=new THREE.InstancedMesh(BG,gfxNeonMat(),trim.length);const v3=new THREE.Vector3(),q3=new THREE.Quaternion(),s3=new THREE.Vector3();
+  trim.forEach((t,i)=>{const ry=t.c.rotation.y,c=Math.cos(ry),s=Math.sin(ry);v3.set(t.c.position.x+t.x*c+t.z*s,t.y,t.c.position.z-t.x*s+t.z*c);q3.setFromAxisAngle(new THREE.Vector3(0,1,0),ry);s3.set(t.sx,t.sy,.03);m4.compose(v3,q3,s3);tm2.setMatrixAt(i,m4)});
+  tm2.instanceMatrix.needsUpdate=true;add(tm2);
+  // render target for the door view
+  ARC.pcam=new THREE.PerspectiveCamera();ARC.pcam.matrixAutoUpdate=true;
+  console.info('arcade: hall built at',o.x,o.z,'cabinets',ARC.cabs.length)}
+function arcThumbs(){if(ARC.thumbsQ)return;ARC.thumbsQ=true;let i=0;const next=()=>{const C=ARC.cabs[i++];if(!C)return;if(!C.G.img){next();return}
+  const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{try{const nt=arcCabTex(C.G,im);const old=C.f.material.map;C.f.material.map=nt;C.f.material.needsUpdate=true;old.dispose()}catch(e){}setTimeout(next,isTouch?120:40)};im.onerror=()=>setTimeout(next,40);im.src=C.G.img};next()}
+// the door in the atrium: split its wall collision so you can walk through, and swap the PLAY poster for the live view
+function arcHubDoor(W,S,pane,extra){if(!ARC.on)return;const B=W.boxes;
+  for(const b of B.slice()){if(b.a||Math.abs(b.cx-S.x)>.4||b.hz<4||S.z<b.cz-b.hz||S.z>b.cz+b.hz)continue;
+    const z0=b.cz-b.hz,z1=b.cz+b.hz,g0=S.z-ARC.hz,g1=S.z+ARC.hz;b.hz=(g0-z0)/2;b.cz=z0+b.hz;b.r=Math.hypot(b.hx,b.hz);
+    const b2={cx:b.cx,cz:(g1+z1)/2,hx:b.hx,hz:(z1-g1)/2,a:0};b2.r=Math.hypot(b2.hx,b2.hz);B.push(b2);if(W.boxesOwn&&W.boxesOwn!==B&&W.boxesOwn.includes(b))W.boxesOwn.push(b2)}
+  const stop={cx:S.x-S.nx*.75,cz:S.z,hx:.15,hz:ARC.hz+.2,a:0,secret:true};stop.r=Math.hypot(stop.hx,stop.hz);B.push(stop);if(W.boxesOwn&&W.boxesOwn!==B)W.boxesOwn.push(stop);
+  pane.material=arcDoorMat();pane.geometry.dispose();pane.geometry=new THREE.PlaneGeometry(ARC.hz*2,S.h);ARC.panes.push(pane);ARC.paneHub=pane;for(const m of extra)if(m)m.visible=false}
+function arcJump(inn){arcBuild();const S=UNI.W.hub.L.prize,D=ARC.D;if(!D)return;if(inn){placeAt(ARC.pX+D.x-1.4,S.z+D.z,Math.PI/2);ARC.inside=true;arcThumbs();$('roomtag').textContent="ATRIUM · TOASTY'S PRIZE FLOOR · ARCADE HALL"}else{placeAt(ARC.pX+1.4,S.z,-Math.PI/2);ARC.inside=false;lastRoom=-1}ARC.cool=.4}
+function arcCross(inn){const D=ARC.D;if(!D)return;if(inn){arcBuild();P.x+=D.x;P.z+=D.z;ARC.inside=true;arcThumbs();$('roomtag').textContent="ATRIUM · TOASTY'S PRIZE FLOOR · ARCADE HALL"}
+  else{P.x-=D.x;P.z-=D.z;ARC.inside=false;lastRoom=-1}ARC.cool=.25}
+// walking: called first thing in uniTick (before the wing check), so stepping through never lands you in the Collector's Archive behind the wall
+function arcTick(dt){if(!ARC.on||!world||world.key!=='hub'||UNI.act!=='hub'||!UNI.W.hub)return;const S=UNI.W.hub.L&&UNI.W.hub.L.prize;if(!S)return;
+  if(!ARC.built){const d=Math.hypot(P.x-S.x,P.z-S.z);if(d<26||(ARC.idle=(ARC.idle||0)+dt)>6)arcBuild();if(!ARC.built)return}
+  ARC.cool=Math.max(0,ARC.cool-dt);const D=ARC.D,busy=TOUR.on||overlayOpen()||UNI.leaving;
+  const lx=P.x-D.x,lz=P.z-D.z;ARC.inside=Math.abs(lx-ARC.pX+ARC.DEP/2)<ARC.DEP/2+1.2&&Math.abs(lz-S.z)<ARC.HW+1.2;
+  if(!busy&&ARC.cool<=0){
+    if(!ARC.inside){if(Math.abs(P.z-S.z)<ARC.hz+.05&&P.x<ARC.pX+ARC.m&&P.x>ARC.pX-1&&(P.vx<-.05||P.x<ARC.pX-ARC.m-.02))arcCross(true)}
+    else if(Math.abs(lz-S.z)<ARC.hz+.05&&lx>ARC.pX-ARC.m&&lx<ARC.pX+1&&(P.vx>.05||lx>ARC.pX+ARC.m+.02))arcCross(false)}
+  if(ARC.bulbs&&ARC.bulbs.instanceColor&&ARC.inside){const im=ARC.bulbs,c3=new THREE.Color(),cols=[0xFFD400,0xff2bd6,0x00f0ff],sh=Math.floor(GL_T.value*10);for(let i=0;i<ARC.nb;i++){c3.set(cols[(i+sh)%3]);im.setColorAt(i,c3)}im.instanceColor.needsUpdate=true}
+  if(ARC.inside)arcThumbs()}
+// the door view: one extra render of the other side from a camera shifted by the room offset, clipped at the door plane. Only when a door is on screen
+// and close; smaller target and every other frame on phones and Low graphics.
+const _af=new THREE.Frustum(),_am=new THREE.Matrix4(),_as=new THREE.Sphere(),_av=new THREE.Vector2();
+function arcPortal(scn,cam){if(!ARC.on||!ARC.built||!world||world.key!=='hub'||UNI.act!=='hub')return;const pane=ARC.inside?ARC.paneIn:ARC.paneHub;if(!pane)return;
+  const S=UNI.W.hub.L.prize,D=ARC.D,cx=ARC.inside?ARC.pX+D.x:ARC.pX,cz=ARC.inside?S.z+D.z:S.z;const d=Math.hypot(P.x-cx,P.z-cz);if(d>34)return;
+  cam.updateMatrixWorld();_am.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);_af.setFromProjectionMatrix(_am);_as.center.set(cx,S.h/2,cz);_as.radius=2.6;if(!_af.intersectsSphere(_as))return;
+  const slow=isTouch||GFX.tier==='low';if(slow&&(ARC.fr++&1)&&ARC.rt&&d>2.5)return;
+  renderer.getDrawingBufferSize(_av);const sc=GFX.tier==='low'?.4:isTouch?.5:GFX.tier==='med'?.6:.75,w=Math.max(64,_av.x*sc|0),h=Math.max(64,_av.y*sc|0);
+  if(!ARC.rt||ARC.rt.width!==w||ARC.rt.height!==h){if(ARC.rt)ARC.rt.dispose();ARC.rt=new THREE.WebGLRenderTarget(w,h,{type:THREE.UnsignedByteType});ARC.rt.isXRRenderTarget=true;ARC.rt.texture.colorSpace=THREE.SRGBColorSpace}
+  const pc=ARC.pcam;pc.position.copy(cam.position);pc.quaternion.copy(cam.quaternion);pc.position.x+=ARC.inside?-D.x:D.x;pc.position.z+=ARC.inside?-D.z:D.z;pc.near=cam.near;pc.far=cam.far;pc.updateMatrixWorld();pc.projectionMatrix.copy(cam.projectionMatrix);pc.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
+  if(ARC.inside)ARC.clip.set(new THREE.Vector3(1,0,0),-ARC.pX);else ARC.clip.set(new THREE.Vector3(-1,0,0),ARC.pX+D.x);
+  for(const p of ARC.panes)p.visible=false;const cp=renderer.clippingPlanes;renderer.clippingPlanes=[ARC.clip];
+  renderer.setRenderTarget(ARC.rt);renderer.render(scn,pc);renderer.setRenderTarget(null);renderer.clippingPlanes=cp;for(const p of ARC.panes)p.visible=true;
+  const M=arcDoorMat();M.uniforms.tP.value=ARC.rt.texture;M.uniforms.uRes.value.copy(_av);M.uniforms.uT.value=GL_T.value}
+// playing a cabinet: the game runs in a full-screen overlay inside the gallery; the gallery stops drawing until you close it, then you are where you were
+function arcPlay(G){if(ARC.play)return;let url=G.u;if(G.big){if(qs.get('pfnav')==='1'){prizeGo();return}url=PRIZE.url}
+  ARC.play=true;try{unlockPtr()}catch(_){}for(const k in keys)keys[k]=false;P.vx=P.vz=0;try{joy.id=null}catch(_){}
+  ARC.sndWas=!!(SND.ac&&SND.ac.state==='running');try{if(ARC.sndWas)SND.ac.suspend().catch(()=>{})}catch(_){}
+  if(!$('arcPlayCss')){const st=document.createElement('style');st.id='arcPlayCss';st.textContent='#arcPlay{position:fixed;inset:0;z-index:2147482000;background:#000;display:flex;flex-direction:column}'+
+    '#arcPlay .bar{flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:calc(6px + var(--sai-t,0px)) 10px 6px;background:#07040c;border-bottom:2px solid #FFD400;font:700 13px "Space Mono",monospace;color:#FFD400;letter-spacing:.06em;text-transform:uppercase}'+
+    '#arcPlay .bar b{font:400 20px Anton,Impact,sans-serif;letter-spacing:.04em;text-shadow:0 0 10px #ff2bd6;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+    '#arcPlay button{background:#FFD400;color:#000;border:0;font:700 13px "Space Mono",monospace;padding:9px 14px;cursor:pointer;text-transform:uppercase;letter-spacing:.05em;min-height:40px}'+
+    '#arcPlay iframe{flex:1 1 auto;width:100%;border:0;background:#000}#arcPlay .ld{position:absolute;left:0;right:0;top:50%;text-align:center;color:#FFD400;font:400 26px Anton,Impact,sans-serif;text-shadow:3px 0 #ff2bd6,-3px 0 #00f0ff;pointer-events:none}';document.head.appendChild(st)}
+  const el=document.createElement('div');el.id='arcPlay';el.setAttribute('role','dialog');el.setAttribute('aria-label',G.t);
+  el.innerHTML='<div class="bar"><button type="button" id="arcBack">✕ Back to the arcade</button><b></b><span class="hk">'+(touchMode?'':'Shift+Esc closes')+'</span></div><div class="ld">LOADING…</div>';
+  el.querySelector('b').textContent=G.t;const f=document.createElement('iframe');f.title=G.t;f.allow='autoplay; fullscreen; gamepad; clipboard-write';
+  f.addEventListener('load',()=>{const l=el.querySelector('.ld');if(l)l.remove();try{f.focus()}catch(_){}});f.src=url;el.appendChild(f);document.body.appendChild(el);ARC.frame=el;
+  $('arcBack').addEventListener('click',arcClose);ARC.esc=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();arcClose()}};window.addEventListener('keydown',ARC.esc,true);
+  // same-origin games: Shift+Esc inside the game closes it, and a game that tries to leave for the gallery (Prize Floor's GALLERY door) just closes the overlay
+  f.addEventListener('load',()=>{try{const w=f.contentWindow;if(/\/art-gallery(\/|$)/.test(w.location.pathname)){arcClose();return}w.addEventListener('keydown',e=>{if(e.key==='Escape'&&e.shiftKey)arcClose()});w.addEventListener('pagehide',()=>{if(ARC.play&&ARC.frame===el)setTimeout(arcClose,0)})}catch(_){}})}
+function arcClose(){if(!ARC.play)return;const el=ARC.frame;if(el){const f=el.querySelector('iframe');if(f){try{f.src='about:blank'}catch(_){}}el.remove()}ARC.frame=null;
+  window.removeEventListener('keydown',ARC.esc,true);for(const k in keys)keys[k]=false;P.vx=P.vz=0;ARC.play=false;last=performance.now();
+  try{if(ARC.sndWas&&SND.ac)SND.ac.resume().catch(()=>{})}catch(_){}toast(touchMode?'BACK IN THE ARCADE HALL':'BACK IN THE ARCADE HALL · CLICK TO LOOK AROUND')}
+
 
 // ---------- player ----------
 const P={x:0,z:0,yaw:0,pitch:0,vx:0,vz:0};
@@ -4035,7 +4213,7 @@ document.addEventListener('pointerlockchange',()=>{
   if(world&&lockedOnce&&!lockByUs&&cardK<0&&!touchMode&&!menuOpen&&!overlayOpen())setTimeout(()=>{if(world&&!document.pointerLockElement&&cardK<0&&!overlayOpen())showMenu()},120);
 });
 const TOUR={on:false,pick:false,man:false,xfer:false,stops:[],legs:[],leg:0,done:0,tot:0,i:0,ph:'',path:null,pi:0,t:0,spd:0,k:1,p:null,ui:'',at:false,log:[],skips:0,kt:0,jt:0,ma:0,wa:0,px:null};
-const overlayOpen=()=>TOUR.pick||menuOpen||!$('rooms').classList.contains('hide')||hintModal||cardK>=0||!!(window.__ttTagWall&&window.__ttTagWall.state.open);
+const overlayOpen=()=>TOUR.pick||menuOpen||!$('rooms').classList.contains('hide')||hintModal||cardK>=0||!!(window.__ttTagWall&&window.__ttTagWall.state.open)||ARC.play;
 // ----- hint -----
 function hintHTML(t){
   if(t)return {h:'How to move',b:`<div class="row"><span class="ic">MOVE</span><span><b>Left stick</b> walks you around — push it to the edge to run.</span></div>
@@ -5075,6 +5253,7 @@ function roomAt(x,z){let best=-1,bd=1e9;const rs=world.rooms;for(let i=0;i<rs.le
 function tick(now){
   if(UNI.leaving)return;
   requestAnimationFrame(tick);
+  if(ARC.play){last=now;return}
   const dt=Math.min(0.05,(now-last)/1000);last=now;
   if(!world){featIdle();if(OUT.ready)outTick(dt,now);return}
   setFov(interiorFov());if(camera.far>150){camera.far=80;camera.updateProjectionMatrix()}
@@ -5129,7 +5308,7 @@ setInterval(()=>{const idle=world&&!overlayOpen()&&cardK<0&&$('enter').classList
 }
 window.__ttImm={wake,idle:()=>root.classList.contains('ttidle'),post:ttPost};}
 const m0=qs.get('m');if(m0&&GAL[m0])enterGallery(m0);else if(qs.get('from')==='prize')enterGallery('hub');else if(qs.has('enter'))enterGallery('hub');
-window.__tt={FEAT,PEEK,PADS,mktLinks,THREE,PHOTO,FAU,photoSet,photoApply,TST,SKY,skyMode,vaultGo,tstCount,GUIDE,RT,rtMsg,RTX,GFX,GFX_TIER,gfxSet,gfxPulse,gfxRender,PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
+window.__tt={ARC,arcCross,arcJump,arcPlay,arcClose,arcBuild,FEAT,PEEK,PADS,mktLinks,THREE,PHOTO,FAU,photoSet,photoApply,TST,SKY,skyMode,vaultGo,tstCount,GUIDE,RT,rtMsg,RTX,GFX,GFX_TIER,gfxSet,gfxPulse,gfxRender,PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
 </script>
 <script src="tag-wall.js?v=3" defer></script><!-- live Tag Wall in the lobby (tt-tagwall API) -->
 </body>
