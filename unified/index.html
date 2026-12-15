@@ -645,7 +645,7 @@ async function photoSave(){if(PHOTO.busy)return;PHOTO.busy=true;try{const c=awai
     const name=`toaster-gallery-${(world&&world.key)||'x'}-${Date.now().toString(36)}.png`;
     await new Promise(r=>c.toBlob(b=>{if(b){const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);FEAT.lastPhoto={name,w:c.width,h:c.height,size:b.size}}r()},'image/png'));photoMsg('SAVED · '+name)}finally{PHOTO.busy=false}}
 function photoMsg(m){const t=document.getElementById('phtag');if(!t)return;t.textContent=m;clearTimeout(photoMsg.t);photoMsg.t=setTimeout(()=>{t.textContent='◉ PHOTO MODE'},2600)}
-function photoURL(){return location.origin+location.pathname}
+function photoURL(){return 'https://www.therapytoaster.com/art-gallery'} // share Coty's own site, not the github.io embed URL
 function photoTweet(){const W=world,where=W?(W.key==='hub'?'the lobby atrium':GAL[W.key].name):'the gallery';const txt=`Walking through ${where} in Mr. Toasty's 3D Toaster Art Gallery 🍞💀⚡`;
   const u=`https://twitter.com/intent/tweet?text=${encodeURIComponent(txt)}&url=${encodeURIComponent(photoURL())}`;FEAT.lastTweet=u;try{window.open(u,'_blank','noopener')}catch(_){}}
 addEventListener('keydown',e=>{if(e.repeat||!world||!UNI.on)return;if(e.code==='KeyP'&&!(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))){photoSet(!PHOTO.on)}else if(e.code==='Escape'&&PHOTO.on){photoSet(false)}},true);
