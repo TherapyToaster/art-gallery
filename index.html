@@ -785,7 +785,7 @@ function fFeatured(){if(FEAT.featured)return FEAT.featured;const out=[];
 const TW3={X:10.2,Y:2.53,W:8.6,H:5.06,mesh:null,cv:null,tex:null,bg:null,imgs:new Map(),sig:'',tags:[],timer:0,draws:0};
 // Move (never remove) the glitch sculpture at (11.8, 12.6) and the planter at (10.5, 13.9) that block the lower mural:
 // sculpture to the left of the mural by the column, planter to the right of the mural by the corner plant. Their collision boxes move with them.
-const TW3_MOVES=[{from:[11.8,12.6],to:[5.2,12.6]},{from:[10.5,13.9],to:[15.2,13.7]}];
+const TW3_MOVES=[{from:[11.8,12.6],to:[5.2,12.6]},{from:[10.5,13.9],to:[15.2,13.7]},{from:[-10.5,13.9],to:[-15.3,13.7]}]; // west planter: stood in front of the Lobby Board, now by the west corner
 function tw3ClearFront(grp,W){const V=grp.position.constructor?null:null;let moved=0;
   for(const mv of TW3_MOVES){const dx=mv.to[0]-mv.from[0],dz=mv.to[1]-mv.from[1];
     for(const o of grp.children){const p=o.position;if(Math.abs(p.x-mv.from[0])<.6&&Math.abs(p.z-mv.from[1])<.6&&o!==TW3.mesh){p.x+=dx;p.z+=dz;moved++}}
@@ -843,6 +843,133 @@ function tw3Build(W,add,neon){if(TW3.mesh)return;const [cw,chh]=tw3Size(),Z=HUB.
   tw3Draw();const T0=window.__ttTagWall;if(T0)tw3Set(T0.state.tags);
   addEventListener('tt:tags',e=>tw3Set(e.detail));
   window.__ttTagWall3D={active:()=>!!(world&&UNI.act==='hub'&&!document.hidden),TW3}}
+// ======================= live Lobby Board (north wall, west half, under the THERAPY TOASTER neon) - 2026-12-15 preview
+// A big LED/stadium-style board: rotating slides on top, two scrolling tickers under them, clock in the title bar. One CanvasTexture (2048x826 desktop, 1024x413 phones / Low graphics).
+// It only animates while the atrium is on screen (atriumTick), the tab is visible and the board is inside the camera frustum; ~30 fps desktop / ~20 fps phones. Live items: ET clock, tag count + newest tag
+// (tag-wall.js state), gallery counts (DATA), outside time + weather (exterior sky chip), crypto 24h prices + ISS position (one same-origin-style call to our own tt-tagwall /api/board, which fetches Coinbase + wheretheiss.at server-side so visitors never contact third parties).
+const LB={X:-10.2,Y:2.975,W:8.8,H:3.55,mesh:null,cv:null,tex:null,st:null,mask:null,cache:{},s1:null,s2:null,p1:null,off1:0,off2:0,sig1:'',tLast:0,tDraw:0,tSig:0,clk:'',clkAt:0,fAt:-1e9,busy:0,retry:0,feed:null,draws:0,view:true,fr:null,idx:0};
+const LB_DW=2048,LB_DH=826,LB_SH=378,LB_SLIDE=7500,LB_FADE=650,LB_Y='#FFD400',LB_M='#ff2bd6',LB_C='#19f2f2',LB_G='#39ff6a',LB_R='#ff4d5e',LB_W='#f2ead0';
+const LB_QUIPS=['TOAST FIRST, QUESTIONS LATER.','MIND THE CRUMBS, ART LOVER.','STAY GLITCHY, IT GETS BETTER.','KEEP UP, I AM A VERY FAST TOASTER.','THE NEXT ONE IS A BANGER.','FOLLOW ME, ART LOVER.','EVERY PIECE HERE HAS A STORY. SOME HAVE CRUMBS.','NO SIGNAL? NO PROBLEM. THE DEAD SIGNAL SKULLZ ARE LISTENING.'];
+const LB_DF=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true});
+function lbC(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+function lbT(g,t,x,y,size,col,al,fam,glow){g.font=fam==='m'?'700 '+size+'px "Space Mono", monospace':'400 '+size+'px Anton, Impact, sans-serif';g.textAlign=al||'left';g.textBaseline='middle';if(glow){g.shadowColor=col;g.shadowBlur=glow}g.fillStyle=col;g.fillText(t,x,y);g.shadowBlur=0}
+function lbFit(g,t,maxW,size,fam){let s=size;g.font=fam==='m'?'700 '+s+'px "Space Mono", monospace':'400 '+s+'px Anton, Impact, sans-serif';while(s>18&&g.measureText(t).width>maxW){s-=4;g.font=fam==='m'?'700 '+s+'px "Space Mono", monospace':'400 '+s+'px Anton, Impact, sans-serif'}return s}
+function lbWrap(g,t,maxW){const w=t.split(' '),out=[];let l='';for(const x of w){const n=l?l+' '+x:x;if(l&&g.measureText(n).width>maxW){out.push(l);l=x}else l=n}if(l)out.push(l);return out}
+function lbMoney(p){return '$'+(p>=1000?Math.round(p).toLocaleString('en-US'):p>=1?p.toFixed(2):p.toFixed(4))}
+function lbAgo(t){const d=Math.max(0,Date.now()-t),m=Math.floor(d/60000);return m<1?'JUST NOW':m<60?m+' MIN AGO':m<1440?Math.floor(m/60)+' HR AGO':Math.floor(m/1440)+' DAY'+(m>=2880?'S':'')+' AGO'}
+function lbDeg(v,p,n){return Math.abs(v).toFixed(1)+'\u00B0'+(v>=0?p:n)}
+function lbOut(){const e=document.getElementById('wxcT');let t=e?e.textContent:'';t=t.replace(/[^\x20-\x7E\u00B7]/g,'').replace(/\s+/g,' ').trim();const p=t.split('\u00B7').map(x=>x.trim()).filter(Boolean);return p.length>=2?{time:p[0],wx:p[1].toUpperCase()}:null}
+function lbTotal(){let n=0;for(const k of ['eth','tez','sol','xr'])n+=(DATA[k]&&DATA[k].items?DATA[k].items.length:0);return n}
+function lbSkull(g,x,y,r,col){g.save();g.fillStyle=col;g.shadowColor=col;g.shadowBlur=26;g.beginPath();g.arc(x,y-r*.1,r,Math.PI,0);g.lineTo(x+r,y+r*.45);g.quadraticCurveTo(x+r,y+r*.8,x+r*.55,y+r*.8);g.lineTo(x+r*.55,y+r*1.1);g.lineTo(x-r*.55,y+r*1.1);g.lineTo(x-r*.55,y+r*.8);g.quadraticCurveTo(x-r,y+r*.8,x-r,y+r*.45);g.closePath();g.fill();g.shadowBlur=0;
+  g.fillStyle='#050505';for(const sx of [-1,1]){g.beginPath();g.ellipse(x+sx*r*.4,y+r*.1,r*.26,r*.3,0,0,7);g.fill()}g.beginPath();g.moveTo(x,y+r*.32);g.lineTo(x-r*.12,y+r*.58);g.lineTo(x+r*.12,y+r*.58);g.fill();
+  g.fillRect(x-r*.33,y+r*.84,r*.07,r*.26);g.fillRect(x-r*.035,y+r*.84,r*.07,r*.26);g.fillRect(x+r*.26,y+r*.84,r*.07,r*.26);g.restore()}
+function lbDia(g,x,y,r,col){g.fillStyle=col;g.beginPath();g.moveTo(x,y-r);g.lineTo(x+r,y);g.lineTo(x,y+r);g.lineTo(x-r,y);g.closePath();g.fill()}
+// ---- slides: each draws into a 2048x378 design space; cached until its signature changes
+const LB_SLIDES=[
+ {id:'skullz',sig:()=>'1',draw(g){const gr=g.createLinearGradient(0,0,LB_DW,0);gr.addColorStop(0,'rgba(255,43,214,.20)');gr.addColorStop(1,'rgba(25,242,242,.10)');g.fillStyle=gr;g.fillRect(0,0,LB_DW,LB_SH);
+   lbSkull(g,230,190,118,LB_M);lbSkull(g,1840,190,118,LB_C);
+   lbT(g,'DEAD SIGNAL SKULLZ',1024+7,112,150,LB_C,'center','a',0);lbT(g,'DEAD SIGNAL SKULLZ',1024-7,108,150,LB_M,'center','a',0);lbT(g,'DEAD SIGNAL SKULLZ',1024,110,150,LB_Y,'center','a',18);
+   lbT(g,'MINT LIVE ON TRANSIENT',1024,226,78,LB_W,'center','a',0);lbT(g,'TRANSIENT.XYZ/MINT/DEAD-SIGNAL-SKULLZ',1024,310,42,LB_Y,'center','m',10)}},
+ {id:'tags',sig:()=>{const t=TW3.tags,f=t[0];return t.length+'|'+(f?f.id+'|'+(TW3.imgs.get(f.id)&&TW3.imgs.get(f.id)._ok?1:0)+'|'+lbAgo(f.t):'')},draw(g){const t=TW3.tags,f=t[0];g.fillStyle='rgba(255,43,214,.10)';g.fillRect(0,0,LB_DW,LB_SH);
+   const bx=70,by=34,bw=560,bh=315;g.fillStyle='#1d1715';g.fillRect(bx-10,by-10,bw+20,bh+20);g.strokeStyle=LB_Y;g.lineWidth=6;g.strokeRect(bx-10,by-10,bw+20,bh+20);
+   let ok=0;if(f){const im=tw3Img(f);if(im._ok){const ar=(im.naturalWidth||2)/(im.naturalHeight||1),dw=ar>=bw/bh?bw:bh*ar,dh=ar>=bw/bh?bw/ar:bh;g.save();g.translate(bx+bw/2,by+bh/2);g.drawImage(im,-dw/2,-dh/2,dw,dh);g.restore();ok=1}}
+   if(!ok)lbT(g,f?'...':'?',bx+bw/2,by+bh/2,140,'rgba(255,212,0,.5)','center','a',0);
+   lbT(g,'THE TAG WALL',700,96,132,LB_Y,'left','a',16);
+   lbT(g,t.length?t.length+' TAG'+(t.length===1?'':'S')+' ON THE WALL':'THE WALL IS BLANK',700,206,84,LB_M,'left','a',10);
+   lbT(g,f?'NEWEST TAG: '+lbAgo(f.t):'BE THE FIRST TO SPRAY ONE',700,282,48,LB_C,'left','m',8);lbT(g,'\u25C0 ACROSS THE GLITCH CHAMBER ARCH \u00B7 TAG IT',700,334,34,LB_W,'left','m',0)}},
+ {id:'crypto',sig:()=>{const F=LB.feed;return F&&F.prices?['ETH','SOL','XTZ','BTC'].map(k=>F.prices[k]?F.prices[k].p+':'+F.prices[k].ch:'').join('|'):''},need:()=>LB.feed&&LB.feed.prices&&Object.keys(LB.feed.prices).length>0,draw(g){const P=LB.feed.prices;g.fillStyle='rgba(25,242,242,.07)';g.fillRect(0,0,LB_DW,LB_SH);
+   lbT(g,'THE CHAINS IN THIS GALLERY \u00B7 LIVE PRICES \u00B7 24H',1024,40,34,LB_C,'center','m',8);
+   const L=[['ETH','ETHEREUM \u00B7 BASE'],['SOL','SOLANA'],['XTZ','TEZOS'],['BTC','BITCOIN']];
+   L.forEach(([k,n],i)=>{const x=70+i*483,p=P[k];g.strokeStyle='rgba(255,212,0,.55)';g.lineWidth=4;g.strokeRect(x,76,440,270);
+     lbT(g,k,x+24,128,70,LB_Y,'left','a',10);lbT(g,n,x+416,128,26,LB_W,'right','m',0);
+     if(!p){lbT(g,'...',x+24,230,100,'rgba(255,255,255,.4)','left','a',0);return}
+     const sz=lbFit(g,lbMoney(p.p),392,112,'a');lbT(g,lbMoney(p.p),x+24,220,sz,LB_W,'left','a',8);
+     const up=p.ch==null||p.ch>=0,c=p.ch==null?LB_W:up?LB_G:LB_R;lbT(g,p.ch==null?'':(up?'\u25B2 +':'\u25BC ')+Math.abs(p.ch).toFixed(2)+'%',x+24,300,52,c,'left','a',10)})}},
+ {id:'prize',sig:()=>'1',draw(g){const gr=g.createLinearGradient(0,0,LB_DW,0);gr.addColorStop(0,'rgba(255,212,0,.02)');gr.addColorStop(1,'rgba(255,212,0,.22)');g.fillStyle=gr;g.fillRect(0,0,LB_DW,LB_SH);
+   lbT(g,"TOASTY'S",70,92,104,LB_M,'left','a',12);lbT(g,'PRIZE FLOOR',70,226,176,LB_Y,'left','a',20);lbT(g,'COIN PUSHERS \u00B7 PRIZE MACHINES \u00B7 STEP THROUGH THE PORTAL',74,326,42,LB_W,'left','m',0);
+   g.fillStyle=LB_Y;g.shadowColor=LB_Y;g.shadowBlur=26;g.beginPath();g.moveTo(1980,189);g.lineTo(1760,40);g.lineTo(1760,128);g.lineTo(1560,128);g.lineTo(1560,250);g.lineTo(1760,250);g.lineTo(1760,338);g.closePath();g.fill();g.shadowBlur=0}},
+ {id:'stats',sig:()=>lbTotal()+'',draw(g){g.fillStyle='rgba(255,212,0,.06)';g.fillRect(0,0,LB_DW,LB_SH);
+   lbT(g,lbTotal().toLocaleString('en-US'),70,112,190,LB_Y,'left','a',20);lbT(g,'PIECES ON THE WALLS',700,70,64,LB_W,'left','a',0);lbT(g,'FOUR WINGS \u00B7 FOUR CHAINS \u00B7 FREE ENTRY \u00B7 OPEN 24/7',700,140,36,LB_C,'left','m',6);
+   [['eth','GLITCH CHAMBER'],['tez',"COLLECTOR'S ARCHIVE"],['sol','SKULL VAULT'],['xr','CROSSROADS']].forEach(([k,n],i)=>{const x=70+i*483,c=GAL[k].ac,cnt=DATA[k]&&DATA[k].items?DATA[k].items.length:0;
+     g.strokeStyle=c;g.lineWidth=5;g.strokeRect(x,208,440,140);lbT(g,String(cnt),x+24,262,84,c,'left','a',10);lbT(g,n,x+24,322,34,LB_W,'left','m',0)})}},
+ {id:'quip',sig:()=>String(Math.floor(performance.now()/(LB_SLIDE*LB_SLIDES.length))),draw(g){const q=LB_QUIPS[Math.floor(performance.now()/(LB_SLIDE*LB_SLIDES.length))%LB_QUIPS.length];g.fillStyle='rgba(255,43,214,.08)';g.fillRect(0,0,LB_DW,LB_SH);
+   lbT(g,'\u201C',50,130,220,'rgba(255,212,0,.35)','left','a',0);const sz=lbFit(g,q,1500,130,'a');g.font='400 '+sz+'px Anton, Impact, sans-serif';const ls=lbWrap(g,q,1500);const y0=190-(ls.length-1)*sz*.55;ls.forEach((l,i)=>lbT(g,l,1054,y0+i*sz*1.1,sz,LB_Y,'center','a',16));lbT(g,'\u2014 MR. TOASTY',1960,334,44,LB_C,'right','m',8)}},
+ {id:'glitch',sig:()=>lbTotal()+'',draw(g){const gr=g.createLinearGradient(0,0,LB_DW,0);gr.addColorStop(0,'rgba(155,92,255,.26)');gr.addColorStop(1,'rgba(155,92,255,.02)');g.fillStyle=gr;g.fillRect(0,0,LB_DW,LB_SH);
+   g.fillStyle='#9b5cff';g.shadowColor='#9b5cff';g.shadowBlur=26;g.beginPath();g.moveTo(70,189);g.lineTo(290,40);g.lineTo(290,128);g.lineTo(490,128);g.lineTo(490,250);g.lineTo(290,250);g.lineTo(290,338);g.closePath();g.fill();g.shadowBlur=0;
+   lbT(g,'THE GLITCH CHAMBER',560+6,100,128,LB_C,'left','a',0);lbT(g,'THE GLITCH CHAMBER',560,96,128,LB_Y,'left','a',16);lbT(g,'ETHEREUM + BASE \u00B7 '+(DATA.eth&&DATA.eth.items?DATA.eth.items.length:0)+' PIECES',564,196,60,'#b78bff','left','a',10);
+   lbT(g,'STRAIGHT AHEAD \u00B7 TELEPORT PADS JUMP YOU TO ANY WING',566,290,40,LB_W,'left','m',0)}},
+ {id:'iss',sig:()=>{const I=LB.feed&&LB.feed.iss;return I?I.lat.toFixed(1)+','+I.lon.toFixed(1):''},need:()=>!!(LB.feed&&LB.feed.iss),draw(g){const I=LB.feed.iss;g.fillStyle='rgba(25,242,242,.06)';g.fillRect(0,0,LB_DW,LB_SH);
+   const mx=60,my=44,mw=640,mh=320;g.fillStyle='rgba(0,0,0,.6)';g.fillRect(mx,my,mw,mh);g.strokeStyle='rgba(25,242,242,.5)';g.lineWidth=2;for(let i=0;i<=12;i++){g.beginPath();g.moveTo(mx+mw*i/12,my);g.lineTo(mx+mw*i/12,my+mh);g.stroke()}for(let i=0;i<=6;i++){g.beginPath();g.moveTo(mx,my+mh*i/6);g.lineTo(mx+mw,my+mh*i/6);g.stroke()}
+   g.strokeStyle=LB_C;g.lineWidth=5;g.strokeRect(mx,my,mw,mh);const px=mx+(I.lon+180)/360*mw,py=my+(90-I.lat)/180*mh;g.strokeStyle=LB_Y;g.lineWidth=4;g.beginPath();g.arc(px,py,28,0,7);g.stroke();g.fillStyle=LB_Y;g.shadowColor=LB_Y;g.shadowBlur=20;g.beginPath();g.arc(px,py,11,0,7);g.fill();g.shadowBlur=0;
+   lbT(g,'INTERNATIONAL SPACE STATION',760,70,86,LB_Y,'left','a',12);lbT(g,'LIVE \u00B7 '+Math.round(I.vel).toLocaleString('en-US')+' KM/H',764,164,74,LB_C,'left','a',10);
+   lbT(g,'OVER '+lbDeg(I.lat,'N','S')+'  '+lbDeg(I.lon,'E','W'),764,248,56,LB_W,'left','a',0);lbT(g,'ALTITUDE '+Math.round(I.alt)+' KM \u00B7 '+(I.vis==='daylight'?'IN SUNLIGHT':I.vis==='eclipsed'?'IN EARTH\u2019S SHADOW':I.vis.toUpperCase()),764,326,38,LB_W,'left','m',0)}},
+ {id:'arcade',sig:()=>'1',draw(g){g.fillStyle='rgba(255,212,0,.05)';g.fillRect(0,0,LB_DW,LB_SH);
+   [['ARTCADE','THERAPYTOASTER.COM/ARCADE','PLAY COTY\u2019S ORIGINAL GAMES',LB_M],["MR. TOASTY'S STORE",'THERAPYTOASTER.COM/SHOP','TEES, SKULLZ + MERCH',LB_Y],['TOASTER RADIO','THERAPYTOASTER.COM/MUSIC','TUNE IN WHILE YOU WANDER',LB_C]].forEach(([n,u,d,c],i)=>{const x=60+i*656;g.strokeStyle=c;g.lineWidth=5;g.strokeRect(x,34,610,310);
+     const sz=lbFit(g,n,560,92,'a');lbT(g,n,x+305,110,sz,c,'center','a',14);lbT(g,d,x+305,200,36,LB_W,'center','m',0);const us=lbFit(g,u,570,32,'m');lbT(g,u,x+305,290,us,LB_Y,'center','m',6)})}},
+ {id:'street',sig:()=>{const o=lbOut();return o?o.time+o.wx:''},need:()=>!!lbOut(),draw(g){const o=lbOut();g.fillStyle='rgba(155,92,255,.08)';g.fillRect(0,0,LB_DW,LB_SH);
+   lbT(g,'OUTSIDE THE GALLERY',1024,44,50,LB_C,'center','a',10);lbT(g,o.time,1024,184,170,LB_Y,'center','a',24);lbT(g,o.wx,1024,326,72,LB_W,'center','a',0)}},
+ {id:'vet',sig:()=>'1',draw(g){g.fillStyle='rgba(255,43,214,.06)';g.fillRect(0,0,LB_DW,LB_SH);for(let i=0;i<9;i++){lbDia(g,120+i*232,50,14,i%2?LB_M:LB_C);lbDia(g,120+i*232,328,14,i%2?LB_C:LB_M)}
+   lbT(g,'PROUDLY VETERAN-OWNED',1024+5,196,170,LB_M,'center','a',0);lbT(g,'PROUDLY VETERAN-OWNED',1024,192,170,LB_Y,'center','a',20);lbT(g,'THANKS FOR WALKING THROUGH \u00B7 FOLLOW @THERAPYTOASTER ON TWITTER',1024,306,34,LB_W,'center','m',0)}}
+];
+function lbSlides(){return LB_SLIDES.filter(s=>!s.need||s.need())}
+function lbSlideCv(s,sc){const w=LB.cv.width,h=Math.round(LB_SH*sc);let c=LB.cache[s.id];let sg='';try{sg=s.sig()}catch(_){}
+  if(!c||c.sig!==sg){if(!c){c={cv:lbC(w,h),sig:''};LB.cache[s.id]=c}const g=c.cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h);g.setTransform(sc,0,0,sc,0,0);try{s.draw(g)}catch(e){if(!lbSlideCv.e){lbSlideCv.e=1;console.warn('lobbyboard slide',s.id,e)}}c.sig=sg}
+  return c.cv}
+// ---- tickers: a long strip is drawn once per content change, then just scrolled
+function lbSegs(){const F=LB.feed,a=[];if(F&&F.prices)for(const k of ['ETH','SOL','XTZ','BTC']){const p=F.prices[k];if(p)a.push({t:k+' '+lbMoney(p.p)+(p.ch==null?'':(p.ch>=0?'  \u25B2 +':'  \u25BC \u2212')+Math.abs(p.ch).toFixed(2)+'%'),c:p.ch==null||p.ch>=0?LB_G:LB_R})}
+  const tg=TW3.tags;a.push({t:tg.length?tg.length+(tg.length===1?' TAG':' TAGS')+' ON THE TAG WALL':'THE TAG WALL IS BLANK \u00B7 BE FIRST',c:LB_M});if(tg[0])a.push({t:'NEWEST TAG '+lbAgo(tg[0].t),c:LB_C});
+  a.push({t:lbTotal().toLocaleString('en-US')+' PIECES ON THE WALLS',c:LB_Y});if(F&&F.iss)a.push({t:'ISS '+Math.round(F.iss.vel).toLocaleString('en-US')+' KM/H OVER '+lbDeg(F.iss.lat,'N','S')+' '+lbDeg(F.iss.lon,'E','W'),c:LB_C});
+  const o=lbOut();if(o)a.push({t:'OUTSIDE '+o.time+' \u00B7 '+o.wx,c:LB_W});a.push({t:'DEAD SIGNAL SKULLZ \u00B7 MINT LIVE ON TRANSIENT',c:LB_M});return a}
+const LB_PROMO=[["\u25B6 TOASTY'S PRIZE FLOOR \u00B7 PORTAL ON THE WEST WALL",LB_Y],['\u25C0 THE GLITCH CHAMBER \u00B7 TELEPORT PADS TO EVERY WING',LB_C],['ARTCADE \u00B7 THERAPYTOASTER.COM/ARCADE',LB_M],['TOASTER RADIO \u00B7 THERAPYTOASTER.COM/MUSIC',LB_Y],['TAP ANY PIECE FOR DETAILS',LB_W],['SPRAY YOUR TAG ON THE TAG WALL',LB_M],['FREE ENTRY \u00B7 OPEN 24/7',LB_C],['PROUDLY VETERAN-OWNED',LB_Y],['FOLLOW @THERAPYTOASTER ON TWITTER',LB_W]];
+function lbStrip(segs,sc,fam,size,hgt){const cv=lbC(8,8),g0=cv.getContext('2d');g0.font=fam==='m'?'700 '+size+'px "Space Mono", monospace':'400 '+size+'px Anton, Impact, sans-serif';const gap=size*1.3;let w=0;const ms=segs.map(s=>{const m=g0.measureText(s.t).width;w+=m+gap;return m});
+  const c=lbC(Math.ceil(w*sc),Math.ceil(hgt*sc)),g=c.getContext('2d');g.setTransform(sc,0,0,sc,0,0);let x=gap/2;segs.forEach((s,i)=>{lbT(g,s.t,x,hgt/2,size,s.c,'left',fam,fam==='m'?6:12);x+=ms[i];lbDia(g,x+gap/2,hgt/2,size*.16,LB_Y);x+=gap});return {cv:c,w:w}}
+function lbSync(sc){const segs=lbSegs(),sg=segs.map(s=>s.t).join('|');
+  if(!LB.s1){LB.s1=lbStrip(segs,sc,'a',104,144);LB.s2=lbStrip(LB_PROMO.map(p=>({t:p[0],c:p[1]})),sc,'m',46,98);LB.sig1=sg;LB.p1=null}
+  else if(LB.hard){LB.hard=0;LB.s1=lbStrip(segs,sc,'a',104,144);LB.p1=null;LB.sig1=sg}
+  else if(sg!==LB.sig1){LB.p1=lbStrip(segs,sc,'a',104,144);LB.sig1=sg}}
+function lbClock(now){if(now-LB.clkAt<250&&LB.clk)return LB.clk;LB.clkAt=now;const o={};for(const p of LB_DF.formatToParts(new Date()))o[p.type]=p.value;LB.clk=(o.weekday+' '+o.month+' '+o.day+' \u00B7 '+o.hour+':'+o.minute+':'+o.second+' '+o.dayPeriod+' ET').toUpperCase();return LB.clk}
+function lbStatic(w,h,sc){const c=lbC(w,h),g=c.getContext('2d');g.setTransform(sc,0,0,sc,0,0);g.fillStyle='#040404';g.fillRect(0,0,LB_DW,LB_DH);
+  g.fillStyle='rgba(255,212,0,.10)';g.fillRect(0,0,LB_DW,92);g.fillStyle=LB_Y;g.fillRect(0,88,LB_DW,5);g.fillRect(0,470,LB_DW,4);g.fillRect(0,722,LB_DW,4);
+  g.fillStyle='#0b0b0b';g.fillRect(0,626,LB_DW,96);g.fillStyle='rgba(255,212,0,.35)';g.fillRect(0,622,LB_DW,3);
+  g.fillStyle=LB_Y;for(let x=-40;x<LB_DW+40;x+=64){g.beginPath();g.moveTo(x,736);g.lineTo(x+32,736);g.lineTo(x+16,752);g.lineTo(x-16,752);g.closePath();g.fill()}
+  lbT(g,'THERAPYTOASTER.COM \u00B7 PROUDLY VETERAN-OWNED \u00B7 FOLLOW @THERAPYTOASTER ON TWITTER',1024,790,36,LB_W,'center','m',0);
+  g.strokeStyle=LB_Y;g.lineWidth=10;g.strokeRect(5,5,LB_DW-10,LB_DH-10);g.strokeStyle='#000';g.lineWidth=3;g.strokeRect(14,14,LB_DW-28,LB_DH-28);return c}
+function lbMaskPat(g,sc){const cell=Math.max(3,Math.round(6*sc)),c=lbC(cell,cell),k=c.getContext('2d');k.fillStyle='rgba(0,0,0,.42)';k.fillRect(0,0,cell,cell);k.globalCompositeOperation='destination-out';k.beginPath();k.arc(cell/2,cell/2,cell*.45,0,7);k.fill();return g.createPattern(c,'repeat')}
+function lbDraw(now){const cv=LB.cv,g=cv.getContext('2d'),sc=cv.width/LB_DW,dt=Math.max(0,Math.min(.2,LB.tDraw?(now-LB.tDraw)/1000:.03));LB.tDraw=now;LB.draws++;
+  g.setTransform(1,0,0,1,0,0);g.drawImage(LB.st,0,0);g.setTransform(sc,0,0,sc,0,0);
+  const sl=lbSlides(),n=sl.length||1,ph=now/LB_SLIDE,i=Math.floor(ph)%n,fr=(ph%1)*LB_SLIDE,tr=fr>LB_SLIDE-LB_FADE?(fr-(LB_SLIDE-LB_FADE))/LB_FADE:0;
+  g.save();g.beginPath();g.rect(14,94,LB_DW-28,376);g.clip();
+  const e=tr*tr*(3-2*tr);if(sl[i]){const c=lbSlideCv(sl[i],sc);g.setTransform(1,0,0,1,-e*cv.width,94*sc);g.drawImage(c,0,0)}
+  if(tr>0&&sl[(i+1)%n]){const c=lbSlideCv(sl[(i+1)%n],sc);g.setTransform(1,0,0,1,(1-e)*cv.width,94*sc);g.drawImage(c,0,0)}
+  g.restore();g.setTransform(sc,0,0,sc,0,0);
+  // title bar: live dot, name, slide dots, ET clock
+  const on=Math.floor(now/500)%2===0;g.fillStyle=on?'#ff2a4d':'#5a1520';g.beginPath();g.arc(66,46,13,0,7);g.fill();lbT(g,'LIVE',92,48,34,'#ff6b7e','left','m',0);lbT(g,'THE LOBBY BOARD',210,46,62,LB_Y,'left','a',14);
+  for(let k=0;k<n;k++){g.fillStyle=k===i?LB_Y:'rgba(255,212,0,.28)';g.fillRect(760+k*34,40,k===i?24:12,12)}
+  lbT(g,lbClock(now),LB_DW-50,48,44,LB_W,'right','m',8);
+  // tickers
+  if(LB.s1){const s=LB.s1,w=s.w;LB.off1+=dt*230;if(LB.off1>=w){LB.off1-=w;if(LB.p1){LB.s1=LB.p1;LB.p1=null}}const x0=-LB.off1;g.setTransform(1,0,0,1,0,0);g.save();g.beginPath();g.rect(14*sc,476*sc,(LB_DW-28)*sc,144*sc);g.clip();for(let x=x0;x<LB_DW+4;x+=LB.s1.w)g.drawImage(LB.s1.cv,x*sc,476*sc);g.restore()}
+  if(LB.s2){const s=LB.s2,w=s.w;LB.off2=(LB.off2+dt*170)%w;g.setTransform(1,0,0,1,0,0);g.save();g.beginPath();g.rect(14*sc,626*sc,(LB_DW-28)*sc,96*sc);g.clip();for(let x=LB.off2-w;x<LB_DW+4;x+=w)g.drawImage(s.cv,x*sc,627*sc);g.restore()}
+  // LED dot mask over the display area
+  g.setTransform(1,0,0,1,0,0);g.fillStyle=LB.mask;g.fillRect(14*sc,94*sc,(LB_DW-28)*sc,628*sc);
+  LB.tex.needsUpdate=true}
+async function lbFetch(){LB.busy=1;try{const base=(window.__ttTagWall&&window.__ttTagWall.api)||'https://tt-tagwall.vercel.app',c=new AbortController(),to=setTimeout(()=>c.abort(),7000);
+    const r=await fetch(base+'/api/board',{signal:c.signal,cache:'no-store'});clearTimeout(to);const j=await r.json();if(j&&j.ok){if(!LB.feed)LB.hard=1;LB.feed=j;LB.fAt=performance.now();LB.retry=0}else throw 0}catch(_){LB.retry=performance.now()+120000;LB.fAt=performance.now()}LB.busy=0}
+function lbTick(dt){const m=LB.mesh;if(!m||document.hidden)return;const now=performance.now();
+  if(!LB.busy&&now>LB.retry&&now-LB.fAt>45000)lbFetch();
+  if(now-LB.tLast<(isTouch||GFX.tier==='low'?48:32))return;
+  if(!LB.fr){LB.fr=new THREE.Frustum();LB.pm=new THREE.Matrix4()}LB.pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);LB.fr.setFromProjectionMatrix(LB.pm);
+  LB.view=LB.fr.intersectsObject(m);if(!LB.view){LB.tDraw=0;return}LB.tLast=now;
+  if(now-LB.tSig>1000){LB.tSig=now;lbSync(LB.cv.width/LB_DW)}
+  lbDraw(now)}
+function lbBuild(W,add,neon){if(LB.mesh)return;const w=(isTouch||GFX.tier==='low')?1024:2048,h=Math.round(w*LB_DH/LB_DW),Z=HUB.HD/2-T/2-0.06,sc=w/LB_DW;
+  const cv=lbC(w,h);LB.cv=cv;LB.st=lbStatic(w,h,sc);LB.mask=lbMaskPat(cv.getContext('2d'),sc);
+  const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(isTouch?2:4,renderer.capabilities.getMaxAnisotropy());LB.tex=tex;
+  const m=add(new THREE.Mesh(new THREE.PlaneGeometry(LB.W,LB.H),new THREE.MeshBasicMaterial({map:tex,toneMapped:false,fog:false})));m.position.set(LB.X,LB.Y,Z);m.rotation.y=Math.PI;m.name='lobbyboard';LB.mesh=m;
+  const bk=add(new THREE.Mesh(new THREE.BoxGeometry(LB.W+.34,LB.H+.34,.05),new THREE.MeshBasicMaterial({color:0x030303})));bk.position.set(LB.X,LB.Y,Z+.035);
+  const fw=.05;for(const [x,y,ww,hh] of [[0,LB.H/2+.1,LB.W+.25,fw],[0,-LB.H/2-.1,LB.W+.25,fw],[LB.W/2+.1,0,fw,LB.H+.25],[-LB.W/2-.1,0,fw,LB.H+.25]]){const b=add(new THREE.Mesh(new THREE.BoxGeometry(ww,hh,.04),neon));b.position.set(LB.X+x,LB.Y+y,Z-.005)}
+  try{lbSync(sc);lbDraw(performance.now())}catch(e){console.warn('lobbyboard first draw',e)}
+  addEventListener('tt:tags',()=>{LB.tSig=0});
+  window.__ttLobbyBoard={LB,draw:t=>lbDraw(t==null?performance.now():t),slides:()=>lbSlides().map(s=>s.id),fetch:lbFetch}}
 // ---- the atrium dressing (built once with the hub wing; collision boxes go in before any nav grid is made)
 function atriumBuild(W,L,th){const lo=!QHI,hi=GFX.tier==='high',H=th.H,grp=W.grp,A={W,spin:[],holo:[],flick:[],glitch:[],t:0};FEAT.atr=A;
   const add=o=>{grp.add(o);return o};
@@ -897,6 +1024,7 @@ function atriumBuild(W,L,th){const lo=!QHI,hi=GFX.tier==='high',H=th.H,grp=W.grp
    const s2=fSign("MR. TOASTY'S GALLERY",'ETH · BASE · TEZOS · SOLANA',6.6,1.75,1536,408);s2.position.set(10.2,6.1,14.792);s2.rotation.y=Math.PI;add(s2);s2.material.polygonOffset=true;s2.material.polygonOffsetFactor=-2;s2.material.polygonOffsetUnits=-4;A.flick.push({m:s2.material,b:1,t:0});
    const bk2=add(new THREE.Mesh(new THREE.BoxGeometry(7.1,2.1,.06),new THREE.MeshBasicMaterial({color:0x030303})));bk2.position.set(10.2,6.1,14.83)}
   try{tw3Build(W,add,neon)}catch(e){console.warn('tagwall3d',e)}
+  try{lbBuild(W,add,neon)}catch(e){console.warn('lobbyboard',e)}
   // 4) floating holograms (billboards)
   {const icon=(kind)=>fTextTex(256,256,(g,W0)=>{g.strokeStyle=kind?'#19f2f2':'#FFD400';g.fillStyle=g.strokeStyle;g.lineWidth=9;g.shadowColor=g.strokeStyle;g.shadowBlur=18;
       if(kind===0){g.beginPath();g.roundRect(40,90,176,120,26);g.stroke();g.fillRect(80,70,30,24);g.fillRect(146,70,30,24);g.beginPath();g.arc(98,148,14,0,7);g.arc(158,148,14,0,7);g.fill();g.fillRect(216,120,22,12)}
@@ -946,6 +1074,7 @@ function atriumCube(A,now){const C=A.cube;if(!C)return;const F=fFeatured();if(!F
   const U=C.U;if(C.tr>0){C.tr+=1/60;U.uM.value=Math.min(1,C.tr/.7);U.uG.value=Math.sin(Math.min(1,C.tr/.7)*Math.PI)*(QHI?1:.6);if(C.tr>=.7){C.tr=0;U.uG.value=0}}
   else if(Math.random()<.002)U.uG.value=.5;else U.uG.value*=.85;U.uT.value=now/1000}
 function atriumTick(dt,now){const A=FEAT.atr;if(!A||!A.W||A.W.dead||!A.W.grp.visible)return;if(world!==A.W&&!(UNI.W.hub&&UNI.W.hub.grp.visible))return;A.t+=dt;
+  try{lbTick(dt)}catch(e){if(!lbTick.e){lbTick.e=1;console.warn('lobbyboard',e)}}
   for(const s of A.spin){if(FEAT.face)s.o.rotation.y=Math.PI+FEAT.face*(s.kind==='pyrite'?1:-1);else s.o.rotation.y+=dt*s.s;s.ped.rotation.y=s.o.rotation.y;skullGlints(s.o,A.t)}
   if(A.cube){A.cube.g.rotation.y+=dt*.12;atriumCube(A,now)}
   for(const sp of A.holo){const u=sp.userData;u.a+=dt*u.sp*.25;sp.position.set(Math.sin(u.a)*u.r,u.y+Math.sin(A.t*.6+u.ph)*.35,Math.cos(u.a)*u.r*.8);sp.material.opacity=.42+.13*Math.sin(A.t*2+u.ph)}
