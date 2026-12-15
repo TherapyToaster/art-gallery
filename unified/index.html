@@ -685,6 +685,73 @@ function fauUI(){if(FAU.ui)return;FAU.ui=1;const st=document.createElement('styl
 addEventListener('keydown',e=>{if(!UNI.on||!world)return;if(e.key==='-'||e.key==='_'){fauVol(FAU.vol-.1);toast('VOLUME '+Math.round(FAU.vol*100)+'%')}else if(e.key==='='||e.key==='+'){fauVol(FAU.vol+.1);toast('VOLUME '+Math.round(FAU.vol*100)+'%')}});
 function fpTickB(dt){if(UNI.on&&world){photoInit();fauUI();if((FEAT.pb=(FEAT.pb||0)+dt)>1){FEAT.pb=0;photoPlace()}}try{fauTick(dt)}catch(e){if(!fauTick.e){fauTick.e=1;console.warn('audio',e)}}}
 
+// ======================= NEON TUBE SIGNAGE (2026-12-15, Coty: "all the signage above the doors ... tube style neon") =======================
+// Canvas-only glow (halo + tube + hot core) baked into each sign texture, a few additive halo planes on the big atrium signs, and a very light
+// flicker (a handful of materials, off on gfx=low and with prefers-reduced-motion). No postprocessing, no extra lights.
+const NEON={reg:[],t:0,on:false,calm:(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(_){return false}})()};
+function nHex(h){h=String(h).replace('#','');if(h.length===3)h=h.split('').map(x=>x+x).join('');const n=parseInt(h,16)||0;return [n>>16&255,n>>8&255,n&255]}
+function nRGBA(h,a){const c=nHex(h);return 'rgba('+c[0]+','+c[1]+','+c[2]+','+a+')'}
+function nMix(h,k){const c=nHex(h),m=v=>Math.round(v+(255-v)*k);return 'rgb('+m(c[0])+','+m(c[1])+','+m(c[2])+')'}
+const NEON_ANTON='Anton, Impact, sans-serif',NEON_MONO='"Space Mono", monospace';
+// text as glass tube: halo, dim unlit glass, coloured tube, hot core. Big text = outlined tube lettering; small text = solid glowing tube
+function neonText(g,txt,x,y,size,o){o=o||{};const col=o.col||'#FFD400',fam=o.font||NEON_ANTON,wt=o.weight||'400';
+  const fnt=s=>wt+' '+s+'px '+fam;g.save();g.font=fnt(size);g.textAlign=o.align||'center';g.textBaseline=o.base||'alphabetic';
+  if(o.maxW){const tw=g.measureText(txt).width;if(tw>o.maxW){size=size*o.maxW/tw;g.font=fnt(size)}}
+  g.lineJoin='round';g.lineCap='round';
+  const tube=!o.solid&&size>=(o.min||40);
+  if(tube){const tw=Math.max(2.6,size*.052);
+    if(o.ghost){let i=0;for(const gc of o.ghost){const d=(size/90+1.2)*(i?1:-1);g.shadowBlur=0;g.strokeStyle=nRGBA(gc,.42);g.lineWidth=tw*.7;g.strokeText(txt,x+d,y+(i?1:-1));i++}}
+    g.shadowColor=col;g.shadowBlur=size*.6;g.strokeStyle=nRGBA(col,.55);g.lineWidth=tw*2.4;g.strokeText(txt,x,y);
+    g.shadowBlur=size*.22;g.strokeStyle=nRGBA(col,.8);g.lineWidth=tw*1.5;g.strokeText(txt,x,y);
+    g.shadowBlur=0;g.fillStyle=nRGBA(col,.10);g.fillText(txt,x,y);
+    g.shadowColor=col;g.shadowBlur=size*.1;g.strokeStyle=col;g.lineWidth=tw;g.strokeText(txt,x,y);
+    g.shadowBlur=0;g.strokeStyle=nMix(col,.8);g.lineWidth=Math.max(1.2,tw*.36);g.strokeText(txt,x,y)}
+  else{g.shadowColor=col;g.shadowBlur=size*.5;g.fillStyle=nRGBA(col,.7);g.fillText(txt,x,y);g.shadowBlur=size*.16;g.fillStyle=col;g.fillText(txt,x,y);g.shadowBlur=0;g.fillStyle=nMix(col,.72);g.globalAlpha=.55;g.fillText(txt,x,y)}
+  g.restore();return size}
+// a straight / rounded tube path (frames, underlines)
+function neonStroke(g,col,tw,draw){g.save();g.lineJoin='round';g.lineCap='round';
+  g.shadowColor=col;g.shadowBlur=tw*5;g.strokeStyle=nRGBA(col,.55);g.lineWidth=tw*2.2;g.beginPath();draw(g);g.stroke();
+  g.shadowBlur=tw*1.6;g.strokeStyle=col;g.lineWidth=tw;g.beginPath();draw(g);g.stroke();
+  g.shadowBlur=0;g.strokeStyle=nMix(col,.8);g.lineWidth=Math.max(1,tw*.36);g.beginPath();draw(g);g.stroke();g.restore()}
+function neonFrame(g,x,y,w,h,r,col,tw){neonStroke(g,col,tw,c=>{if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h)})}
+// small metal stand-off / tube clamp
+function neonStud(g,x,y,r){g.save();const gr=g.createRadialGradient(x-r*.3,y-r*.3,r*.1,x,y,r);gr.addColorStop(0,'#c9ccd4');gr.addColorStop(.55,'#6c7079');gr.addColorStop(1,'#25272c');g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill();g.strokeStyle='rgba(0,0,0,.7)';g.lineWidth=Math.max(1,r*.18);g.stroke();g.restore()}
+function neonClamp(g,x,y,w,h){g.save();g.fillStyle='#1b1d22';g.fillRect(x-w/2,y-h/2,w,h);g.fillStyle='#8a8f99';g.fillRect(x-w/2,y-h/2,w,Math.max(1.5,h*.18));g.fillStyle='#000';g.fillRect(x-w/2,y+h/2-Math.max(1.5,h*.14),w,Math.max(1.5,h*.14));g.restore()}
+// dark backing panel + tube frame + stand-offs + clamps. returns nothing; caller draws the lettering after
+function neonPanel(g,w,h,col,o){o=o||{};const tw=o.tw||Math.min(8,Math.max(4,Math.round(h*.021))),m=o.inset||Math.min(30,Math.round(h*.085));
+  const bg=g.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#09080c');bg.addColorStop(1,'#040406');g.fillStyle=bg;g.fillRect(0,0,w,h);
+  const rg=g.createRadialGradient(w/2,h*.55,h*.1,w/2,h*.55,w*.6);rg.addColorStop(0,nRGBA(col,.10));rg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=rg;g.fillRect(0,0,w,h);
+  g.fillStyle='rgba(255,255,255,.035)';g.fillRect(0,0,w,Math.max(2,h*.012));g.fillStyle='rgba(0,0,0,.6)';g.fillRect(0,h-Math.max(3,h*.02),w,Math.max(3,h*.02));
+  neonFrame(g,m,m,w-2*m,h-2*m,m*.55,col,tw);
+  if(o.inner)neonFrame(g,m*1.9,m*1.9,w-2*m*1.9,h-2*m*1.9,m*.3,o.inner,Math.max(2,tw*.5));
+  const sr=Math.max(4,h*.03);for(const [sx,sy] of [[m*.5,m*.5],[w-m*.5,m*.5],[m*.5,h-m*.5],[w-m*.5,h-m*.5]])neonStud(g,sx,sy,sr);
+  for(const f of [.27,.73]){neonClamp(g,w*f,m,Math.max(8,h*.045),Math.max(10,h*.075));neonClamp(g,w*f,h-m,Math.max(8,h*.045),Math.max(10,h*.075))}}
+function neonStud2(g,x,y,r){neonStud(g,x,y,r)}
+// ---- registry: a few materials get a very slight power flicker (never on gfx=low or reduced motion)
+function neonReg(m,kind,gap){if(!m)return;NEON.reg.push({m,kind:kind||'c',base:kind==='o'?m.opacity:1,next:3+Math.random()*(gap||9),seq:null,i:0,t:0,lv:1});if(NEON.reg.length>36){const u=NEON.reg.shift();neonSet(u,1)}}
+function neonSet(u,v){u.lv=v;try{if(u.kind==='o')u.m.opacity=u.base*v;else u.m.color.setScalar(v)}catch(_){}}
+function neonTick(dt){const low=(typeof GFX!=='undefined'&&GFX.tier==='low')||NEON.calm;
+  if(low){if(NEON.on){NEON.on=false;for(const u of NEON.reg)neonSet(u,1)}return}NEON.on=true;
+  for(const u of NEON.reg){if(u.seq){u.t-=dt;if(u.t<=0){u.i++;if(u.i>=u.seq.length){u.seq=null;neonSet(u,1);u.next=5+Math.random()*12}else{neonSet(u,u.i%2?1:.45+Math.random()*.2);u.t=u.seq[u.i]}}}
+    else if((u.next-=dt)<=0){u.seq=Math.random()<.5?[.07,.06,.1,.05]:[.12,.08];u.i=0;u.t=u.seq[0];neonSet(u,.5)}}}
+// soft rectangular halo for the big signs: additive plane just in front of the wall, just behind the sign
+let _nHaloTex=null;
+function neonHaloTex(){if(_nHaloTex)return _nHaloTex;const c=document.createElement('canvas');c.width=256;c.height=128;const g=c.getContext('2d');g.save();g.translate(128,64);g.scale(1,.5);
+  const r=g.createRadialGradient(0,0,10,0,0,128);r.addColorStop(0,'rgba(255,255,255,.9)');r.addColorStop(.45,'rgba(255,255,255,.35)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(-128,-128,256,256);g.restore();
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return _nHaloTex=t}
+function neonHalo(parent,col,w,h,pos,ry,op){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:neonHaloTex(),color:new THREE.Color(col),transparent:true,opacity:op==null?.5:op,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
+  m.rotation.y=ry;m.position.copy(pos);m.userData.neonHalo=1;parent.add(m);return m}
+// atrium boards: halo behind the wing signs / title, small flicker on each
+function neonBoardFx(bd,mesh,parent){const k=String(bd.kind||'');if(!/^(wing:|hubtitle|hubxrtitle)/.test(k))return;
+  const nx=Math.sin(bd.ry),nz=Math.cos(bd.ry),col=k.startsWith('wing:')?(GAL[k.slice(5)]||GAL.hub).ac:k==='hubxrtitle'?GAL.xr.ac:'#FFD400';
+  const p=new THREE.Vector3(bd.x-nx*.02,bd.y,bd.z-nz*.02);const h=neonHalo(parent,col,bd.w*1.5,bd.h*2.1,p,bd.ry,k==='hubtitle'?.42:.5);
+  if(k.startsWith('wing:')||k==='hubtitle'){neonReg(mesh.material,'c',14)}}
+// one lit door/lintel label (street facade): sub line + big tube title (+ optional sub2)
+function neonLabel(g,w,h,o){neonPanel(g,w,h,o.frame||o.col,{inner:o.inner});g.textAlign='center';g.textBaseline='alphabetic';
+  neonText(g,o.sub,w/2,h*.31,h*.12,{col:o.subCol||o.col,font:NEON_MONO,weight:'700',solid:true,maxW:w*.8});
+  neonText(g,o.title,w/2,h*(o.sub2?.66:.74),h*.5,{col:o.col,ghost:o.ghost,maxW:w-h*1.2});
+  if(o.sub2)neonText(g,o.sub2,w/2,h*.84,h*.085,{col:'#e8e0c4',font:NEON_MONO,weight:'700',solid:true,maxW:w*.84})}
+
 // ======================= 2026-12-10 feature pack (unified test build) =======================
 const FEAT={atr:null,t:0,face:qs.has('skullface')?(+qs.get('skullface')||0.0001):0};
 const ATR_SKULL_GLB={pyrite:qs.get('skullglb_pyrite')||'',chrome:qs.get('skullglb_chrome')||''}; // swap in a real scan later: set a .glb URL here (or via the flag)
@@ -770,8 +837,7 @@ function buildSkull(kind,lo,opt){opt=opt||{};const g=new THREE.Group();const pyr
 function skullGlints(sk,t){for(const sp of sk.userData.glints||[]){const u=sp.userData,a=Math.max(0,Math.sin(t*u.sp+u.ph));const k=a**8;sp.scale.setScalar(.0001+u.sz*k);sp.material.opacity=k}}
 // ---- canvas helpers
 function fTextTex(w,h,draw){return canvasTex(w,h,(g,W,H)=>{g.clearRect(0,0,W,H);draw(g,W,H)},{nomip:false})}
-function fNeonText(g,txt,x,y,size,font,col){g.font=`${size}px ${font||'Anton, Impact, sans-serif'}`;const mw=g.canvas.width*.92,tw=g.measureText(txt).width;if(tw>mw){size=size*mw/tw;g.font=`${size}px ${font||'Anton, Impact, sans-serif'}`}g.textAlign='center';g.textBaseline='middle';
-  g.shadowColor=col||'#FFD400';g.shadowBlur=size*.35;g.fillStyle=col||'#FFD400';g.fillText(txt,x,y);g.shadowBlur=size*.12;g.fillStyle='#fff6c2';g.globalAlpha=.55;g.fillText(txt,x,y);g.globalAlpha=1;g.shadowBlur=0}
+function fNeonText(g,txt,x,y,size,font,col){neonText(g,txt,x,y,size,{col:col||'#FFD400',font:font,base:'middle',maxW:g.canvas.width*.92,min:40})} // tube neon (src/neon.js)
 function fSign(txt,sub,w,h,cw,chh){const t=fTextTex(cw,chh,(g,W,H)=>{fNeonText(g,txt,W/2,sub?H*.42:H/2,sub?H*.5:H*.62);if(sub){g.font=`700 ${H*.13}px "Space Mono", monospace`;g.fillStyle='#FFD400';g.textAlign='center';g.fillText(sub,W/2,H*.86)}});
   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,toneMapped:false,fog:false}));return m}
 function fFeatured(){if(FEAT.featured)return FEAT.featured;const out=[];
@@ -1080,7 +1146,7 @@ function atriumTick(dt,now){const A=FEAT.atr;if(!A||!A.W||A.W.dead||!A.W.grp.vis
   for(const sp of A.holo){const u=sp.userData;u.a+=dt*u.sp*.25;sp.position.set(Math.sin(u.a)*u.r,u.y+Math.sin(A.t*.6+u.ph)*.35,Math.cos(u.a)*u.r*.8);sp.material.opacity=.42+.13*Math.sin(A.t*2+u.ph)}
   for(const f of A.flick){if(f.t>0){f.t-=dt;f.m.opacity=f.b*(Math.random()<.5?.25:1);if(f.t<=0)f.m.opacity=f.b}else if(Math.random()<dt*.18)f.t=.12+Math.random()*.25}
   for(const g of A.glitch){if(Math.random()<dt*.25){g.o.position.x=g.x+(Math.random()-.5)*.12;g.o.rotation.y=g.ry+(Math.random()-.5)*.3;g.j=.1}else if(g.j>0){g.j-=dt;if(g.j<=0){g.o.position.x=g.x;g.o.rotation.y=g.ry}}}}
-function fpTick(dt,now){atriumTick(dt,now);FEAT.fr=(FEAT.fr||0)+1;fpTickA(dt,now);if(typeof fpTickB==='function')fpTickB(dt);if(typeof fpTickC==='function'&&FEAT.fr%2===0)fpTickC(dt*2);if(typeof fpTickD==='function')fpTickD(dt)}
+function fpTick(dt,now){atriumTick(dt,now);try{neonTick(dt)}catch(_){}FEAT.fr=(FEAT.fr||0)+1;fpTickA(dt,now);if(typeof fpTickB==='function')fpTickB(dt);if(typeof fpTickC==='function'&&FEAT.fr%2===0)fpTickC(dt*2);if(typeof fpTickD==='function')fpTickD(dt)}
 // ======================= Batch A: piece peek cards + marketplace links, minimap wing labels, teleport pads =======================
 // marketplace link from contract + token id only (never a wallet): OpenSea (ETH / Base), objkt (Tezos), Magic Eden + Tensor (Solana)
 function mktLinks(it){const u=String(it[4]||'');let m;
@@ -2544,36 +2610,18 @@ function signTex(room,th,W){
   const g0=room.g,part=room.m>1?`HALL ${room.k+1} OF ${room.m}`:'';
   const title=cleanName(g0.title||'')+(room.m>1&&th.sign==='stencil'?' '+ROMAN(room.k+1):''),subRaw=cleanName((g0.sub||'')+(part?(g0.sub?' · ':'')+part:''));
   const num='ROOM '+NUMS(room.ri+1);
-  const style=th.sign,CW=1024,CH=256;
-  return canvasTex(CW,CH,(g,w,h)=>{
+  // tube colour = the wing's accent (eth purple, tez blue, sol green, xr magenta); yellow stays the theme colour for the room number
+  const ac=({'#c9a24a':GAL.eth.ac,'#2c7bff':GAL.tez.ac,'#FFD400':GAL.sol.ac,'#FF2BD6':GAL.xr.ac})[th.glow]||'#FFD400';
+  return canvasTex(1024,256,(g,w,h)=>{
+    neonPanel(g,w,h,ac,{});
     g.textBaseline='alphabetic';g.textAlign='center';
-    const pad=style==='vinyl'?48:90,maxW=w-pad*2;
-    if(style==='marble'){
-      const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#0e0b13');gr.addColorStop(1,'#1d1626');g.fillStyle=gr;g.fillRect(0,0,w,h);
-      g.strokeStyle='#c9a24a';g.lineWidth=8;g.strokeRect(8,8,w-16,h-16);g.lineWidth=2;g.strokeRect(24,24,w-48,h-48);
-    }else if(style==='vinyl'){
-      g.clearRect(0,0,w,h);
-    }else{
-      g.fillStyle='#FFD400';g.fillRect(0,0,w,h);
-      g.fillStyle='#000';for(let x=-20;x<w+40;x+=34){g.beginPath();g.moveTo(x,0);g.lineTo(x+17,0);g.lineTo(x-3,16);g.lineTo(x-20,16);g.fill();g.beginPath();g.moveTo(x,h);g.lineTo(x+17,h);g.lineTo(x-3,h-16);g.lineTo(x-20,h-16);g.fill()}
-      g.strokeStyle='#000';g.lineWidth=8;g.strokeRect(6,6,w-12,h-12);
-    }
-    const tw=wrapLines(g,th.font,title,maxW,style==='stencil'?92:style==='vinyl'?86:74,22);
-    const two=tw.lines.length>1;
-    const titleCol=style==='marble'?'#c9a24a':style==='vinyl'?'#111':'#000';
-    const subCol=style==='marble'?'#d9cfae':style==='vinyl'?'#555':'#000';
-    const numCol=style==='marble'?'#c9a24a':style==='vinyl'?'#2c7bff':'#000';
-    g.fillStyle=titleCol;
-    const titleY=two?(h*0.46):(h*0.55);
-    const lead=tw.size*1.12;
-    tw.lines.forEach((ln,i)=>{g.font=th.font.replace('{s}',tw.size);g.fillText(ln,w/2,titleY+i*lead-(two?lead*0.35:0))});
-    if(subRaw){
-      const sw=wrapLines(g,'400 {s}px "Space Mono",monospace',subRaw,maxW,20,12);
-      g.fillStyle=subCol;g.font='400 '+sw.size+'px "Space Mono",monospace';
-      const sy=two?h*0.86:h*0.76, lead=sw.size*1.15;
-      sw.lines.slice(0,2).forEach((ln,i)=>g.fillText(ln,w/2,sy+i*lead));
-    }
-    g.fillStyle=numCol;g.font='700 18px "Space Mono",monospace';g.textAlign='left';g.fillText(num,pad,40);
+    const maxW=w-236;
+    const tw=wrapLines(g,'400 {s}px Anton, Impact, sans-serif',title,maxW,98,26);
+    const two=tw.lines.length>1,lead=tw.size*1.1,titleY=two?(h*0.5):(h*0.6);
+    tw.lines.forEach((ln,i)=>neonText(g,ln,w/2,titleY+i*lead-(two?lead*0.35:0),tw.size,{col:ac,min:34}));
+    if(subRaw){const sw=wrapLines(g,'700 {s}px "Space Mono",monospace',subRaw,maxW,20,12),sy=two?h*0.86:h*0.8,ld=sw.size*1.15;
+      sw.lines.slice(0,2).forEach((ln,i)=>neonText(g,ln,w/2,sy+i*ld,sw.size,{col:'#f1ead2',font:'"Space Mono",monospace',weight:'700',solid:true}))}
+    neonText(g,num,66,64,20,{col:'#FFD400',font:'"Space Mono",monospace',weight:'700',solid:true,align:'left'});
   });
 }
 
@@ -2931,12 +2979,12 @@ function buildWorld(WK){const key=WK==='xr'?'tez':WK;
   addIM(planeG,new THREE.MeshBasicMaterial({map:texScallop(),color:new THREE.Color(th.washCol).multiplyScalar(th.washK*1.15),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}),wash);
   // ---- signs, banners, boards ----
   const sigMats=new Map();
-  const sigMat=(room)=>{let m=sigMats.get(room);if(!m){const t=signTex(room,th,W);m=new THREE.MeshBasicMaterial({map:t,transparent:th.sign==='vinyl',depthWrite:th.sign!=='vinyl',polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});sigMats.set(room,m)}return m};
+  const sigMat=(room)=>{let m=sigMats.get(room);if(!m){const t=signTex(room,th,W);m=new THREE.MeshBasicMaterial({map:t,transparent:th.sign==='vinyl',depthWrite:th.sign!=='vinyl',polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});sigMats.set(room,m);if((room.ri*7+3)%9===0)neonReg(m,'c',16)}return m};
   for(const s of L.signs){const m=new THREE.Mesh(planeG,sigMat(s.room));m.position.set(s.x,s.y,s.z);m.rotation.y=s.ry;m.scale.set(s.w,s.h,1);scene.add(m);
     if(s.hung){const hh2=H-s.y;for(const sx of [-1,1]){const c=new THREE.Mesh(BG,lm(0x222222));c.scale.set(0.05,hh2,0.05);const al=V(Math.cos(s.ry),0,-Math.sin(s.ry));c.position.set(s.x+al.x*sx*s.w*0.38,s.y+hh2/2,s.z+al.z*sx*s.w*0.38);scene.add(c)}}}
   for(const bn of L.banners){const m=new THREE.Mesh(planeG,sigMat(bn.room));m.position.set(bn.x,bn.y,bn.z);m.rotation.y=bn.ry;m.scale.set(bn.w,bn.h,1);scene.add(m)}
   for(const bd of L.boards){const t=boardTex(bd.kind,L,W,th,M);const m=new THREE.Mesh(planeG,new THREE.MeshBasicMaterial({map:t,transparent:th.sign==='vinyl',depthWrite:th.sign!=='vinyl',polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));
-    m.position.set(bd.x,bd.y,bd.z);m.rotation.y=bd.ry;m.scale.set(bd.w,bd.h,1);scene.add(m)}
+    m.position.set(bd.x,bd.y,bd.z);m.rotation.y=bd.ry;m.scale.set(bd.w,bd.h,1);scene.add(m);try{neonBoardFx(bd,m,scene)}catch(_){}}
   buildProps(W,L,th,key);
   if(key==='sol'||key==='eth'||key==='tez')buildPaintingRopes(W,L,th,items,key);
   // moving pool of real spotlights that follows you: the nearest paintings get true picture lighting (hi tier only)
@@ -2954,7 +3002,7 @@ function buildWorld(WK){const key=WK==='xr'?'tez':WK;
    const em=new THREE.Mesh(new THREE.PlaneGeometry(big?3.0:2.6,4.0),new THREE.MeshBasicMaterial({map:et,fog:true}));
    em.position.set(E.x,2.0,E.z);em.rotation.y=E.ry;scene.add(em);
    const sc=document.createElement('canvas');sc.width=512;sc.height=128;const g2=sc.getContext('2d');
-   g2.fillStyle='#FFD400';g2.fillRect(0,0,512,128);g2.fillStyle='#000';g2.font='96px Anton, Impact, sans-serif';g2.textAlign='center';g2.fillText('⏏ EXIT',256,100);
+   neonPanel(g2,512,128,'#FFD400',{tw:4,inset:8});g2.textBaseline='alphabetic';neonText(g2,'EXIT',256,104,98,{col:'#FFD400',min:30});
    const st=new THREE.CanvasTexture(sc);st.colorSpace=THREE.SRGBColorSpace;
    const sm=new THREE.Mesh(new THREE.PlaneGeometry(1.8,0.45),new THREE.MeshBasicMaterial({map:st}));
    sm.position.set(E.x+E.nx*0.02,4.35,E.z+E.nz*0.02);sm.rotation.y=E.ry;scene.add(sm);
@@ -3082,17 +3130,18 @@ function hubBoardTex(kind){
     for(let i=0;i<5;i++){g.fillStyle=i%2?'rgba(255,43,214,.10)':'rgba(25,242,242,.10)';g.fillRect(30+((i*197)%(w-160)),30+((i*83)%(h-60)),110+(i*37)%90,3)}};
   const glitchText=(g,t,x,y)=>{g.fillStyle='rgba(255,43,214,.55)';g.fillText(t,x-3,y);g.fillStyle='rgba(25,242,242,.55)';g.fillText(t,x+3,y);g.fillStyle=Y;g.fillText(t,x,y)};
   const nPieces=['eth','tez','sol','xr'].reduce((s,k)=>s+DATA[k].items.length,0);
-  return canvasTex(dw,dh,(g,w,h)=>{frame(g,w,h);g.textAlign='center';g.textBaseline='alphabetic';
-    if(kind==='hubtitle'){fitFont(g,'400 {s}px '+AN,'THE TOASTER ART GALLERY',w-90,150,40);glitchText(g,'THE TOASTER ART GALLERY',w/2,h*0.6);
-      g.font='700 22px '+MONO;g.fillStyle='#e8e0c4';g.fillText(`${nPieces.toLocaleString('en-US')} PIECES  ·  ETHEREUM · BASE · TEZOS · SOLANA  ·  PROUDLY VETERAN-OWNED`,w/2,h*0.84);return}
+  const NEONK=kind==='hubtitle'||kind==='hubxrtitle'||kind.startsWith('wing:');
+  return canvasTex(dw,dh,(g,w,h)=>{if(NEONK)neonPanel(g,w,h,kind==='hubtitle'?Y:kind==='hubxrtitle'?GAL.xr.ac:GAL[kind.slice(5)].ac,{});else frame(g,w,h);g.textAlign='center';g.textBaseline='alphabetic';
+    if(kind==='hubtitle'){neonText(g,'THE TOASTER ART GALLERY',w/2,h*0.6,150,{col:Y,ghost:['#FF2BD6','#19f2f2'],maxW:w-130});
+      neonText(g,`${nPieces.toLocaleString('en-US')} PIECES  ·  ETHEREUM · BASE · TEZOS · SOLANA  ·  PROUDLY VETERAN-OWNED`,w/2,h*0.84,22,{col:'#e8e0c4',font:MONO,weight:'700',solid:true,maxW:w-170});return}
     if(kind.startsWith('wing:')){const k=kind.slice(5),M=GAL[k],ac=M.ac;
-      g.fillStyle=ac;g.fillRect(30,h-44,w-60,6);
-      g.font='700 22px '+MONO;g.fillStyle=ac;g.fillText(k==='xr'?'▼ CROSS-CHAIN WING · ONE ROOM PER ARTIST, EVERY CHAIN':(k==='eth'?'▲ ':k==='tez'?'▶ ':'◀ ')+WING_SUB[k].toUpperCase(),w/2,62);
-      fitFont(g,'400 {s}px '+AN,M.name.toUpperCase(),w-120,130,40);glitchText(g,M.name.toUpperCase(),w/2,h*0.78);return}
+      neonStroke(g,Y,3.5,c=>{c.moveTo(w*.2,h-44);c.lineTo(w*.8,h-44)});
+      neonText(g,k==='xr'?'▼ CROSS-CHAIN WING · ONE ROOM PER ARTIST, EVERY CHAIN':(k==='eth'?'▲ ':k==='tez'?'▶ ':'◀ ')+WING_SUB[k].toUpperCase(),w/2,64,24,{col:ac,font:MONO,weight:'700',solid:true,maxW:w-150});
+      neonText(g,M.name.toUpperCase(),w/2,h*0.745,130,{col:ac,ghost:ac==='#FF2BD6'?['#19f2f2','#FFD400']:['#FF2BD6','#19f2f2'],maxW:w-170});return}
     if(kind==='hubxrtitle'){ // The Crossroads entry sign: name, subtitle and what the wing is
-      const ac=GAL.xr.ac,X=DATA._x||{};g.fillStyle=ac;g.fillRect(30,h-40,w-60,6);
+      const ac=GAL.xr.ac,X=DATA._x||{};neonStroke(g,'#FFD400',4,c=>{c.moveTo(w*.2,h-44);c.lineTo(w*.8,h-44)});
       g.font='700 22px '+MONO;g.fillStyle=ac;g.fillText('SOUTH WING  ·  CROSS-CHAIN WING',w/2,66);
-      fitFont(g,'400 {s}px '+AN,'THE CROSSROADS',w-160,130,50);glitchText(g,'THE CROSSROADS',w/2,186);
+      neonText(g,'THE CROSSROADS',w/2,186,130,{col:ac,ghost:['#19f2f2','#FFD400'],maxW:w-180});
       g.font='400 22px '+MONO;g.fillStyle='#f1ead2';const lines=[];let ln='';for(const wd of XR_DESC.split(' ')){const t=ln?ln+' '+wd:wd;if(g.measureText(t).width>w-120){lines.push(ln);ln=wd}else ln=t}lines.push(ln);
       lines.forEach((t,i)=>g.fillText(t,w/2,236+i*31));
       const ch=new Set();for(const k of Object.keys(X))for(const c of X[k].chains||[])ch.add(c);const cs=['ETH','BASE','TEZ','SOL'].filter(c=>ch.has(c));
@@ -3387,11 +3436,9 @@ function retCarve(L,th,key){if(qs.get('loop')==='off')return null;
   for(let i=L.benches.length-1;i>=0;i--){const q=L.benches[i];if(q.x>Rin.x0-1.3&&q.x<Rin.x1+1.3&&q.z>Rin.z0-1.3&&q.z<Rin.z1+1.3){const w=L.walls.find(o=>o.bench&&Math.abs(o.cx-q.x)<.01&&Math.abs(o.cz-q.z)<.01);if(w)L.walls.splice(L.walls.indexOf(w),1);L.benches.splice(i,1)}}
   if(ri>=0){const ch=L.rooms[ri].ch;(ch.doorList=ch.doorList||[]).push({side:'return',o:0,w:GW*2,si:{ax,c:g,fixed:f},ret:true})}
   return {key,ax,sg,g,f,thin,GW,UW,D,DH,H,ri,v1:thin+D,label:ri>=0?L.rooms[ri].label:'(hall)',hops:ri>=0?hop[ri]:null}}
-function retSignTex(){return canvasTex(1024,384,(c,w,h)=>{c.fillStyle='#050505';c.fillRect(0,0,w,h);
-  c.strokeStyle='#FFD400';c.lineWidth=10;c.strokeRect(10,10,w-20,h-20);c.fillStyle='#FFD400';for(let x=24;x<w-24;x+=48){c.fillRect(x,h-44,24,12)}
-  c.textAlign='center';c.textBaseline='alphabetic';c.font='400 220px Anton, Impact, sans-serif';
-  c.shadowColor='#ff1a1a';c.shadowBlur=42;c.fillStyle='#ff2a2a';c.fillText('EXIT',w/2,236);c.shadowBlur=18;c.fillStyle='#ff4a4a';c.fillText('EXIT',w/2,236);c.lineWidth=3;c.strokeStyle='rgba(255,190,190,.85)';c.strokeText('EXIT',w/2,236);
-  c.shadowBlur=0;c.font='700 46px "Space Mono", monospace';c.shadowColor='#FFD400';c.shadowBlur=14;c.fillStyle='#FFD400';c.fillText('▼  BACK TO LOBBY  ▼',w/2,312)})}
+function retSignTex(){return canvasTex(1024,384,(c,w,h)=>{neonPanel(c,w,h,'#FFD400',{tw:7,inset:22});c.textBaseline='alphabetic';
+  neonText(c,'EXIT',w/2,236,230,{col:'#ff2a2a',min:40,maxW:w-220});
+  neonText(c,'▼  BACK TO LOBBY  ▼',w/2,328,46,{col:'#FFD400',font:NEON_MONO,weight:'700',solid:true,maxW:w-170})})}
 function retGlitchTex(){return canvasTex(1024,384,(c,w,h)=>{c.clearRect(0,0,w,h);c.textAlign='center';c.font='400 220px Anton, Impact, sans-serif';
   c.fillStyle='rgba(0,240,255,.85)';c.fillText('EXIT',w/2-14,236);c.fillStyle='rgba(255,212,0,.85)';c.fillText('EXIT',w/2+12,232);
   for(let i=0;i<9;i++){c.fillStyle=i%2?'rgba(255,212,0,.7)':'rgba(255,40,40,.7)';c.fillRect(120+Math.random()*700,40+Math.random()*250,80+Math.random()*220,6+Math.random()*10)}})}
@@ -3437,7 +3484,7 @@ function buildReturn(W,S,key,th){const {ax,sg,g,f,thin,GW,UW,D,DH,v1}=S,HS=Math.
   const portal=new THREE.Mesh(new THREE.PlaneGeometry(dw,dh),glitchMatX(2,new THREE.Color(0x7a6200)));portal.rotation.y=ryIn;portal.position.set(ex+inN.x*.05,dh/2,ez+inN.z*.05);scene.add(portal);
   const pbar=(lx,ly,w,h)=>{const m=new THREE.Mesh(BG,ym);m.scale.set(w,h,.08);m.rotation.y=ryIn;m.position.set(ex+al.x*lx+inN.x*.06,ly,ez+al.z*lx+inN.z*.06);scene.add(m)};
   pbar(0,dh+.06,dw+.24,.12);pbar(-dw/2-.06,dh/2,.12,dh);pbar(dw/2+.06,dh/2,.12,dh);
-  const lt=canvasTex(768,192,(c,w,h)=>{c.fillStyle='#000';c.fillRect(0,0,w,h);c.fillStyle='#FFD400';c.fillRect(0,0,w,8);c.fillRect(0,h-8,w,8);c.textAlign='center';c.font='400 84px Anton, Impact, sans-serif';c.fillText('LOBBY ATRIUM ▶',w/2,104);c.font='700 26px "Space Mono",monospace';c.fillStyle='#e8e0c4';c.fillText('WALK THROUGH TO RETURN TO THE LOBBY',w/2,156)});
+  const lt=canvasTex(768,192,(c,w,h)=>{neonPanel(c,w,h,'#FFD400',{tw:4,inset:10});c.textBaseline='alphabetic';neonText(c,'LOBBY ATRIUM ▶',w/2,110,84,{col:'#FFD400',maxW:w-120});neonText(c,'WALK THROUGH TO RETURN TO THE LOBBY',w/2,158,24,{col:'#e8e0c4',font:NEON_MONO,weight:'700',solid:true,maxW:w-120})});
   const lb=new THREE.Mesh(new THREE.PlaneGeometry(2.8,.7),new THREE.MeshBasicMaterial({map:lt,toneMapped:false}));lb.rotation.y=ryIn;lb.position.set(ex+inN.x*.06,Math.min(dh+.62,HS-.42),ez+inN.z*.06);scene.add(lb);
   const pglow=new THREE.Mesh(new THREE.PlaneGeometry(dw*2.2,dh*1.6),new THREE.MeshBasicMaterial({map:texGlow(),color:Y,transparent:true,opacity:.35,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));pglow.rotation.y=ryIn;pglow.position.set(ex+inN.x*.04,dh/2,ez+inN.z*.04);scene.add(pglow);
   RET.specs[key]=Object.assign({},S,{face,gl,glow,spill,pos:new THREE.Vector3(sx,sy,sz),nrm:inN.clone(),door:P2(0,-thin),end:[ex,ez]});W.ret=RET.specs[key]}
@@ -3741,13 +3788,9 @@ function prizeSpec(){return {x:-HUB.HW/2,z:3.5,nx:1,nz:0,w:3.4,h:3.6,top:3.6}}
 function prizePlace(L){if(PRIZE.off)return null;const S=prizeSpec(),room=L.rooms[0];
   (room.ch.doorList=room.ch.doorList||[]).push({side:'prize',o:S.z,w:S.w,prize:true,si:{ax:'z',c:0,fixed:S.x,nx:-1,nz:0,ry:Math.PI/2}});
   L.prize=S;return S}
-function prizeSignTex(){return canvasTex(1024,384,(c,w,h)=>{c.fillStyle='#07040c';c.fillRect(0,0,w,h);
-  c.strokeStyle='#FFD400';c.lineWidth=10;c.strokeRect(10,10,w-20,h-20);c.fillStyle='#FFD400';for(let x=24;x<w-24;x+=48){c.fillRect(x,h-44,24,12)}
-  c.textAlign='center';c.textBaseline='middle';
-  const line=(t,y,size)=>{c.font=`400 ${size}px Anton, Impact, sans-serif`;c.shadowColor='#ff2bd6';c.shadowBlur=28;c.fillStyle='#ff2bd6';c.fillText(t,w/2+4,y);
-    c.shadowBlur=0;c.fillStyle='rgba(0,240,255,.65)';c.fillText(t,w/2-4,y-3);c.shadowColor='#FFD400';c.shadowBlur=22;c.fillStyle='#FFD400';c.fillText(t,w/2,y)};
-  line("TOASTY'S",148,110);line('PRIZE FLOOR',250,110);
-  c.shadowBlur=8;c.shadowColor='#00f0ff';c.font='700 28px "Space Mono", monospace';c.fillStyle='#00f0ff';c.fillText('WIN STUBS  ·  TOAST THEM  ·  BRAG ABOUT A PLUSH',w/2,328)})}
+function prizeSignTex(){return canvasTex(1024,384,(c,w,h)=>{neonPanel(c,w,h,'#ff2bd6',{tw:7,inset:22,inner:'#FFD400'});c.textBaseline='alphabetic';
+  neonText(c,"TOASTY'S",w/2,170,120,{col:'#FFD400',ghost:['#ff2bd6','#00f0ff'],maxW:w-200});neonText(c,'PRIZE FLOOR',w/2,288,120,{col:'#ff2bd6',ghost:['#00f0ff','#FFD400'],maxW:w-200});
+  neonText(c,'WIN STUBS  ·  TOAST THEM  ·  BRAG ABOUT A PLUSH',w/2,342,25,{col:'#00f0ff',font:NEON_MONO,weight:'700',solid:true,maxW:w-150})})}
 function prizeGlitchTex(){return canvasTex(1024,384,(c,w,h)=>{c.clearRect(0,0,w,h);c.textAlign='center';c.textBaseline='middle';c.font='400 110px Anton, Impact, sans-serif';
   c.fillStyle='rgba(0,240,255,.85)';c.fillText("TOASTY'S",w/2-10,148);c.fillText('PRIZE FLOOR',w/2-10,250);
   c.fillStyle='rgba(255,43,214,.85)';c.fillText("TOASTY'S",w/2+10,144);c.fillText('PRIZE FLOOR',w/2+10,246);
@@ -4719,22 +4762,9 @@ function buildOutside(){
   };
   const oakImg=()=>oak.image;
   const labelDraw={
-    eth(g,w,h,M){const bg=g.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#09090c');bg.addColorStop(1,'#15110a');g.fillStyle=bg;g.fillRect(0,0,w,h);g.drawImage(marble.image,0,0,256,512,0,0,w,h);g.fillStyle='rgba(0,0,0,.55)';g.fillRect(0,0,w,h);
-      g.strokeStyle='#d9a93a';g.lineWidth=8;g.strokeRect(6,6,w-12,h-12);g.lineWidth=2;g.strokeRect(20,20,w-40,h-40);
-      for(const dx of [70,w-70]){g.fillStyle='#d9a93a';g.beginPath();g.moveTo(dx,h/2-38);g.lineTo(dx+22,h/2);g.lineTo(dx,h/2+38);g.lineTo(dx-22,h/2);g.closePath();g.fill();g.fillStyle='#050507';g.beginPath();g.moveTo(dx,h/2-22);g.lineTo(dx+11,h/2);g.lineTo(dx,h/2+22);g.lineTo(dx-11,h/2);g.closePath();g.fill()}
-      g.textAlign='center';g.fillStyle='#e8c46a';g.font='700 25px "Space Mono",monospace';g.fillText('E T H E R E U M   W I N G',w/2,66);
-      let fs=84;g.font=`600 ${fs}px Cinzel, serif`;const T=M.name.toUpperCase();while(g.measureText(T).width>w-300)fs-=3,g.font=`600 ${fs}px Cinzel, serif`;
-      const tg=g.createLinearGradient(0,100,0,170);tg.addColorStop(0,'#fff0b8');tg.addColorStop(1,'#c8932a');g.fillStyle=tg;g.fillText(T,w/2,162)},
-    tez(g,w,h,M){g.fillStyle='#050505';g.fillRect(0,0,w,h);g.strokeStyle='#FFD400';g.lineWidth=6;g.strokeRect(10,10,w-20,h-20);
-      g.textAlign='center';g.fillStyle='#FFD400';g.font='700 24px "Space Mono",monospace';g.fillText('M A I N   E N T R A N C E',w/2,58);
-      let fs=92;g.font=fs+'px Anton, Impact, sans-serif';const T='THE TOASTER ART GALLERY';while(g.measureText(T).width>w-90)fs-=3,g.font=fs+'px Anton, Impact, sans-serif';
-      g.fillStyle='rgba(255,43,214,.6)';g.fillText(T,w/2-3,148);g.fillStyle='rgba(25,242,242,.6)';g.fillText(T,w/2+3,148);g.fillStyle='#FFD400';g.fillText(T,w/2,148);
-      g.font='700 19px "Space Mono",monospace';g.fillStyle='#e8e0c4';g.fillText('ETHEREUM · BASE · TEZOS · SOLANA — ALL WINGS INSIDE',w/2,192)},
-    sol(g,w,h,M){g.fillStyle='#050505';g.fillRect(0,0,w,h);g.drawImage(hazard.image,0,0,128,32,0,0,w,22);g.drawImage(hazard.image,0,0,128,32,0,h-22,w,22);
-      g.textAlign='center';g.shadowColor='#14f195';g.shadowBlur=14;g.fillStyle='#14f195';g.font='700 25px "Space Mono",monospace';g.fillText('S O L A N A   W I N G',w/2,64);
-      let fs=100;g.font=fs+'px Anton, Impact, sans-serif';const T=M.name.toUpperCase();while(g.measureText(T).width>w-250)fs-=3,g.font=fs+'px Anton, Impact, sans-serif';
-      g.shadowColor='#FFD400';g.shadowBlur=26;g.fillStyle='#fff3a0';g.fillText(T,w/2,160);g.shadowBlur=10;g.fillStyle='#FFD400';g.fillText(T,w/2,160);g.shadowBlur=0;
-      for(const dx of [78,w-78]){g.fillStyle='#FFD400';g.beginPath();g.arc(dx,112,34,Math.PI,0);g.lineTo(dx+24,150);g.lineTo(dx-24,150);g.closePath();g.fill();g.fillStyle='#050505';g.beginPath();g.arc(dx-13,106,8,0,7);g.arc(dx+13,106,8,0,7);g.fill();g.fillRect(dx-3,118,6,10);g.fillRect(dx-14,140,5,10);g.fillRect(dx-2,140,5,10);g.fillRect(dx+9,140,5,10)}}
+    eth(g,w,h,M){neonLabel(g,w,h,{col:M.ac,sub:'E T H E R E U M   W I N G',title:M.name.toUpperCase(),ghost:['#FF2BD6','#19f2f2'],inner:'#FFD400'})},
+    tez(g,w,h,M){neonLabel(g,w,h,{col:'#FFD400',frame:M.ac,sub:'M A I N   E N T R A N C E',subCol:M.ac,title:'THE TOASTER ART GALLERY',sub2:'ETHEREUM · BASE · TEZOS · SOLANA — ALL WINGS INSIDE',ghost:['#FF2BD6','#19f2f2']})},
+    sol(g,w,h,M){neonLabel(g,w,h,{col:M.ac,sub:'S O L A N A   W I N G',title:M.name.toUpperCase(),ghost:['#FF2BD6','#FFD400'],inner:'#FFD400'})}
   };
   keys.forEach((k,ix)=>{
     const M=GAL[k],x=DOORX[k],ac=new THREE.Color(M.ac);
@@ -5437,7 +5467,7 @@ setInterval(()=>{const idle=world&&!overlayOpen()&&cardK<0&&$('enter').classList
 }
 window.__ttImm={wake,idle:()=>root.classList.contains('ttidle'),post:ttPost};}
 const m0=qs.get('m');if(m0&&GAL[m0])enterGallery(m0);else if(qs.get('from')==='prize')enterGallery('hub');else if(qs.has('enter'))enterGallery('hub');
-window.__tt={ARC,arcCross,arcJump,arcPlay,arcClose,arcBuild,FEAT,PEEK,PADS,mktLinks,THREE,PHOTO,FAU,photoSet,photoApply,TST,SKY,skyMode,vaultGo,tstCount,GUIDE,RT,rtMsg,RTX,GFX,GFX_TIER,gfxSet,gfxPulse,gfxRender,PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
+window.__tt={NEON,ARC,arcCross,arcJump,arcPlay,arcClose,arcBuild,FEAT,PEEK,PADS,mktLinks,THREE,PHOTO,FAU,photoSet,photoApply,TST,SKY,skyMode,vaultGo,tstCount,GUIDE,RT,rtMsg,RTX,GFX,GFX_TIER,gfxSet,gfxPulse,gfxRender,PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
 </script>
 <script src="tag-wall.js?v=3" defer></script><!-- live Tag Wall in the lobby (tt-tagwall API) -->
 </body>
