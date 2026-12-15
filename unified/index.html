@@ -184,6 +184,18 @@ body.touring #prompt,body.touring #tview{display:none!important}
 #card.spec #cprev,#card.spec #cnext{display:none}
 #rooms .wh{grid-column:1/-1;margin:10px 0 4px;padding:4px 8px;border-left:6px solid var(--wc);font:400 18px Anton,Impact,sans-serif;color:var(--wc);letter-spacing:.04em}#rooms .wh small{display:block;font:400 10px 'Space Mono',monospace;color:#bbb;letter-spacing:.06em}
 #lobby .door.main{border-width:3px}#lobby .door.main .chain{display:block;padding-right:96px}#lobby .door.wing{opacity:.86;min-height:60px}#lobby .door.wing h2{font-size:clamp(14px,1.8vw,19px)}
+/* r2 mobile lobby: phone portrait. Compact title, full-width main door, equal wing columns, no overflow, long blurb hidden so the street scene stays visible */
+@media(max-width:600px){#lobby .mtitle{padding:9px 10px 7px!important;font-size:clamp(22px,7.4vw,30px);border-bottom-width:2px;text-shadow:2px 0 #ff2bd6,-2px 0 #19f2f2}
+#lobby .dbar{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:6px 8px calc(8px + var(--sai-b))}
+#lobby .door{min-width:0;overflow:hidden}
+#lobby .door.main{grid-column:1/-1;min-height:0;padding:7px 10px 8px;border-width:2px}
+#lobby .door.main .go{display:block;top:50%;transform:translateY(-50%);right:10px;font-size:11px;padding:4px 9px}
+#lobby .door.main .chain{padding-right:84px;letter-spacing:.14em}
+#lobby .door.main h2{font-size:21px;padding-right:84px}
+#lobby .door.wing{min-height:0}
+#lobby .door.wing .chain{font-size:8px;letter-spacing:.06em;line-height:1.25}
+#lobby .door.wing h2{font-size:13px;line-height:1.05}
+#lobby .foot .desc{display:none}#lobby .foot{font-size:11px}}
 html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
 *{scrollbar-width:none;-ms-overflow-style:none}*::-webkit-scrollbar{display:none;width:0;height:0}
@@ -200,7 +212,7 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
   <h1 class="sr">The Toaster Art Gallery</h1>
   <div class="topmsg"><div class="boot">&gt; toaster_os v3.0 // gallery exterior ..... <b>OK</b><br>&gt; <b id="bootct">hanging paintings</b></div></div>
   <div class="mtitle">The Toaster Art Gallery</div>
-  <div class="foot"><span class="hint" id="lhint"></span>Every NFT in Mr. Toasty's wallets, hung inside — one room for each artist with 3+ pieces, and a shared room for everyone else. Animated pieces play on the walls. · <a href="https://twitter.com/TherapyToaster" target="_blank" rel="noopener">Follow on Twitter</a></div>
+  <div class="foot"><span class="hint" id="lhint"></span><span class="desc">Every NFT in Mr. Toasty's wallets, hung inside — one room for each artist with 3+ pieces, and a shared room for everyone else. Animated pieces play on the walls. · </span><a href="https://twitter.com/TherapyToaster" target="_blank" rel="noopener">Follow on Twitter</a></div>
   <div class="dbar" id="doors"></div>
   <div class="fade" id="fade"></div>
 </div>
