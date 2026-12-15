@@ -76,12 +76,12 @@ function merge(list,mine){var added=[];list.forEach(function(t){if(!S.ids[t.id])
   S.loaded=true;render()}
 function pulse(){var c=$('#lobby .tagw');if(c){c.classList.remove('pulse');void c.offsetWidth;c.classList.add('pulse')}}
 function lobbyVisible(){var L=document.getElementById('lobby');if(!L||L.classList.contains('hide'))return false;var cs=getComputedStyle(L);return cs.display!=='none'&&cs.visibility!=='hidden'&&+cs.opacity>0.05}
-function tick(){if(document.hidden)return;var idle=Date.now()-S.lastAct>IDLE_MS;if(!S.open&&!lobbyVisible())return;S.k=(S.k||0)+1;if(idle&&S.k%8)return;if(!S.open&&S.k%2)return;fetchTags()}
+function tick(){if(document.hidden)return;var idle=Date.now()-S.lastAct>IDLE_MS;var in3d=!!(window.__ttTagWall3D&&window.__ttTagWall3D.active());if(!S.open&&!lobbyVisible()&&!in3d)return;S.k=(S.k||0)+1;if(idle&&S.k%8)return;if(!S.open&&S.k%2)return;fetchTags()}
 ['pointerdown','keydown','touchstart','wheel'].forEach(function(t){addEventListener(t,function(){S.lastAct=Date.now()},{passive:true,capture:true})});
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&(S.open||lobbyVisible()))fetchTags()});
 // ------------------------------------------------------------------ lobby card
 function card(){var d=document.getElementById('doors');if(!d||!d.querySelector('.door'))return false;if($('#lobby .tagw'))return true; // wait until the gallery has built its doors
-  var b=el('button','tagw','<span class="go">SPRAY ▶</span><span class="tx"><span class="chain"><i class="live"></i>Live · out front</span><h2>The Tag Wall</h2></span><span class="strip"><span class="em">Loading tags…</span></span>');
+  var b=el('button','tagw','<span class="go">SPRAY ▶</span><span class="tx"><span class="chain"><i class="live"></i>Live · hangs in the atrium</span><h2>The Tag Wall</h2></span><span class="strip"><span class="em">Loading tags…</span></span>');
   b.setAttribute('aria-label','Open the live tag wall and spray your own tag');
   b.addEventListener('click',function(e){e.stopPropagation();openWall(false)});
   b.addEventListener('pointerdown',function(e){e.stopPropagation()});
@@ -93,7 +93,7 @@ function setLive(){var m=$('#twv .meta span');if(m)m.textContent=S.err>1?'reconn
 // ------------------------------------------------------------------ wall view
 var V=null;
 function buildWall(){if(V)return V;V=el('div','',null);V.id='twv';V.setAttribute('role','dialog');V.setAttribute('aria-label','The Tag Wall');
-  V.innerHTML='<div class="bar"><h3>The Tag Wall</h3><div class="meta"><i class="live"></i><span>LIVE</span></div><div class="sp"></div><button class="pri" data-a="spray">🎨 Spray a tag</button><button data-a="close" aria-label="Close the tag wall">✕ Close</button></div><div class="wall"><div class="grid"></div></div><div class="fine">Tags are public and anonymous. New tags from anyone show up live. Keep it clean: Mr. Toasty buffs anything nasty. Older tags fade and get painted over.</div>';
+  V.innerHTML='<div class="bar"><h3>The Tag Wall</h3><div class="meta"><i class="live"></i><span>LIVE</span></div><div class="sp"></div><button class="pri" data-a="spray">🎨 Spray a tag</button><button data-a="close" aria-label="Close the tag wall">✕ Close</button></div><div class="wall"><div class="grid"></div></div><div class="fine">Tags are public and anonymous. New tags from anyone show up live. Keep it clean: Mr. Toasty buffs anything nasty. Older tags fade and get painted over. The wall also hangs live inside the gallery: Lobby Atrium, north wall, right of the Glitch Chamber arch.</div>';
   document.body.appendChild(V);stopAll(V);
   V.addEventListener('click',function(e){var a=e.target.closest('button');if(!a)return;if(a.dataset.a==='close')closeWall();else if(a.dataset.a==='spray')openDraw()});
   return V}
@@ -105,7 +105,7 @@ function renderWall(){if(!V)return;var g=$('.grid',V),w=$('.wall',V);var have={}
   Object.keys(have).forEach(function(k){have[k].remove()});
   frag.forEach(function(c,i){if(g.children[i]!==c)g.insertBefore(c,g.children[i]||null)});
   var em=$('.empty',V);if(!S.tags.length){if(!em){em=el('div','empty',S.loaded?'Blank wall.<br>Be the first to tag it.':'Loading…');w.appendChild(em)}else em.innerHTML=S.loaded?'Blank wall.<br>Be the first to tag it.':'Loading…'}else if(em)em.remove();setLive()}
-function render(){renderStrip();renderWall()}
+function render(){renderStrip();renderWall();try{window.dispatchEvent(new CustomEvent('tt:tags',{detail:S.tags}))}catch(_){}}
 function onKey(e){if(!S.open)return;if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;if(e.code==='Escape'){if(S.draw)closeDraw();else closeWall()}
   if(S.draw&&(e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){undo();e.preventDefault()}e.stopImmediatePropagation()}
 function openWall(draw){buildWall();V.classList.add('on');S.open=true;S.lastAct=Date.now();renderWall();fetchTags();if(draw)openDraw()}

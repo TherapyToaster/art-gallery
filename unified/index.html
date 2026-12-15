@@ -779,6 +779,61 @@ function fFeatured(){if(FEAT.featured)return FEAT.featured;const out=[];
     for(let j=0;j<5&&pool.length;j++){const i=pool[Math.floor(fHash(j*31+k.length*7)*pool.length)];if(!out.some(o=>o.k===k&&o.i===i))out.push({k,i})}}
   for(let i=out.length-1;i>0;i--){const j=Math.floor(fHash(i*13)*(i+1));[out[i],out[j]]=[out[j],out[i]]}
   return FEAT.featured=out}
+// ======================= live Tag Wall mural in the Lobby Atrium (north wall, east of the Glitch Chamber arch, under the MR. TOASTY'S GALLERY neon)
+// A plane on the blank wall shows the newest tags from the tt-tagwall API (tag-wall.js keeps the data and polls). The texture is redrawn only when the
+// tag list or a tag image changes; 2048x584 on desktop, 1024x292 on phones / Low graphics. Click or tap it (or press E near it) to open the spray editor.
+const TW3={X:10.2,Y:3.84,W:8.6,H:2.45,mesh:null,cv:null,tex:null,bg:null,imgs:new Map(),sig:'',tags:[],timer:0,draws:0};
+function tw3Size(){return (isTouch||GFX.tier==='low')?[1024,292]:[2048,584]}
+function tw3Hash(s,k){let h=2166136261^k;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return ((h>>>0)%100000)/100000}
+function tw3Bg(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),s=w/2048;
+  g.fillStyle='#1d1715';g.fillRect(0,0,w,h);const bh=Math.round(44*s),bw=Math.round(120*s),m=Math.max(1,Math.round(4*s));
+  for(let r=0,y=0;y<h;r++,y+=bh){const off=r%2?bw/2:0;for(let x=-bw;x<w+bw;x+=bw){const v=tw3Hash('b'+r+'_'+x,7);g.fillStyle='rgb('+(70+v*34|0)+','+(50+v*22|0)+','+(44+v*16|0)+')';g.fillRect(x+off+m/2,y+m/2,bw-m,bh-m)}}
+  g.fillStyle='rgba(0,0,0,.28)';for(let r=0;r*bh<h;r++)g.fillRect(0,r*bh,w,m);
+  // old overspray, so even an empty wall reads as a graffiti wall
+  for(let i=0;i<14;i++){const x=tw3Hash('o',i)*w,y=h*.25+tw3Hash('p',i)*h*.7,rr=(60+tw3Hash('q',i)*140)*s,col=['255,212,0','255,43,214','25,242,242'][i%3];
+    const gr=g.createRadialGradient(x,y,0,x,y,rr);gr.addColorStop(0,'rgba('+col+',.10)');gr.addColorStop(1,'rgba('+col+',0)');g.fillStyle=gr;g.fillRect(x-rr,y-rr,rr*2,rr*2)}
+  const vg=g.createLinearGradient(0,0,0,h);vg.addColorStop(0,'rgba(0,0,0,.35)');vg.addColorStop(.25,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.35)');g.fillStyle=vg;g.fillRect(0,0,w,h);
+  return c}
+function tw3Img(t){let im=TW3.imgs.get(t.id);if(im)return im;im=new Image();im.crossOrigin='anonymous';im.decoding='async';im.onload=()=>{im._ok=1;tw3Soon()};im.onerror=()=>{im._bad=1};im.src=t.url;TW3.imgs.set(t.id,im);return im}
+function tw3Soon(){if(TW3.timer)return;TW3.timer=setTimeout(()=>{TW3.timer=0;tw3Draw()},350)}
+function tw3Draw(){const cv=TW3.cv;if(!cv)return;const g=cv.getContext('2d'),w=cv.width,h=cv.height,s=w/2048,tags=TW3.tags.slice(0,200);TW3.draws++;
+  g.globalAlpha=1;g.drawImage(TW3.bg,0,0);
+  const head=Math.round(96*s),pad=Math.round(26*s),NF=w>=2048?18:12,nF=Math.min(NF,tags.length),cols=nF<=3?3:nF<=8?4:(w>=2048?6:4),rows=Math.max(1,Math.ceil(nF/cols)); // few tags: bigger tiles
+  const top=head+pad*.4,cw=(w-pad*2)/cols,chh=(h-top-pad*.6)/rows,tw=Math.min(cw*1.04,chh*2.08),th=tw/2;
+  // back layer: older tags, smaller, fading with age (they get painted over)
+  for(let i=tags.length-1;i>=NF;i--){const t=tags[i],im=tw3Img(t);if(!im._ok)continue;const a=Math.max(.12,.5-(i-NF)/(200-NF)*.38),sc=.42+tw3Hash(t.id,3)*.25,ww=tw*sc,hh=ww/2;
+    const x=pad+tw3Hash(t.id,1)*(w-pad*2-ww),y=top+tw3Hash(t.id,2)*(h-top-pad-hh);g.save();g.globalAlpha=a;g.translate(x+ww/2,y+hh/2);g.rotate(((t.r||0)+(tw3Hash(t.id,4)-.5)*10)*Math.PI/180);g.drawImage(im,-ww/2,-hh/2,ww,hh);g.restore()}
+  // front: the newest tags in a loose, overlapping grid
+  for(let i=Math.min(NF,tags.length)-1;i>=0;i--){const t=tags[i],im=tw3Img(t);if(!im._ok)continue;const c=i%cols,r=Math.floor(i/cols);
+    const cx=pad+cw*(c+.5)+(tw3Hash(t.id,5)-.5)*cw*.12,cy=top+chh*(r+.5)+(tw3Hash(t.id,6)-.5)*chh*.16;
+    g.save();g.globalAlpha=Math.max(.55,1-i*.025);g.translate(cx,cy);g.rotate((t.r||0)*Math.PI/180);g.shadowColor='rgba(0,0,0,.6)';g.shadowOffsetX=2*s;g.shadowOffsetY=3*s;g.drawImage(im,-tw*.56,-th*.56,tw*1.12,th*1.12);g.restore()}
+  g.globalAlpha=1;
+  if(!tags.length){g.textAlign='center';g.textBaseline='middle';g.font='400 '+Math.round(110*s)+'px Anton, Impact, sans-serif';g.fillStyle='rgba(255,43,214,.55)';g.fillText('BLANK WALL · TAG IT FIRST',w/2-4*s,h*.58);g.fillStyle='#FFD400';g.fillText('BLANK WALL · TAG IT FIRST',w/2,h*.58)}
+  // header plate + mural frame
+  g.fillStyle='rgba(0,0,0,.82)';g.fillRect(0,0,w,head);g.fillStyle='#FFD400';g.fillRect(0,head-4*s,w,4*s);
+  g.textBaseline='middle';g.textAlign='left';g.font='400 '+Math.round(62*s)+'px Anton, Impact, sans-serif';const tx=pad+8*s,ty=head/2+2*s;
+  g.fillStyle='rgba(255,43,214,.7)';g.fillText('THE TAG WALL',tx-3*s,ty);g.fillStyle='rgba(25,242,242,.7)';g.fillText('THE TAG WALL',tx+3*s,ty);g.fillStyle='#FFD400';g.fillText('THE TAG WALL',tx,ty);
+  const lw=g.measureText('THE TAG WALL').width;g.fillStyle='#ff2a4d';g.beginPath();g.arc(tx+lw+34*s,ty,9*s,0,7);g.fill();
+  g.font='700 '+Math.round(26*s)+'px "Space Mono", monospace';g.fillStyle='#f2ead0';g.fillText('LIVE · '+tags.length+' TAG'+(tags.length===1?'':'S'),tx+lw+54*s,ty);
+  g.textAlign='right';g.fillStyle='#FFD400';g.fillText((isTouch?'TAP':'CLICK')+' THE WALL TO SPRAY YOURS ▶',w-pad-8*s,ty);
+  g.strokeStyle='#FFD400';g.lineWidth=10*s;g.strokeRect(5*s,5*s,w-10*s,h-10*s);g.strokeStyle='#000';g.lineWidth=3*s;g.strokeRect(14*s,14*s,w-28*s,h-28*s);
+  for(let x=pad;x<w-pad;x+=64*s){g.fillStyle='#FFD400';g.fillRect(x,h-22*s,32*s,8*s)}
+  TW3.tex.needsUpdate=true}
+function tw3Set(list){const tags=(list||[]).slice(0,200);const sig=tags.map(t=>t.id).join(',');if(sig===TW3.sig)return;TW3.sig=sig;TW3.tags=tags;
+  const keep=new Set(tags.map(t=>t.id));for(const k of [...TW3.imgs.keys()])if(!keep.has(k))TW3.imgs.delete(k);tw3Soon()}
+function tw3Open(){try{if(document.pointerLockElement)document.exitPointerLock()}catch(_){}for(const k in keys)keys[k]=false;
+  const T0=window.__ttTagWall;if(T0)T0.open(true);else toast('TAG WALL IS LOADING · TRY AGAIN IN A SECOND')}
+function tw3Build(W,add,neon){if(TW3.mesh)return;const [cw,chh]=tw3Size(),Z=HUB.HD/2-T/2-0.06;
+  const cv=document.createElement('canvas');cv.width=cw;cv.height=chh;TW3.cv=cv;TW3.bg=tw3Bg(cw,chh);
+  const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(isTouch?2:4,renderer.capabilities.getMaxAnisotropy());TW3.tex=tex;
+  const m=add(new THREE.Mesh(new THREE.PlaneGeometry(TW3.W,TW3.H),new THREE.MeshBasicMaterial({map:tex,toneMapped:false,fog:false})));m.position.set(TW3.X,TW3.Y,Z);m.rotation.y=Math.PI;m.name='tagwall';m.userData.special=1;TW3.mesh=m;
+  const bk=add(new THREE.Mesh(new THREE.BoxGeometry(TW3.W+.34,TW3.H+.34,.05),new THREE.MeshBasicMaterial({color:0x030303})));bk.position.set(TW3.X,TW3.Y,Z+.035);
+  const fw=.05;for(const [x,y,ww,hh] of [[0,TW3.H/2+.1,TW3.W+.25,fw],[0,-TW3.H/2-.1,TW3.W+.25,fw],[TW3.W/2+.1,0,fw,TW3.H+.25],[-TW3.W/2-.1,0,fw,TW3.H+.25]]){const b=add(new THREE.Mesh(new THREE.BoxGeometry(ww,hh,.04),neon));b.position.set(TW3.X+x,TW3.Y+y,Z-.005)}
+  W.specials=W.specials||[];W.specials.push({special:'tagwall',mesh:m,pick:[m],pos:new THREE.Vector3(TW3.X,TW3.Y,Z),nrm:new THREE.Vector3(0,0,-1),d2:1e9,act:tw3Open,
+    prompt:t=>'<b>THE TAG WALL</b> · live graffiti from visitors — '+(t?'tap SPRAY':'click or press E')+' to add your own tag',btn:'SPRAY'});
+  tw3Draw();const T0=window.__ttTagWall;if(T0)tw3Set(T0.state.tags);
+  addEventListener('tt:tags',e=>tw3Set(e.detail));
+  window.__ttTagWall3D={active:()=>!!(world&&UNI.act==='hub'&&!document.hidden),TW3}}
 // ---- the atrium dressing (built once with the hub wing; collision boxes go in before any nav grid is made)
 function atriumBuild(W,L,th){const lo=!QHI,hi=GFX.tier==='high',H=th.H,grp=W.grp,A={W,spin:[],holo:[],flick:[],glitch:[],t:0};FEAT.atr=A;
   const add=o=>{grp.add(o);return o};
@@ -832,6 +887,7 @@ function atriumBuild(W,L,th){const lo=!QHI,hi=GFX.tier==='high',H=th.H,grp=W.grp
    const bk1=add(new THREE.Mesh(new THREE.BoxGeometry(11,2.4,.06),new THREE.MeshBasicMaterial({color:0x030303})));bk1.position.set(-10.2,6.1,14.83);
    const s2=fSign("MR. TOASTY'S GALLERY",'ETH · BASE · TEZOS · SOLANA',6.6,1.75,1536,408);s2.position.set(10.2,6.1,14.792);s2.rotation.y=Math.PI;add(s2);s2.material.polygonOffset=true;s2.material.polygonOffsetFactor=-2;s2.material.polygonOffsetUnits=-4;A.flick.push({m:s2.material,b:1,t:0});
    const bk2=add(new THREE.Mesh(new THREE.BoxGeometry(7.1,2.1,.06),new THREE.MeshBasicMaterial({color:0x030303})));bk2.position.set(10.2,6.1,14.83)}
+  try{tw3Build(W,add,neon)}catch(e){console.warn('tagwall3d',e)}
   // 4) floating holograms (billboards)
   {const icon=(kind)=>fTextTex(256,256,(g,W0)=>{g.strokeStyle=kind?'#19f2f2':'#FFD400';g.fillStyle=g.strokeStyle;g.lineWidth=9;g.shadowColor=g.strokeStyle;g.shadowBlur=18;
       if(kind===0){g.beginPath();g.roundRect(40,90,176,120,26);g.stroke();g.fillRect(80,70,30,24);g.fillRect(146,70,30,24);g.beginPath();g.arc(98,148,14,0,7);g.arc(158,148,14,0,7);g.fill();g.fillRect(216,120,22,12)}
@@ -3827,7 +3883,9 @@ function pickAt(ndcX,ndcY){
   ray.setFromCamera(new THREE.Vector2(ndcX,ndcY),camera);
   const cand=world.pieces.filter(p=>p.d2<100).map(p=>p.mesh);cand.push(world.wallMesh);if(world.exit&&world.exit.d2<100)cand.push(world.exit.mesh);
   for(const sp of world.specials||[])if(sp.d2<100)cand.push(...sp.pick);if(world.secretIM)cand.push(world.secretIM);
-  const hit=ray.intersectObjects(cand,true)[0];
+  let hit=ray.intersectObjects(cand,true)[0];
+  // the atrium Tag Wall hangs high on a far wall: give it a longer reach than paintings (18 m), still blocked by anything nearer
+  if(!hit&&TW3.mesh&&world===UNI.W.hub){ray.far=18;const h2=ray.intersectObjects([TW3.mesh,...cand],true)[0];ray.far=9;if(h2&&h2.object===TW3.mesh)hit=h2}
   if(!hit||hit.object===world.wallMesh||hit.object===world.secretIM)return null;
   if(hit.object.userData.special){let o=hit.object;const sp=(world.specials||[]).find(q=>q.pick.some(m=>{let x=o;while(x){if(x===m)return true;x=x.parent}return false}));return sp||null}
   if(hit.object.userData.exit)return world.exit;
@@ -3966,7 +4024,7 @@ document.addEventListener('pointerlockchange',()=>{
   if(world&&lockedOnce&&!lockByUs&&cardK<0&&!touchMode&&!menuOpen&&!overlayOpen())setTimeout(()=>{if(world&&!document.pointerLockElement&&cardK<0&&!overlayOpen())showMenu()},120);
 });
 const TOUR={on:false,pick:false,man:false,xfer:false,stops:[],legs:[],leg:0,done:0,tot:0,i:0,ph:'',path:null,pi:0,t:0,spd:0,k:1,p:null,ui:'',at:false,log:[],skips:0,kt:0,jt:0,ma:0,wa:0,px:null};
-const overlayOpen=()=>TOUR.pick||menuOpen||!$('rooms').classList.contains('hide')||hintModal||cardK>=0;
+const overlayOpen=()=>TOUR.pick||menuOpen||!$('rooms').classList.contains('hide')||hintModal||cardK>=0||!!(window.__ttTagWall&&window.__ttTagWall.state.open);
 // ----- hint -----
 function hintHTML(t){
   if(t)return {h:'How to move',b:`<div class="row"><span class="ic">MOVE</span><span><b>Left stick</b> walks you around — push it to the edge to run.</span></div>
@@ -5062,6 +5120,6 @@ window.__ttImm={wake,idle:()=>root.classList.contains('ttidle'),post:ttPost};}
 const m0=qs.get('m');if(m0&&GAL[m0])enterGallery(m0);else if(qs.get('from')==='prize')enterGallery('hub');else if(qs.has('enter'))enterGallery('hub');
 window.__tt={FEAT,PEEK,PADS,mktLinks,THREE,PHOTO,FAU,photoSet,photoApply,TST,SKY,skyMode,vaultGo,tstCount,GUIDE,RT,rtMsg,RTX,GFX,GFX_TIER,gfxSet,gfxPulse,gfxRender,PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
 </script>
-<script src="tag-wall.js?v=1" defer></script><!-- live Tag Wall in the lobby (tt-tagwall API) -->
+<script src="tag-wall.js?v=2" defer></script><!-- live Tag Wall in the lobby (tt-tagwall API) -->
 </body>
 </html>
