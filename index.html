@@ -360,6 +360,18 @@ const GFX=(()=>{const A={hi:'high',high:'high',h:'high',med:'med',medium:'med',m
 function gfxPR(t){return Math.min(devicePixelRatio,t==='high'?(isTouch?1.5:1.6):t==='med'?(isTouch?1.25:1.4):1.25)}
 const QHI=GFX.tier!=='low';
 const renderer=new THREE.WebGLRenderer({canvas,antialias:qs.get('aa')!=='0',powerPreference:'high-performance',preserveDrawingBuffer:SHOT});
+// The canvas context always has alpha (three r170 hard-codes alpha:true). Alpha is the post-chain bloom mask: opaque
+// toneMapped:false materials (exterior marquee, lintel signs, door leaves, portals) write alpha 0. Any draw that lands
+// directly on the canvas (the street exterior, low-gfx / fallback interior) therefore leaves those pixels transparent,
+// and compositors that honour canvas alpha show them as the black page background. Force alpha to 1 after every
+// on-screen draw, leaving RGB untouched (blend: dstRGB kept, dstA replaced by 1).
+const OPAQUE_CV=(()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
+  const m=new THREE.ShaderMaterial({vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'void main(){gl_FragColor=vec4(0.,0.,0.,1.);}',
+    depthTest:false,depthWrite:false,transparent:true,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.ZeroFactor,blendDst:THREE.OneFactor,
+    blendEquationAlpha:THREE.AddEquation,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.ZeroFactor});
+  const mesh=new THREE.Mesh(g,m);mesh.frustumCulled=false;const s=new THREE.Scene();s.add(mesh);return {s,c:new THREE.OrthographicCamera(-1,1,1,-1,0,1)}})();
+function forceCanvasOpaque(){if(renderer.getRenderTarget()!==null)return;const ac=renderer.autoClear;renderer.autoClear=false;renderer.render(OPAQUE_CV.s,OPAQUE_CV.c);renderer.autoClear=ac}
+{const _r=renderer.render.bind(renderer);let busy=false;renderer.render=(s,c)=>{_r(s,c);if(!busy&&renderer.getRenderTarget()===null){busy=true;try{forceCanvasOpaque()}finally{busy=false}}}}
 let PR_MAX=gfxPR(GFX.tier),PR_CUR=PR_MAX;
 renderer.setPixelRatio(PR_CUR);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
