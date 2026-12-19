@@ -184,19 +184,30 @@ body.touring #prompt,body.touring #tview{display:none!important}
 #card.spec #cprev,#card.spec #cnext{display:none}
 #rooms .wh{grid-column:1/-1;margin:10px 0 4px;padding:4px 8px;border-left:6px solid var(--wc);font:400 18px Anton,Impact,sans-serif;color:var(--wc);letter-spacing:.04em}#rooms .wh small{display:block;font:400 10px 'Space Mono',monospace;color:#bbb;letter-spacing:.06em}
 #lobby .door.main{border-width:3px}#lobby .door.main .chain{display:block;padding-right:96px}#lobby .door.wing{opacity:.86;min-height:60px}#lobby .door.wing h2{font-size:clamp(14px,1.8vw,19px)}
-/* r2 mobile lobby: phone portrait. Compact title, full-width main door, equal wing columns, no overflow, long blurb hidden so the street scene stays visible */
-@media(max-width:600px){#lobby .mtitle{padding:9px 10px 7px!important;font-size:clamp(22px,7.4vw,30px);border-bottom-width:2px;text-shadow:2px 0 #ff2bd6,-2px 0 #19f2f2}
-#lobby .dbar{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:6px 8px calc(8px + var(--sai-b))}
-#lobby .door{min-width:0;overflow:hidden}
-#lobby .door.main{grid-column:1/-1;min-height:0;padding:7px 10px 8px;border-width:2px}
-#lobby .door.main .go{display:block;top:50%;transform:translateY(-50%);right:10px;font-size:11px;padding:4px 9px}
-#lobby .door.main .chain{padding-right:84px;letter-spacing:.14em}
-#lobby .door.main h2{font-size:21px;padding-right:84px}
-#lobby .door.wing{min-height:0}
-#lobby .door.wing .chain{font-size:8px;letter-spacing:.06em;line-height:1.25}
-#lobby .door.wing h2{font-size:13px;line-height:1.05}
-#lobby .foot .desc{display:none}#lobby .foot{font-size:11px}}
-@media(max-width:600px){#lobby .door.wing[data-jump="xr"]{grid-column:1/-1}#lobby .door.wing[data-jump="xr"] .ct{display:block;font-size:9px;line-height:1.3;color:#f0d2ea}}
+/* r3 mobile lobby redesign: shift all menu items down into a compact bottom dock + collapsible drawer so the entire 3D exterior is unobstructed */
+#mdock{display:none}
+#lobby .mfoot-link{display:none}
+@media(max-width:768px),(orientation:portrait){
+  #lobby .mtitle{display:none!important}
+  #lobby .topmsg{display:none!important}
+  #lobby .foot{display:none!important}
+  #mdock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:25;gap:8px;padding:8px 10px calc(10px + var(--sai-b));background:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,.88) 32%,#000 100%);pointer-events:auto;align-items:stretch}
+  #mdock .md-enter{flex:1 1 auto;background:#FFD400;color:#000;border:2px solid #FFD400;font-family:Anton,Impact,sans-serif;font-size:19px;letter-spacing:.05em;padding:10px 14px;min-height:46px;display:flex;align-items:center;justify-content:center;gap:6px;text-transform:uppercase;box-shadow:0 0 18px rgba(255,212,0,.35)}
+  #mdock .md-enter:active{background:#fff;border-color:#fff}
+  #mdock .md-menu{flex:0 0 auto;background:#000e;color:#FFD400;border:2px solid #FFD400;font-family:"Space Mono",monospace;font-weight:700;font-size:11px;letter-spacing:.1em;padding:10px 12px;min-height:46px;display:flex;align-items:center;justify-content:center;gap:5px;text-transform:uppercase;white-space:nowrap}
+  #mdock .md-menu[aria-expanded="true"]{background:#FFD400;color:#000}
+  #lobby .dbar{position:fixed;left:0;right:0;bottom:calc(62px + var(--sai-b));z-index:24;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:10px 10px 10px;background:rgba(5,5,7,.96);border-top:2px solid #FFD400;max-height:calc(100dvh - 110px);overflow-y:auto;transform:translateY(calc(100% + 90px));opacity:0;pointer-events:none;transition:transform .22s ease,opacity .18s ease}
+  #lobby.mopen .dbar{transform:translateY(0);opacity:1;pointer-events:auto}
+  #lobby .door{min-width:0;overflow:hidden;min-height:54px;padding:8px 9px}
+  #lobby .door.main{display:none}
+  #lobby .door.wing{opacity:1;min-height:54px}
+  #lobby .door.wing .chain{font-size:8px;letter-spacing:.08em;line-height:1.25}
+  #lobby .door.wing h2{font-size:14px;line-height:1.08}
+  #lobby .door.wing .ct{display:none}
+  #lobby .door.wing .go{display:none}
+  #lobby .mfoot-link{display:flex;order:99;grid-column:1/-1;align-items:center;justify-content:space-between;gap:8px;padding:6px 4px 2px;font-size:10px;color:#bdb07a;letter-spacing:.05em;border-top:1px solid rgba(255,212,0,.22)}
+  #lobby .mfoot-link a{color:#FFD400;text-decoration:underline;white-space:nowrap;font-weight:700}
+}
 html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
 *{scrollbar-width:none;-ms-overflow-style:none}*::-webkit-scrollbar{display:none;width:0;height:0}
@@ -215,6 +226,10 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
   <div class="mtitle">The Toaster Art Gallery</div>
   <div class="foot"><span class="hint" id="lhint"></span><span class="desc">Every NFT in Mr. Toasty's wallets, hung inside — one room for each artist with 3+ pieces, and a shared room for everyone else. Animated pieces play on the walls. · </span><a href="https://twitter.com/TherapyToaster" target="_blank" rel="noopener">Follow on Twitter</a></div>
   <div class="dbar" id="doors"></div>
+  <div id="mdock" role="toolbar" aria-label="Gallery quick controls">
+    <button type="button" class="md-enter" id="mdEnter" aria-label="Enter The Toaster Art Gallery">ENTER GALLERY ▶</button>
+    <button type="button" class="md-menu" id="mdMenu" aria-expanded="false" aria-controls="doors">WINGS &amp; MENU ▲</button>
+  </div>
   <div class="fade" id="fade"></div>
 </div>
 
@@ -329,7 +344,8 @@ const cnt=DATA._meta.counts;
 const nAnim={};for(const k of ['eth','tez','sol','xr'])nAnim[k]=DATA[k].items.filter(r=>r[11]).length;
 {const nAll=['eth','tez','sol','xr'].reduce((s,k)=>s+DATA[k].items.length,0),nA=['eth','tez','sol','xr'].reduce((s,k)=>s+nAnim[k],0);
  $('doors').innerHTML=`<button class="door main" data-m="tez" style="--dc:#FFD400" aria-label="Enter the gallery through the main entrance"><span class="go">ENTER ▶</span><span class="chain">Main entrance · one building</span><h2>The Toaster Art Gallery</h2><span class="ct">${nAll} pieces · ${nA} animated · Ethereum · Base · Tezos · Solana</span></button>`+
-  ['eth','tez','sol','xr'].map(k=>`<button class="door wing" data-jump="${k}" style="--dc:${GAL[k].ac}" aria-label="Go straight to ${GAL[k].name}"><span class="chain">${WING_DIR[k]} wing · ${k==='xr'?XR_SUB:WING_SHORT[k]}</span><h2>${GAL[k].name}</h2><span class="ct">${DATA[k].items.length} pieces · ${WING_SUB[k]}</span></button>`).join('')}
+  ['eth','tez','sol','xr'].map(k=>`<button class="door wing" data-jump="${k}" style="--dc:${GAL[k].ac}" aria-label="Go straight to ${GAL[k].name}"><span class="chain">${WING_DIR[k]} wing · ${k==='xr'?XR_SUB:WING_SHORT[k]}</span><h2>${GAL[k].name}</h2><span class="ct">${DATA[k].items.length} pieces · ${WING_SUB[k]}</span></button>`).join('')+
+  `<div class="mfoot-link"><span>Tap any door on the building · swipe to look</span><a href="https://twitter.com/TherapyToaster" target="_blank" rel="noopener">Follow on Twitter</a></div>`}
 $('bootct').textContent=`${(cnt.eth.own+cnt.eth.collected)+(cnt.tez.own+cnt.tez.collected)+(cnt.sol.own+cnt.sol.collected)} paintings hung inside ...... OK`;
 
 // ---------- renderer ----------
@@ -1325,7 +1341,11 @@ function gfxRender(scn,cam,dt){
   if(!GFX.post){renderer.setRenderTarget(null);renderer.render(scn,cam);UNI.calls=renderer.info.render.calls;UNI.tris=renderer.info.render.triangles;return}
   gfxTargets();const T=GFX_TIER[GFX.tier];
   if(GFX.refl&&GFX.rr)gfxReflect(scn,cam);
-  renderer.setRenderTarget(GFX.rt);renderer.render(scn,cam);UNI.calls=renderer.info.render.calls;UNI.tris=renderer.info.render.triangles;
+  renderer.setRenderTarget(GFX.rt);
+  if(!GFX.rtChecked){GFX.rtChecked=true;try{const gl=renderer.getContext();if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){
+    if(GFX.rt.samples>0){GFX_TIER[GFX.tier].msaa=0;GFX.w=0;GFX.rtChecked=false;gfxTargets();renderer.setRenderTarget(GFX.rt)}
+    else{GFX.capOK=false;GFX.noPost=GFX.noRefl=true;gfxApply();renderer.setRenderTarget(null);renderer.render(scn,cam);return}}}catch(_){}}
+  renderer.render(scn,cam);UNI.calls=renderer.info.render.calls;UNI.tris=renderer.info.render.triangles;
   const S=GFXS;
   // bloom: threshold + dual-filter down / up chain
   S.pre.uniforms.tS.value=GFX.rt.texture;S.pre.uniforms.uT.value.set(1/GFX.w,1/GFX.h);S.pre.uniforms.uNeon.value=GFX.neon;S.pre.uniforms.uThr.value=GFX.thr;gfxPass(S.pre,GFX.bl[0]);
@@ -2999,12 +3019,12 @@ function buildWorld(WK){const key=WK==='xr'?'tez':WK;
    g.font='700 22px "Space Mono",monospace';g.textAlign='center';g.fillText('STREET',128,330);
    const et=new THREE.CanvasTexture(ec);et.colorSpace=THREE.SRGBColorSpace;
    const E=L.exit,big=key==='sol';
-   const em=new THREE.Mesh(new THREE.PlaneGeometry(big?3.0:2.6,4.0),new THREE.MeshBasicMaterial({map:et,fog:true}));
+   const em=new THREE.Mesh(new THREE.PlaneGeometry(big?3.0:2.6,4.0),new THREE.MeshBasicMaterial({map:et,fog:true,toneMapped:false}));
    em.position.set(E.x,2.0,E.z);em.rotation.y=E.ry;scene.add(em);
    const sc=document.createElement('canvas');sc.width=512;sc.height=128;const g2=sc.getContext('2d');
    neonPanel(g2,512,128,'#FFD400',{tw:4,inset:8});g2.textBaseline='alphabetic';neonText(g2,'EXIT',256,104,98,{col:'#FFD400',min:30});
    const st=new THREE.CanvasTexture(sc);st.colorSpace=THREE.SRGBColorSpace;
-   const sm=new THREE.Mesh(new THREE.PlaneGeometry(1.8,0.45),new THREE.MeshBasicMaterial({map:st}));
+   const sm=new THREE.Mesh(new THREE.PlaneGeometry(1.8,0.45),new THREE.MeshBasicMaterial({map:st,toneMapped:false}));
    sm.position.set(E.x+E.nx*0.02,4.35,E.z+E.nz*0.02);sm.rotation.y=E.ry;scene.add(sm);
    W.exit={exit:true,mesh:em,pos:new THREE.Vector3(E.x,2.0,E.z),nrm:new THREE.Vector3(E.nx,0,E.nz),d2:1e9};
    em.userData.exit=true;}
@@ -3199,7 +3219,7 @@ function uniActivate(k,carry){
     const [vx,vz]=rotY(A.a-B.a,P.vx,P.vz);P.x=lx;P.z=lz;P.vx=vx;P.vz=vz;P.yaw+=A.a-B.a}
   if(prev&&UNI.W[prev])vReleaseAll();
   UNI.act=k;const W=UNI.W[k];uniPose();
-  for(const q of UNI_KEYS){const V=UNI.W[q];if(!V)continue;const on=q===k;V.hemi.visible=on;V.dl.visible=on;for(const sp of V.spots||[])sp.visible=on;if(on)V.grp.visible=true}
+  for(const q of UNI_KEYS){const V=UNI.W[q];if(!V)continue;const on=q===k;if(V.hemi.userData.baseI===undefined)V.hemi.userData.baseI=V.hemi.intensity;V.hemi.visible=on||(k==='hub'&&V.grp.visible);V.hemi.intensity=on?V.hemi.userData.baseI:V.hemi.userData.baseI*0.85;V.dl.visible=on;for(const sp of V.spots||[])sp.visible=on;if(on)V.grp.visible=true}
   if(!UNI.body)UNI.body=buildBody();W.grp.add(UNI.body);for(const q of UNI_KEYS)if(UNI.W[q])UNI.W[q].body=UNI.body;
   uniBoxes(k);world=W;
   const th=W.th,f0=SCENE0.fog?SCENE0.fog.color.clone():new THREE.Color(th.fog[0]),b0=SCENE0.background&&SCENE0.background.isColor?SCENE0.background.clone():new THREE.Color(th.bg);
@@ -3222,14 +3242,14 @@ function uniCull(){if(UNI.over)return;const k=UNI.act,B=UNI.place[k],hp=hubPorts
   const seen=(pk)=>{const p=hp[pk],[lx,lz]=rotY(-B.a,p.x-B.x,p.z-B.z),d=Math.hypot(lx-P.x,lz-P.z);_sph.center.set(lx,2.6,lz);_sph.radius=Math.max(3.6,p.w*0.75);return d<5||(d<80&&_fr.intersectsSphere(_sph))};
   let hubVis=true;if(k!=='hub'){hubVis=seen(k);if(UNI.W.hub)UNI.W.hub.grp.visible=hubVis}
   const over=UNI.calls>UNI.cap;
-  for(const q of UNI_KEYS){if(q==='hub')continue;const V=UNI.W[q];if(!V||q===k)continue;V.grp.visible=hubVis&&seen(q)&&!(over&&k!=='hub')}}
+  for(const q of UNI_KEYS){if(q==='hub')continue;const V=UNI.W[q];if(!V||q===k)continue;const vis=hubVis&&seen(q)&&!(over&&k!=='hub');V.grp.visible=vis;if(V.hemi){if(V.hemi.userData.baseI===undefined)V.hemi.userData.baseI=V.hemi.intensity;V.hemi.visible=(k==='hub'&&vis);V.hemi.intensity=V.hemi.userData.baseI*0.85}}}
 function uniNeighbours(){for(const q of UNI_KEYS){const V=UNI.W[q];if(!V||q===UNI.act||!V.grp.visible)continue;const [lx,lz,ly]=uniLocal(q);
   updateStatues(V,lx,lz,ly);updateTextures(V,lx,lz,true)}}
 function uniTick(dt){if(!UNI.act)return;try{arcTick(dt)}catch(e){if(!arcTick.err){arcTick.err=1;console.warn('arc',e)}}uniCheck();try{retTick(dt)}catch(e){}try{npcTick(dt)}catch(e){if(!npcTick.err){npcTick.err=1;console.warn('npc',e)}}try{prizeTick(dt)}catch(e){if(!prizeTick.err){prizeTick.err=1;console.warn('prize',e)}}const F=UNI.fogA;if(F&&F.t<1){F.t=Math.min(1,F.t+dt/0.7);SCENE0.fog.color.copy(F.f0).lerp(F.f1,F.t);SCENE0.background.copy(F.b0).lerp(F.b1,F.t)}
   else if(F&&F.t>=1){SCENE0.fog.color.copy(F.f1);SCENE0.background.copy(F.b1)}}
-function uniIdle(){ // build the remaining wings in the background, one per idle slot
-  const next=UNI_KEYS.find(q=>!UNI.W[q]);if(!next||!world||UNI.leaving)return;const go=()=>{if(!world||UNI.W[next]||UNI.leaving){uniIdle();return}uniBuildWing(next);setTimeout(uniIdle,60)};
-  if(window.requestIdleCallback)requestIdleCallback(go,{timeout:2500});else setTimeout(go,400)}
+function uniIdle(){ // build the remaining wings promptly so atrium doorways never sit as black voids
+  const next=UNI_KEYS.find(q=>!UNI.W[q]);if(!next||!world||UNI.leaving)return;const go=()=>{if(!world||UNI.W[next]||UNI.leaving){uniIdle();return}uniBuildWing(next);setTimeout(uniIdle,30)};
+  setTimeout(go,40)}
 function uniBuildAll(){for(const q of UNI_KEYS)if(!UNI.W[q])uniBuildWing(q)}
 function uniGoto(k,ri){if(!UNI.W[k])uniBuildWing(k);uniActivate(k,false);if(ri===undefined){const W=world;P.x=W.spawn.x;P.z=W.spawn.z;P.yaw=W.spawn.yaw;P.pitch=0;P.vx=P.vz=0}else gotoRoom(ri)}
 
@@ -4788,10 +4808,10 @@ function buildOutside(){
     const leafBack=new THREE.MeshBasicMaterial({map:canvasTex(170,250,(g,w,h)=>{g.fillStyle='#0b0a09';g.fillRect(0,0,w,h);g.strokeStyle='#FFD400';g.lineWidth=4;g.strokeRect(10,10,w-20,h-20);g.lineWidth=1.5;g.strokeRect(22,22,w-44,h-44);g.fillStyle='#FFD400';g.fillRect(18,h*.5-5,w-36,10);g.fillStyle='#2a2620';g.fillRect(30,40,w-60,h*.5-60);g.fillRect(30,h*.5+20,w-60,h*.5-60)}),side:THREE.BackSide,fog:false});
     for(const s of [-1,1]){const lg2=new THREE.PlaneGeometry(LW,OH),uv=lg2.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,s<0?uv.getX(i)*.5:.5+uv.getX(i)*.5);
       lg2.translate(-s*LW/2,0,0);const piv=new THREE.Group();piv.position.set(x+s*LW,BASE+OH/2,0.1);const lf=new THREE.Mesh(lg2,leafMat);lf.userData.door=k;piv.add(lf);const lbk=new THREE.Mesh(lg2,leafBack);lbk.position.z=-0.008;piv.add(lbk);sc.add(piv);
-      piv.userData.s=s;grp.leaves.push(piv);if(k==='tez')OUT.hit.push(lf)}
+      piv.userData.s=s;grp.leaves.push(piv);OUT.hit.push(lf)}
     const leaf=grp.leaves[0].children[0];grp.leaf=leaf;
     // what you see through the opening: a lit hall in the wing's own colours
-    const portal=canvasTex(256,384,(g,w,h)=>{const P2={eth:['#07050b','#1a1322','#2a0f3a','#c9a24a','#ffd9a0'],tez:['#060509','#17161b','#0d0c10','#FFD400','#ffe27a'],sol:['#050505','#1d1f22','#2a2b2d','#FFD400','#ffe27a']}[k];
+    const portal=canvasTex(256,384,(g,w,h)=>{const P2={eth:['#181026','#2c1f3d','#3b1952','#e0b85c','#ffe6b0'],tez:['#1c1712','#362d22','#231d16','#FFD400','#fff2b8'],sol:['#121614','#242b28','#1e2622','#FFD400','#b8ffdc']}[k];
       const vx=w/2,vy=h*.46;g.fillStyle=P2[0];g.fillRect(0,0,w,h);
       g.fillStyle=P2[1];g.beginPath();g.moveTo(0,0);g.lineTo(vx-34,vy-40);g.lineTo(vx-34,vy+30);g.lineTo(0,h*.82);g.fill();g.beginPath();g.moveTo(w,0);g.lineTo(vx+34,vy-40);g.lineTo(vx+34,vy+30);g.lineTo(w,h*.82);g.fill();
       g.fillStyle=P2[2];g.beginPath();g.moveTo(0,h*.82);g.lineTo(vx-34,vy+30);g.lineTo(vx+34,vy+30);g.lineTo(w,h*.82);g.lineTo(w,h);g.lineTo(0,h);g.fill();
@@ -4831,7 +4851,7 @@ function buildOutside(){
       const halo=glow(10.5,4.2,x,LINTEL_Y,PZ+.215,0xffd400,.34);halo.material.polygonOffset=true;halo.material.polygonOffsetFactor=-1;halo.material.polygonOffsetUnits=-4;OUT.neon=halo;
       glow(1.8,6,x-3.3,3.4,PZ+.25,0xffd400,.28,beamTex);glow(1.8,6,x+3.3,3.4,PZ+.25,0xffd400,.28,beamTex);
     }
-    OUT.doors.push(grp);if(k==='tez')OUT.hit.push(lm);
+    OUT.doors.push(grp);OUT.hit.push(lm);
   });
   // ---- plaza: reflecting pools, sculpture, bollards, lamps ----
   const poolTex=canvasTex(128,320,(g,w,h)=>{
@@ -4879,10 +4899,11 @@ function outPick(cx,cy){
 function setFov(f){if(Math.abs(camera.fov-f)>0.01){camera.fov=f;camera.updateProjectionMatrix()}}
 const outPortrait=()=>innerWidth<innerHeight||innerWidth<700;
 function goDoor(k){
-  if(OUT.trans)return;k='tez';
+  if(OUT.trans)return;const dk=(k==='eth'||k==='sol')?k:'tez',dest=(k==='eth'||k==='sol')?k:'hub';
+  const lb=$('lobby');lb.classList.remove('mopen');const mm=$('mdMenu');if(mm){mm.setAttribute('aria-expanded','false');mm.textContent='WINGS & MENU ▲'}
   const p=camera.position.clone();
-  OUT.trans={t:0,k,from:p,fromYaw:camera.rotation.y};
-  {const lb=$('lobby');lb.style.transition='opacity .3s';lb.style.opacity='0';lb.style.pointerEvents='none'}
+  OUT.trans={t:0,k:dk,dest,from:p,fromYaw:camera.rotation.y};
+  {lb.style.transition='opacity .3s';lb.style.opacity='0';lb.style.pointerEvents='none'}
 }
 function toOutside(fromKey){ttOut=true;tellParent('exit');ttLeaveFs();renderer.toneMapping=THREE.NoToneMapping;
   closeCard();if(document.pointerLockElement)document.exitPointerLock();
@@ -4906,14 +4927,14 @@ function outTick(dt,now){
   setFov(por?72:58);if(camera.far<150){camera.far=220;camera.updateProjectionMatrix()}
   // portrait/phone: pull the camera back so the whole 38 m facade (+1 m margin each side) fits the screen width.
   // fitDist = half-width / (tan(vFov/2) * aspect); never closer than the old 16/17.5 m, capped at 62 m. Landscape/desktop unchanged.
-  const asp=innerWidth/innerHeight,fitDist=(19+1)/(Math.tan(camera.fov*Math.PI/360)*asp),dist=por?Math.min(62,Math.max(innerHeight/innerWidth>1.9?17.5:16,fitDist)):Math.max(20,Math.min(40,47/asp)), hy=por?3.4:4.6, ty=por?(dist>=fitDist-.01?6.7-.13*2*dist*Math.tan(camera.fov*Math.PI/360):5.6):4.6; // fitted: aim low so the facade sits in the upper part of the view, above the door cards
+  const asp=innerWidth/innerHeight,fitDist=(19+1)/(Math.tan(camera.fov*Math.PI/360)*asp),dist=por?Math.min(58,Math.max(innerHeight/innerWidth>1.9?17.5:16,fitDist)):Math.max(20,Math.min(40,47/asp)), hy=por?3.6:4.6, ty=por?(dist>=fitDist-.01?5.0:5.4):4.6; // portrait: center full facade + plaza cleanly above the compact bottom dock
   const lim=por?(dist>=fitDist-.01?1.5:9.0):3.2;OUT.tx=Math.max(-lim,Math.min(lim,OUT.tx));OUT.camX+=(OUT.tx-OUT.camX)*Math.min(1,dt*6);
   let cx=OUT.camX+Math.sin(t*0.25)*0.35,cy=hy+Math.sin(t*0.4)*0.05,cz=dist,lx=OUT.camX*(por?1:0.75),ly=ty,lz=0,yaw=OUT.yaw;
   if(OUT.trans){const T=OUT.trans;T.t+=dt/0.95;const e=Math.min(1,T.t),q=e*e*(3-2*e);const dx=DOORX[T.k];
     cx=T.from.x+(dx-T.from.x)*q;cy=T.from.y+(2.0-T.from.y)*q;cz=T.from.z+(2.6-T.from.z)*q;lx=dx;ly=ty+(2.4-ty)*q;lz=0;
     {const o=Math.min(1,Math.max(0,(e-0.04)/0.5)),oq=o*o*(3-2*o);for(const d of OUT.doors){if(d.k!==T.k)continue;for(const pv of d.leaves)pv.rotation.y=pv.userData.s*1.05*oq;if(d.shutter)d.shutter.position.y=d.shutterY+0.9*Math.min(1,o*1.6)}}
     $('fade').style.opacity=Math.max(0,(e-0.62)/0.38);
-    if(e>=1){OUT.trans=null;enterGallery('hub');return}}
+    if(e>=1){const dst=T.dest||'hub';OUT.trans=null;enterGallery(dst);return}}
   else if(OUT.fadeIn!==undefined&&OUT.fadeIn<1){OUT.fadeIn+=dt/0.5;$('fade').style.opacity=Math.max(0,1-OUT.fadeIn)}
   camera.position.set(cx,cy,cz);camera.lookAt(lx,ly,lz);camera.rotation.y+=yaw;
   if(EXT)try{EXT.tick(dt)}catch(e){if(!outTick.err){outTick.err=1;console.warn('exterior-fx',e)}}
@@ -4928,7 +4949,12 @@ canvas.addEventListener('pointermove',e=>{if(world||!OUT.ready)return;
 const up=e=>{if(world||!OUT.ready||!down||down.id!==e.pointerId)return;const d=down;down=null;if(d.m<10&&performance.now()-d.t<500){const k=outPick(e.clientX,e.clientY);if(k)goDoor(k)}};
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',()=>{down=null});
 canvas.addEventListener('pointerleave',()=>{if(!down){OUT.hover=null;canvas.style.cursor=''}});
-document.querySelectorAll('#doors .door').forEach(b=>{b.onclick=e=>{e.stopPropagation();if(b.dataset.jump){if(!OUT.trans)enterGallery(b.dataset.jump)}else goDoor('tez')};b.onmouseenter=()=>OUT.hover='tez';b.onmouseleave=()=>OUT.hover=null});
+const setMMenu=(open)=>{const lb=$('lobby'),mm=$('mdMenu');if(!lb||!mm)return;lb.classList.toggle('mopen',open);mm.setAttribute('aria-expanded',String(open));mm.textContent=open?'CLOSE MENU ▼':'WINGS & MENU ▲'};
+const mdE=$('mdEnter'),mdM=$('mdMenu');
+if(mdE)mdE.onclick=e=>{e.stopPropagation();goDoor('tez')};
+if(mdM)mdM.onclick=e=>{e.stopPropagation();setMMenu(!$('lobby').classList.contains('mopen'))};
+canvas.addEventListener('pointerdown',()=>{if($('lobby').classList.contains('mopen'))setMMenu(false)},true);
+document.querySelectorAll('#doors .door').forEach(b=>{b.onclick=e=>{e.stopPropagation();setMMenu(false);if(b.dataset.jump){if(!OUT.trans)enterGallery(b.dataset.jump)}else goDoor('tez')};b.onmouseenter=()=>OUT.hover='tez';b.onmouseleave=()=>OUT.hover=null});
 addEventListener('keydown',e=>{if(world||!OUT.ready)return;const m={Digit1:1,Digit2:1,Digit3:1,Enter:1}[e.code];if(m)goDoor('tez');if(e.code==='ArrowLeft')OUT.tx-=1.8;if(e.code==='ArrowRight')OUT.tx+=1.8});
 }
 
