@@ -5031,13 +5031,16 @@ function outTick(dt,now){
   for(const l of OUT.lights){l.m.rotation.z=Math.sin(t*0.5+l.ph)*0.55;l.m.rotation.x=Math.PI-0.12+Math.sin(t*0.37+l.ph)*0.12}
   for(const d of OUT.doors){const hot=OUT.hover===d.k;d.glow.material.opacity+=((hot?.95:.52+Math.sin(t*1.6)*.06)-d.glow.material.opacity)*Math.min(1,dt*8)}
   // zoomed-back monumental camera (desktop + mobile): full towering facade + sky above + open plaza above bottom dock
-  setFov(por?68:54);if(camera.far<240){camera.far=260;camera.updateProjectionMatrix()}
+  setFov(por?66:54);if(camera.far<240){camera.far=260;camera.updateProjectionMatrix()}
   const asp=innerWidth/innerHeight;
   const fitDist=(26.0)/(Math.tan(camera.fov*Math.PI/360)*asp);
-  const dist=por?Math.min(78,Math.max(50,fitDist)):Math.max(45,Math.min(62,72/asp));
-  const hy=por?4.4:4.2;
-  const ty=por?7.2:11.0;
-  const lim=por?(dist>=fitDist-.01?2.0:9.0):4.0;
+  // Mobile portrait (Coty Dec 22: desktop good, mobile too far / empty black street): come closer and look up so the
+  // facade + marquee + crown fill the frame and the lit plaza/runway runs down to the bottom dock. Distance scales with
+  // aspect so the 26 m marquee stays fully in frame on narrower/wider portrait screens. Desktop/landscape unchanged.
+  const dist=por?Math.min(60,Math.max(40,46*(390/844)/asp)):Math.max(45,Math.min(62,72/asp));
+  const hy=por?2.4:4.2;
+  const ty=por?2.4+18.6*dist/46:11.0;
+  const lim=por?3.0:4.0;
   OUT.tx=Math.max(-lim,Math.min(lim,OUT.tx));OUT.camX+=(OUT.tx-OUT.camX)*Math.min(1,dt*6);
   let cx=OUT.camX+Math.sin(t*0.25)*0.35,cy=hy+Math.sin(t*0.4)*0.05,cz=dist,lx=OUT.camX*(por?1:0.7),ly=ty,lz=0,yaw=OUT.yaw;
   if(OUT.trans){const T=OUT.trans;T.t+=dt/0.95;const e=Math.min(1,T.t),q=e*e*(3-2*e);const dx=0;
