@@ -398,6 +398,7 @@ function tick(dt){dt=Math.min(dt,.25);time+=dt;stats.frames++;
   if((envT-=dt)<=0||ch>.08){envT=HI?5:12;updateEnv()}
   if(sun.castShadow&&(shT-=dt)<=0){shT=.35;renderer.shadowMap.needsUpdate=true}
   // tone mapping for the street
+  truck.update(dt);
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=mix(1.28,.92,dayK)*(1+dark*.12);
   if((uiT-=dt)<=0){uiT=1;uiSync()}
 }
@@ -410,6 +411,86 @@ window.__ttWx={get v(){return W.v+(W.name.length*1000)},get dark(){return W.cur.
   if(c.rain>.1){g.strokeStyle=`rgba(200,215,235,${.25+.35*c.rain})`;g.lineWidth=1;g.beginPath();for(let i=0;i<120*c.rain;i++){const x=r()*w,y=r()*h;g.moveTo(x,y);g.lineTo(x-2,y+9)}g.stroke();
     g.fillStyle='rgba(220,230,255,.35)';for(let i=0;i<60*c.rain;i++){g.beginPath();g.arc(r()*w,r()*h,1+r()*1.6,0,7);g.fill()}}
   if(c.snow>.1){g.fillStyle=`rgba(255,255,255,${.5+.4*c.snow})`;for(let i=0;i<110*c.snow;i++){g.beginPath();g.arc(r()*w,r()*h,.8+r()*1.6,0,7);g.fill()}}}};
+// ------------------------------------------------------------ AG-26: Tesla Cybertruck drive-by on the street in front of the plaza (Coty, Dec 22)
+// Low-poly faceted stainless wedge (~5.7 m long, hero-scaled 1.2x), near lane (gallery side of the yellow centre dashes), alternating directions.
+const truck=(()=>{const S=1.3,LANE_Z=26.7,ROAD_Y=.012,SPEED=11,X0=64,PASS=2*X0/SPEED,GAP=5.5,FIRST_AT=0.6;
+const grp=new THREE.Group();grp.name='cybertruck';grp.scale.setScalar(S);scene.add(grp);
+const steel=new THREE.MeshStandardMaterial({color:0xc3cbd3,metalness:.86,roughness:.28,flatShading:true,envMapIntensity:1.35,emissive:0x9aa4ae,emissiveIntensity:.42});
+const steelDk=new THREE.MeshStandardMaterial({color:0x8d969f,metalness:.85,roughness:.34,flatShading:true,emissive:0x6d767f,emissiveIntensity:.4});
+const clad=new THREE.MeshStandardMaterial({color:0x141518,metalness:.25,roughness:.78,flatShading:true});
+const glass=new THREE.MeshStandardMaterial({color:0x070a0f,metalness:.6,roughness:.08,envMapIntensity:1.6});
+const tireM=new THREE.MeshStandardMaterial({color:0x0b0b0d,roughness:.92,metalness:.0,emissive:0x1c1d20,emissiveIntensity:.6});
+const rimM=new THREE.MeshStandardMaterial({color:0x2a2d31,metalness:.8,roughness:.38,flatShading:true,emissive:0x3a3f45,emissiveIntensity:.5});
+const hubM=new THREE.MeshStandardMaterial({color:0xa9b1b9,metalness:.9,roughness:.3,flatShading:true,emissive:0x8a939b,emissiveIntensity:.45});
+const white=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,fog:false});
+const red=new THREE.MeshBasicMaterial({color:0xff2a2a,toneMapped:false,fog:false});
+const yel=new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false,fog:false});
+const plateM=new THREE.MeshBasicMaterial({color:0xFFD400,fog:false});
+const addG=(w,h,c,op)=>{const m=new THREE.SpriteMaterial({map:glowT,color:c,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});return m};
+// body: side profile extruded across the width, front = +x
+const W=.5*2.03, prof=[[-2.84,.40],[-2.84,1.10],[.62,1.79],[2.30,.98],[2.84,.80],[2.84,.42]];
+const shp=new THREE.Shape();prof.forEach((p,i)=>i?shp.lineTo(p[0],p[1]):shp.moveTo(p[0],p[1]));shp.closePath();
+const bodyG=new THREE.ExtrudeGeometry(shp,{depth:2*W,bevelEnabled:false,steps:1});bodyG.translate(0,0,-W);
+const body=new THREE.Mesh(bodyG,steel);body.castShadow=HI;grp.add(body);
+const box=(w,h,d,m,x,y,z,ry=0)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.rotation.y=ry;grp.add(o);return o};
+// dark lower cladding: rocker band along the bottom + front & rear bumpers
+box(5.66,.24,2.06,clad,-.0,.45,0);
+box(.16,.40,2.06,clad,2.80,.56,0);box(.16,.36,2.06,clad,-2.80,.55,0);
+// trapezoidal wheel-arch frames (dark) on both flanks, wheels set inside
+const AX=[1.80,-1.80],WR=.43,WW=.36,WZ=W-.02;
+const archS=new THREE.Shape();archS.moveTo(-.72,.40);archS.lineTo(-.50,.86);archS.lineTo(.50,.86);archS.lineTo(.72,.40);archS.closePath();
+const archH=new THREE.Path();archH.moveTo(-.60,.40);archH.lineTo(-.42,.76);archH.lineTo(.42,.76);archH.lineTo(.60,.40);archH.closePath();archS.holes.push(archH);
+const archG=new THREE.ExtrudeGeometry(archS,{depth:.035,bevelEnabled:false});
+for(const ax of AX)for(const s of [-1,1]){const a=new THREE.Mesh(archG,clad);a.position.set(ax,0,s>0?W-.005:-W-.03);grp.add(a)}
+// dark belt-line trim under the glass + sail-panel crease hint
+for(const s of [-1,1])box(3.5,.035,.012,clad,-.55,1.20,s*(W+.006));
+// glass: side windows follow the triangular roofline; windshield on the front slope
+const sideS=new THREE.Shape();sideS.moveTo(-1.62,1.27);sideS.lineTo(.60,1.70);sideS.lineTo(1.86,1.10);sideS.lineTo(-1.62,1.22);sideS.closePath();
+const sideG=new THREE.ShapeGeometry(sideS);
+for(const s of [-1,1]){const g=new THREE.Mesh(sideG,glass);g.position.set(0,0,s*(W+.004));if(s<0)g.rotation.y=Math.PI;grp.add(g);
+  // B-pillar split
+  const bp=new THREE.Mesh(new THREE.BoxGeometry(.07,.5,.012),steelDk);bp.position.set(-.25,1.44,s*(W+.01));bp.rotation.z=-.12;grp.add(bp)}
+{const y0=1.72,x0=.70,y1=1.06,x1=2.16,L=Math.hypot(x1-x0,y1-y0),ang=Math.atan2(y1-y0,x1-x0);
+  const ws=new THREE.Mesh(new THREE.PlaneGeometry(2*W-.10,L-.06),glass);ws.rotation.y=Math.PI/2;ws.rotateX(-(Math.PI/2+ang));
+  ws.position.set((x0+x1)/2+.012,(y0+y1)/2+.012,0);grp.add(ws);
+  // rear cabin glass on the tonneau slope behind the peak
+  const rg=new THREE.Mesh(new THREE.PlaneGeometry(2*W-.3,.62),glass);rg.rotation.y=Math.PI/2;rg.rotateX(-(Math.PI/2+Math.atan2(1.79-1.10,-2.84-.62)+0)*-1+0);
+  rg.rotation.set(0,0,0);rg.rotation.y=Math.PI/2;const sl=Math.atan2(1.79-1.10,.62+2.84);rg.rotateX(Math.PI/2-sl);rg.position.set(-.25,1.79-(.87)*(.25+.62)/3.46+.012,0);grp.add(rg)}
+// signature full-width light bars: crisp white front LED bar, glowing red rear bar
+box(.035,.075,1.94,white,2.852,.87,0);box(.035,.07,1.94,red,-2.852,.985,0);
+// light bars wrap onto the front/rear corners of both flanks so they read from the side-on gallery camera
+for(const s of [-1,1]){box(.62,.06,.014,white,2.52,.875,s*(W+.008));box(.46,.055,.014,red,-2.60,.985,s*(W+.008))}
+const fGlow=new THREE.Sprite(addG(0xdfefff,.55));fGlow.position.set(2.95,.86,0);fGlow.scale.set(2.6,.7,1);grp.add(fGlow);
+const rGlow=new THREE.Sprite(addG(0xff2020,.6));rGlow.position.set(-2.95,.98,0);rGlow.scale.set(2.6,.6,1);grp.add(rGlow);
+// headlight pool on the road ahead (additive, flat) + faint red spill behind
+const poolT=glowT;
+const pool=(c,op,x,w,d)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({map:poolT,color:c,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,fog:false}));m.rotation.x=-Math.PI/2;m.position.set(x,.03,0);grp.add(m);return m};
+pool(0xdfe8ff,.34,6.2,7.5,3.2);pool(0xff2020,.22,-4.2,3.2,2.6);
+// tasteful Therapy Toaster touch: faint yellow underglow + small yellow plates
+const under=new THREE.Mesh(new THREE.PlaneGeometry(6.2,3.0),new THREE.MeshBasicMaterial({map:poolT,color:0xFFD400,transparent:true,opacity:.20,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,fog:false}));under.rotation.x=-Math.PI/2;under.position.set(0,.022,0);grp.add(under);
+box(.02,.16,.40,plateM,2.895,.60,0);box(.02,.16,.40,plateM,-2.895,.66,0);
+// wheels: chunky off-road tires + angular aero hubcaps, spin with distance
+const wheels=[],spin=[];
+const tireG=new THREE.CylinderGeometry(WR,WR,WW,18);tireG.rotateX(Math.PI/2);
+const rimG=new THREE.CylinderGeometry(WR*.66,WR*.66,WW+.02,7);rimG.rotateX(Math.PI/2);
+const capG=new THREE.CylinderGeometry(WR*.30,WR*.30,WW+.05,7);capG.rotateX(Math.PI/2);
+const treadG=new THREE.BoxGeometry(.07,WR*2.02,WW+.015);
+for(const ax of AX)for(const s of [-1,1]){const piv=new THREE.Group();piv.position.set(ax,WR,s*WZ);grp.add(piv);
+  const sp=new THREE.Group();piv.add(sp);spin.push(sp);
+  sp.add(new THREE.Mesh(tireG,tireM));sp.add(new THREE.Mesh(rimG,rimM));sp.add(new THREE.Mesh(capG,hubM));
+  for(let k=0;k<6;k++){const t=new THREE.Mesh(new THREE.BoxGeometry(WR*.62,.035,.012),rimM);const a=k*Math.PI/3;t.position.set(Math.cos(a)*WR*.36,Math.sin(a)*WR*.36,s*(WW/2+.012));t.rotation.z=a;sp.add(t)} // subtle angular aero-cap grooves on the outer face
+  wheels.push(piv)}
+// ground contact shadow blob
+const shM=new THREE.Mesh(new THREE.PlaneGeometry(6.4,2.9),new THREE.MeshBasicMaterial({map:poolT,color:0x000000,transparent:true,opacity:.55,depthWrite:false}));shM.rotation.x=-Math.PI/2;shM.position.set(0,.016,0);grp.add(shM);
+grp.position.set(-X0,ROAD_Y,LANE_Z);
+let T0=null,T=0; // first pass: truck reaches the left screen edge ~FIRST_AT seconds after load (then crosses the front)
+const CYC=PASS+GAP;let dir=1,dist=0,lastX=-X0;
+window.__truck=()=>({x:+grp.position.x.toFixed(2),z:grp.position.z,dir,visible:grp.visible,T:+T.toFixed(2),spin:+spin[0].rotation.z.toFixed(2)});
+return {update(dt){const now=performance.now()/1000;if(T0===null)T0=now+(X0-34)/SPEED+FIRST_AT;T=now-T0;const cyc=Math.floor(T/CYC),tc=T-cyc*CYC;dir=(((cyc%2)+2)%2===0)?1:-1;
+  if(tc>PASS){grp.visible=false;return}
+  grp.visible=true;const x=-X0+SPEED*tc;grp.position.set(dir>0?x:-x,ROAD_Y,LANE_Z);grp.rotation.y=dir>0?0:Math.PI;
+  const dx=Math.abs(grp.position.x-lastX);lastX=grp.position.x;if(dx<5){for(const s of spin)s.rotation.z-=dx/(WR*S)*1}
+}}})();
 updateEnv();uiSync();
 window.__extfx={dbg:{sun,moonL,hemi,lamps,scene,renderer},strike:()=>{FL.next=0},stats:()=>Object.assign({},stats,{hour:+hourNow().toFixed(2),weather:W.name,cur:Object.fromEntries(Object.entries(W.cur).map(([k,v])=>[k,+v.toFixed(2)])),wet:+W.wet.toFixed(2),snowAcc:+W.snowAcc.toFixed(2),calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),setHour,setWx,W,clock};
 return {tick,silence,hourNow};
