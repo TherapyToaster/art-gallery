@@ -5566,18 +5566,53 @@ function featIdle0(){tourStop();rtTick(0,performance.now());sndTick(0)}
 // Same pocket-room trick as the walk-in arcade: the room is built far away in hub-local coordinates, the doorway shows a live view of it,
 // and stepping through the door plane carries you in (and back out) with no loading. Click / tap / E on the doorway also jumps in.
 // The McDonald's / Golden Arches pieces are display copies: they stay in their own chain / artist rooms too. ?mcd=off hides the room.
-const MCD={on:qs.get('mcd')!=='off',built:false,doorBuilt:false,g:null,O:null,D:null,pX:0,hz:1.5,m:.08,DEP:12,HW:5.5,H:4.8,S:{x:HUB.HW/2,z:3.4,nx:-1,nz:0,w:3.0,h:3.6},
+const MCD={on:qs.get('mcd')!=='off',built:false,doorBuilt:false,g:null,O:null,D:null,pX:0,hz:1.5,m:.08,DEP:32,HW:8,H:4.8,S:{x:HUB.HW/2,z:3.4,nx:-1,nz:0,w:3.0,h:3.6},
   rt:null,mat:null,panes:[],pcam:null,clip:new THREE.Plane(),inside:false,cool:0,fr:0,pieces:[],frames:[],bulbs:null,nb:0};
 function mcdNorm(s){return String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[\u2018\u2019\u201A\u201B\u2032]/g,"'").replace(/[\u201C\u201D\u201E\u201F\u2033]/g,'"').toLowerCase().replace(/^[\s"']+|[\s"']+$/g,'').trim()}
-const MCD_RE=/mc\W?donald|mcdonald|mcdownald|mcdeathald|mythdonald|mcdonaldland|mclove|mcsnitch|mcpit|golden arch|happy meal|drive.?thru daydreams|grimace|hamburglar|ronald mcdonald|mcflurry|mcrib/;
-const MCD_ALLOW=new Set(['meteor burger','lunch break','bucket of fries','batman and pikachu at lunch','wagmi_fries','frog in cup',"coke n' a smoke",'chips 001']);
-const MCD_DENY=new Set(['dino chicken nuggets']);
-function isMcDonaldsPiece(it,colls){if(!it)return false;const t=mcdNorm(it[0]),c=mcdNorm(colls&&colls[it[1]]);
-  if(MCD_DENY.has(t))return false;return MCD_RE.test(t)||MCD_RE.test(c)||MCD_ALLOW.has(t)}
+// 2026-12-22 visual re-check (Coty: "I have more than 3 Golden Arches NFTs. rerun a entire check on them and anything that resembiles a Yellow M show me it"):
+// explicit curated list of the 31 Golden Arches / yellow-M pieces (12 in the current gallery + 19 arriving with the Dec 22 pull),
+// matched by chain + normalized title + normalized collection, so nothing else can slip in. Order = hanging order (spread round the room).
+const MCD_LIST=[
+ ['eth','meteor burger','akceditions'],
+ ['eth','art with backbone','akceditions'],
+ ['eth','mcsnitches','respawn and cope'],
+ ['tez','step #00154. bone appetit','10k steps a day'],
+ ['eth','for the mclove of it','drive-thru daydreams'],
+ ['tez',"mackin' down, 2023",'tba'],
+ ['eth','my dream','more than a trademark. a lovemark.'],
+ ['eth','❖ fold ❖','drk☠ξvʘ'],
+ ['eth','dino chicken nuggets','machine dreams'],
+ ['eth','back to reality','oddity'],
+ ['eth','p02 / 002','still life, inc.'],
+ ['sol','mad labs#162','mad labs'],
+ ['eth',"mcdonald's essentials pack",'packs'],
+ ['tez','batman and pikachu at lunch','2024'],
+ ['tez','mythdonalds','creme de la creme'],
+ ['tez','lunch break','destination: 404'],
+ ['eth','this is art #1','this is art'],
+ ['tez','imposter syndrome','2025'],
+ ['tez','wagmi_fries','bairdz'],
+ ['tez','mcdownalds','declassified'],
+ ['tez','the woman of mcdonaldland','destination: 404'],
+ ['tez','good morning in mcdonaldland','destination: 404'],
+ ['tez','bucket of fries','fine trash'],
+ ['tez',"mcdonald's in space",'hic et nunc'],
+ ['tez','happy meal','hic et nunc'],
+ ['tez','mcpit stop','hic et nunc'],
+ ['tez','chips 001','if leo were alive'],
+ ['tez','prehistoric mcdonalds cave art',"mcdonald's monarchy"],
+ ['tez',"mcdeathald's",'the nft bargain bin™'],
+ ['tez','frog in cup','the nft bargain bin™'],
+ ['tez',"coke n' a smoke",'the nft bargain bin™']];
+const MCD_IDX=new Map(MCD_LIST.map((e,i)=>[e[0]+'|'+mcdNorm(e[1])+'|'+mcdNorm(e[2]),i]));
+// pieces by cross-chain (_x) artists are moved into DATA.xr at load (uniSplitXR), so map them back to their chain by the hi/ file prefix
+function mcdChainOf(key,it){if(key!=='xr')return key;const m=/^(?:.*\/)?(eth|bas|xtz|sol)-/.exec(String(it[6]||''))||/^(eth|bas|xtz|sol)-/.exec(String(it[5]||''));if(!m)return key;return m[1]==='xtz'?'tez':m[1]==='bas'?'eth':m[1]}
+function mcdListIndex(key,it,colls){if(!it)return -1;const i=MCD_IDX.get(mcdChainOf(key,it)+'|'+mcdNorm(it[0])+'|'+mcdNorm(colls&&colls[it[1]]));return i===undefined?-1:i}
+function isMcDonaldsPiece(it,colls,key){return mcdListIndex(key,it,colls)>=0}
 function mcdCollect(){const out=[],seen=new Set();
   for(const key of ['eth','tez','sol','xr']){const D=DATA[key];if(!D||!D.items)continue;
-    for(const it of D.items){if(!isMcDonaldsPiece(it,D.colls))continue;const id=String(it[4]||'')||key+'|'+it[0];if(seen.has(id))continue;seen.add(id);out.push({it,key})}}
-  return out}
+    for(const it of D.items){const li=mcdListIndex(key,it,D.colls);if(li<0||seen.has(li))continue;seen.add(li);out.push({it,key,li})}}
+  out.sort((a,b)=>a.li-b.li);return out}
 function mcdSpot(){const V=(()=>{try{return vaultSpot()}catch(_){return {x:0,z:-90}}})(),A=(()=>{try{return ARC.O||arcSpot()}catch(_){return null}})();
   for(const [x,z] of [[300,-260],[-300,-260],[300,260],[-300,420],[0,600],[620,300],[-640,300],[300,-460],[-300,-460],[0,-640]]){
     let ok=Math.hypot(x-V.x,z-V.z)>140&&(!A||Math.hypot(x-A.x,z-A.z)>140);
@@ -5673,20 +5708,24 @@ function mcdBuild(){if(MCD.built||!MCD.on)return;const H=UNI.W.hub;if(!H||!H.grp
   // big title high on the far wall + arches
   const tt=add(new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.0),new THREE.MeshBasicMaterial({map:mcdNeonTex('THE GOLDEN ARCHES','#FFD400',1024,160,112),transparent:true,toneMapped:false,depthWrite:false})));tt.position.set(DEP-.06,HH-.62,0);tt.rotation.y=-Math.PI/2;
   const gw=add(new THREE.Mesh(new THREE.PlaneGeometry(9,3.2),new THREE.MeshBasicMaterial({map:texGlow(),color:0xDA291C,transparent:true,opacity:.28,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));gw.position.set(DEP-.1,HH-.7,0);gw.rotation.y=-Math.PI/2;
-  // ---- pieces: display copies of every McDonald's / Golden Arches piece in the gallery data
+  // ---- pieces: display copies of every Golden Arches / yellow-M piece in the gallery data
+  // 36 single-row slots: far wall 6, left 13, right 13, entrance wall 2 + 2
   MCD.pieces=mcdCollect();
-  const list=MCD.pieces.slice(0,24),n=list.length;
-  const walls=[['far',6],['L',8],['R',8],['E',2]],cnt={far:0,L:0,R:0,E:0};let rest=n;
-  cnt.far=Math.min(6,rest);rest-=cnt.far;
-  // sides share the rest evenly (left gets the odd one), capped at 8 each; the entrance wall takes any overflow past 22
-  let sd=Math.min(16,rest);cnt.L=Math.ceil(sd/2);cnt.R=sd-cnt.L;rest-=sd;cnt.E=Math.min(2,rest);
-  const slots=[];
-  const spread=(k,len,margin)=>k<=0?[]:k===1?[0]:Array.from({length:k},(_,i)=>-(len/2-margin)+(len-2*margin)*i/(k-1));
-  {const sp=cnt.far<=3?2.6:null,zs=sp?Array.from({length:cnt.far},(_,i)=>(i-(cnt.far-1)/2)*sp):spread(cnt.far,HW*2,1.0);
-    zs.forEach(z=>slots.push({x:DEP-.05,z,ry:-Math.PI/2,nx:-1,nz:0,wall:'far'}))}
-  spread(cnt.L,DEP,1.5).forEach(dx=>slots.push({x:DEP/2+dx,z:HW-.05,ry:Math.PI,nx:0,nz:-1,wall:'L'}));
-  spread(cnt.R,DEP,1.5).forEach(dx=>slots.push({x:DEP/2+dx,z:-HW+.05,ry:0,nx:0,nz:1,wall:'R'}));
-  {const ez=cnt.E===1?[hz+sideW/2]:[hz+sideW/2,-(hz+sideW/2)];for(let i=0;i<cnt.E;i++)slots.push({x:.05,z:ez[i],ry:Math.PI/2,nx:1,nz:0,wall:'E'})}
+  const CAPN=36;
+  // fill order spreads pieces round the room: 12 -> far 4, left 4, right 4; 31 -> far 6, left 11, right 10, entrance 2 + 2
+  const ORDER=['F','L','R','F','L','R','L','R','F','L','R','F','L','R','F','L','R','L','R','F','EL','ER','L','R','L','R','L','R','EL','ER','L','R','L','R','L','R'];
+  const list=MCD.pieces.slice(0,CAPN),n=list.length;
+  const cnt={F:0,L:0,R:0,EL:0,ER:0};for(let i=0;i<n;i++)cnt[ORDER[i]]++;
+  const even=(k,a0,a1)=>k<=0?[]:k===1?[(a0+a1)/2]:Array.from({length:k},(_,i)=>a0+(a1-a0)*i/(k-1));
+  const byWall={
+    F:even(cnt.F,-HW+1.4,HW-1.4).map(z=>({x:DEP-.05,z,ry:-Math.PI/2,nx:-1,nz:0,wall:'far'})),
+    L:even(cnt.L,1.7,DEP-1.7).map(x=>({x,z:HW-.05,ry:Math.PI,nx:0,nz:-1,wall:'L'})),
+    R:even(cnt.R,1.7,DEP-1.7).map(x=>({x,z:-HW+.05,ry:0,nx:0,nz:1,wall:'R'})),
+    EL:even(cnt.EL,hz+1.3,HW-1.3).map(z=>({x:.05,z,ry:Math.PI/2,nx:1,nz:0,wall:'E'})),
+    ER:even(cnt.ER,-HW+1.3,-hz-1.3).map(z=>({x:.05,z,ry:Math.PI/2,nx:1,nz:0,wall:'E'}))};
+  const slots=[],taken={F:0,L:0,R:0,EL:0,ER:0};
+  for(let i=0;i<n;i++){const w=ORDER[i];slots.push(byWall[w][taken[w]++])}
+  MCD.slots=slots;MCD.cnt=cnt;MCD.cap=CAPN;
   const frameM=new THREE.MeshStandardMaterial({color:0x0c0c0c,roughness:.35,metalness:.6}),edgeM=new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false});
   const coneM=new THREE.MeshBasicMaterial({map:texGlow(),color:0xffd9a0,transparent:true,opacity:.26,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
   const poolM=new THREE.MeshBasicMaterial({map:texPool(),color:0xffe2b0,transparent:true,opacity:.34,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
@@ -5716,7 +5755,7 @@ function mcdBuild(){if(MCD.built||!MCD.on)return;const H=UNI.W.hub;if(!H||!H.grp
     H.specials.push({special:'mcd-art',mesh:pm,pick:[pm],pos,nrm,d2:1e9,act(){openCard(0,false,{it,key:Pc.key,tag:'THE GOLDEN ARCHES'});const cn2=document.getElementById('cnum');if(cn2)cn2.textContent='THE GOLDEN ARCHES · DISPLAY COPY'},
       prompt:t=>'<b>'+esc(it[0])+'</b>'+(ar?' · by '+esc(ar):'')+' — '+(t?'tap VIEW':'click or press E'),btn:'VIEW'})});
   MCD.pcam=new THREE.PerspectiveCamera();MCD.pcam.matrixAutoUpdate=true;
-  console.info('mcd: Golden Arches room built at',o.x,o.z,'pieces',n,'of',MCD.pieces.length,JSON.stringify(cnt))}
+  console.info('mcd: Golden Arches room built at',o.x,o.z,'pieces',n,'of',MCD.pieces.length,'slots',CAPN,JSON.stringify(cnt))}
 function mcdJump(inn){if(!MCD.on)return;mcdBuild();const S=MCD.S,D=MCD.D;if(!D)return;
   if(inn){placeAt(MCD.pX+D.x+1.4,S.z+D.z,-Math.PI/2);MCD.inside=true;$('roomtag').textContent='ATRIUM · THE GOLDEN ARCHES'}
   else{placeAt(MCD.pX-1.4,S.z,Math.PI/2);MCD.inside=false;lastRoom=-1}MCD.cool=.4}
