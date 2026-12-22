@@ -309,7 +309,7 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
 <script type="module">
 import * as THREE from '../preview/lib/three-0.170.0.module.min.js';
 import {GLTFLoader,MeshoptDecoder,RoomEnvironment} from '../preview/lib/three-addons-0.170.0.min.js';
-import {initExterior} from './exterior-fx.js?v=2'; // exterior graphics: sky, day/night, weather
+import {initExterior} from './exterior-fx.js?v=3'; // exterior graphics: sky, day/night, weather
 
 const GAL={
   hub:{name:'The Toaster Art Gallery',chain:'All chains',ac:'#FFD400',wall:0x0b0b0d,floor:0x050505,sky:'Ethereum · Base · Tezos · Solana'},
@@ -5049,9 +5049,11 @@ function outTick(dt,now){
   // Mobile portrait (Coty Dec 22: desktop good, mobile too far / empty black street): come closer and look up so the
   // facade + marquee + crown fill the frame and the lit plaza/runway runs down to the bottom dock. Distance scales with
   // aspect so the 26 m marquee stays fully in frame on narrower/wider portrait screens. Desktop/landscape unchanged.
-  const dist=por?Math.min(60,Math.max(40,46*(390/844)/asp)):Math.max(45,Math.min(62,72/asp));
+  // AG-26 (Coty: Cybertruck drive-by): pull the desktop camera back a little and tilt the mobile portrait view down slightly so the
+  // asphalt road in front of the plaza (where the Cybertruck passes) sits above the bottom menu dock.
+  const dist=por?Math.min(60,Math.max(40,46*(390/844)/asp)):Math.max(54,Math.min(72,86/asp));
   const hy=por?2.4:4.2;
-  const ty=por?2.4+(innerHeight<720?7.0:10.0)*dist/46:11.0;
+  const ty=por?2.4+(innerHeight<720?1.5:5.0)*dist/46:11.0;
   const lim=por?3.0:4.0;
   OUT.tx=Math.max(-lim,Math.min(lim,OUT.tx));OUT.camX+=(OUT.tx-OUT.camX)*Math.min(1,dt*6);
   let cx=OUT.camX+Math.sin(t*0.25)*0.35,cy=hy+Math.sin(t*0.4)*0.05,cz=dist,lx=OUT.camX*(por?1:0.7),ly=ty,lz=0,yaw=OUT.yaw;
