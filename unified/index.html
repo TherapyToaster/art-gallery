@@ -5667,12 +5667,15 @@ function buildMcdDoor(W){if(!MCD.on||MCD.doorBuilt||!W||W.key!=='hub')return;MCD
 // the pocket room - 2026-12-22 retro neon Golden Arches lounge (Coty: "make this room way cooler. the paintings are all spread out too much and it just feels off.")
 // Room size + slot layout scale with the piece count: <= 14 pieces -> cozy 15.6 x 12 m x 4.6 m room, 4 / 4 / 4 on far / left / right walls at 2.8 m;
 // more (the 31 of the Dec 22 pull) -> 27 x 13 m room, far 6, sides 11 + 10, entrance 2 + 2 at ~2.3-2.4 m.
+// 2026-12-22 polish: Coty's looping "MR. ToaStY - THERAPY WILL FIND YOU" neon sign video hangs dead-centre on the far wall at the end of the runner;
+// the far wall is widened (12 pieces: 14 m, 2 + video + 2; 31 pieces: 17.6 m, 3 + video + 3) so the paintings flank it without overlap,
+// the far-wall frames + video sit a little lower to clear the marquee bulbs, and the vertical pilasters (which crossed frames) are gone.
 function mcdBuild(){if(MCD.built||!MCD.on)return;const H=UNI.W.hub;if(!H||!H.grp)return;MCD.built=true;const S=MCD.S;
   const o=mcdSpot(),g=new THREE.Group();g.position.set(o.x,0,o.z);H.grp.add(g);MCD.g=g;MCD.O=o;
   MCD.pX=S.x+S.nx*(T/2+.02)+S.nx*.08;MCD.D={x:o.x-MCD.pX,z:o.z-S.z};
   MCD.pieces=mcdCollect();
   const CAPN=36,list=MCD.pieces.slice(0,CAPN),n=list.length,BIG=n>14;
-  const DEP=BIG?27:15.6,HW=BIG?6.5:6,HH=4.6;MCD.DEP=DEP;MCD.HW=HW;MCD.H=HH;
+  const DEP=BIG?27:15.6,HW=BIG?8.8:7,HH=4.6;MCD.DEP=DEP;MCD.HW=HW;MCD.H=HH;
   const hz=MCD.hz,BG=new THREE.BoxGeometry(1,1,1),add=m=>{g.add(m);return m};
   const box=(cx,cz,hx,hz2)=>{const b={cx:o.x+cx,cz:o.z+cz,hx,hz:hz2,a:0,secret:true};b.r=Math.hypot(hx,hz2);H.boxes.push(b);if(H.boxesOwn&&H.boxesOwn!==H.boxes)H.boxesOwn.push(b)};
   const ORDER=BIG?['F','L','R','F','L','R','L','R','F','L','R','F','L','R','F','L','R','L','R','F','EL','ER','L','R','L','R','L','R','EL','ER','L','R','L','R','L','R']
@@ -5682,7 +5685,7 @@ function mcdBuild(){if(MCD.built||!MCD.on)return;const H=UNI.W.hub;if(!H||!H.grp
   const even=(k,a0,a1)=>k<=0?[]:k===1?[(a0+a1)/2]:Array.from({length:k},(_,i)=>a0+(a1-a0)*i/(k-1));
   const SPF=BIG?2.4:2.8,SPS=BIG?2.45:2.8;
   const byWall={
-    F:centered(cnt.F,0,SPF).map(z=>({x:DEP-.05,z,ry:-Math.PI/2,nx:-1,nz:0,wall:'F'})),
+    F:(BIG?[-6.3,-4.05,-2.17,2.47,4.88,7.29]:[-4.6,-2.22,2.58,5.05]).slice(0,cnt.F).map(z=>({x:DEP-.05,z,ry:-Math.PI/2,nx:-1,nz:0,wall:'F'})),
     L:centered(cnt.L,DEP/2+(BIG?.3:0),SPS).map(x=>({x,z:HW-.05,ry:Math.PI,nx:0,nz:-1,wall:'L'})),
     R:centered(cnt.R,DEP/2+(BIG?.3:0),SPS).map(x=>({x,z:-HW+.05,ry:0,nx:0,nz:1,wall:'R'})),
     EL:even(cnt.EL,hz+1.3,HW-1.25).map(z=>({x:.05,z,ry:Math.PI/2,nx:1,nz:0,wall:'E'})),
@@ -5721,15 +5724,7 @@ function mcdBuild(){if(MCD.built||!MCD.on)return;const H=UNI.W.hub;if(!H||!H.grp
   const lintH=HH-S.h;const ln=add(new THREE.Mesh(new THREE.PlaneGeometry(hz*2,lintH),upperM));ln.position.set(.002,S.h+lintH/2,0);ln.rotation.y=Math.PI/2;
   box(DEP+.3,0,.3,HW+.6);box(DEP/2,HW+.3,DEP/2+.6,.3);box(DEP/2,-HW-.3,DEP/2+.6,.3);
   box(-.3,hz+sideW/2,.3,sideW/2);box(-.3,-(hz+sideW/2),.3,sideW/2);box(-.75,0,.15,hz+.2); // safety stop just outside the door plane
-  // ---------- subtle vertical pilasters between the paintings on each wall
-  const pilM=new THREE.MeshBasicMaterial({color:0x1c1a1d}),pilGM=new THREE.MeshBasicMaterial({color:0xb8923a,toneMapped:false});
-  const pilaster=(s,u)=>{const ax=Math.cos(s.ry),az=-Math.sin(s.ry),x=s.x+ax*u,z=s.z+az*u,across=Math.abs(s.nx)>.5;
-    const p=add(new THREE.Mesh(BG,pilM));p.scale.set(across?.07:.2,HH-WH-.1,across?.2:.07);p.position.set(x+s.nx*.035,(HH+WH+.1)/2,z+s.nz*.035);
-    const e=add(new THREE.Mesh(BG,pilGM));e.scale.set(across?.075:.035,HH-WH-.1,across?.035:.075);e.position.set(x+s.nx*.04,(HH+WH+.1)/2,z+s.nz*.04)};
-  for(const w of ['F','L','R','EL','ER']){const arr=byWall[w];if(arr.length<2)continue;const sp=w==='F'?SPF:SPS,us=[];
-    const uOf=s=>(w==='F'||w==='E')?s.z:s.x;for(let k=0;k<arr.length-1;k++)us.push((uOf(arr[k])+uOf(arr[k+1]))/2);
-    if(w!=='E'||true){us.push(uOf(arr[0])-sp/2);us.push(uOf(arr[arr.length-1])+sp/2)}
-    for(const u of us){if(w==='F'&&Math.abs(u)>HW-.3)continue;if((w==='L'||w==='R')&&(u<.3||u>DEP-.3))continue;if(w==='E'&&(Math.abs(u)<hz+.35||Math.abs(u)>HW-.3))continue;pilaster(arr[0],u)}}
+  // (vertical wall pilasters removed 2026-12-22: they cut through painting frames, e.g. meteor burger and my dream)
   // ---------- neon trim: yellow at the floor line, red at the ceiling line; red + gold ceiling cove strips down the length
   const ys=[],rs=[],gd=[],rd=[],P2=(arr,x,y,z,sx,sy,sz)=>arr.push([x,y,z,sx,sy,sz]);
   for(const zz of [-HW+.03,HW-.03]){P2(ys,DEP/2,.06,zz,DEP,.06,.04);P2(rs,DEP/2,HH-.08,zz,DEP,.05,.04);
@@ -5799,11 +5794,37 @@ function mcdBuild(){if(MCD.built||!MCD.on)return;const H=UNI.W.hub;if(!H||!H.grp
     box(cx,0,W/2+.06,len/2+.06)};
   const bL=BIG?3.2:3.0;for(const f of (BIG?[.3,.68]:[.36,.68]))bench(DEP*f,bL);
   MCD.benchX=(BIG?[.3,.68]:[.36,.68]).map(f=>DEP*f);
+  // ---------- centerpiece: Coty's looping neon sign video ("MR. ToaStY / THERAPY TOASTER / THERAPY WILL FIND YOU"), 1.8 x 2.4 m portrait
+  {const base=location.pathname.includes('/unified/')?'../media/':'./media/';
+  const VW=1.8,VH=2.4,vy=1.62,fx=DEP-.05,nb=new THREE.MeshBasicMaterial({color:0x0a0709});
+  const halo=add(new THREE.Mesh(new THREE.PlaneGeometry(4.2,5.0),new THREE.MeshBasicMaterial({map:texGlow(),color:0xff3a2a,transparent:true,opacity:.26,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));halo.position.set(fx-.012,vy,0);halo.rotation.y=-Math.PI/2;
+  const housing=add(new THREE.Mesh(BG,nb));housing.scale.set(.09,VH+.26,VW+.26);housing.position.set(fx-.045,vy,0);
+  const rim=add(new THREE.Mesh(BG,new THREE.MeshBasicMaterial({color:0x2a2326})));rim.scale.set(.05,VH+.30,VW+.30);rim.position.set(fx-.025,vy,0);
+  // glowing red + #FFD400 neon bezel: outer red tube frame, inner gold tube frame
+  const neon=(hw,hh,t,col,dx)=>{const m=new THREE.MeshBasicMaterial({color:col,toneMapped:false});
+    for(const sy of [-1,1]){const q=add(new THREE.Mesh(BG,m));q.scale.set(.045,t,hw*2+t);q.position.set(fx-dx,vy+sy*hh,0)}
+    for(const sz of [-1,1]){const q=add(new THREE.Mesh(BG,m));q.scale.set(.045,hh*2+t,t);q.position.set(fx-dx,vy,sz*hw)}
+    for(const sy of [-1,1])for(const sz of [-1,1]){const q=add(new THREE.Mesh(new THREE.SphereGeometry(t*.62,8,6),m));q.position.set(fx-dx,vy+sy*hh,sz*hw)}};
+  neon(VW/2+.115,VH/2+.115,.05,0xDA291C,.10);
+  neon(VW/2+.045,VH/2+.045,.035,0xFFD400,.105);
+  const poster=new THREE.TextureLoader().load(base+'golden-arches-neon.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4});poster.colorSpace=THREE.SRGBColorSpace;
+  const vmat=new THREE.MeshBasicMaterial({map:poster,toneMapped:false});
+  const scr=add(new THREE.Mesh(new THREE.PlaneGeometry(VW,VH),vmat));scr.position.set(fx-.112,vy,0);scr.rotation.y=-Math.PI/2;scr.userData.special=1;
+  const vid=document.createElement('video');vid.muted=true;vid.defaultMuted=true;vid.loop=true;vid.playsInline=true;vid.autoplay=true;vid.preload='auto';vid.crossOrigin='anonymous';
+  vid.setAttribute('muted','');vid.setAttribute('playsinline','');vid.setAttribute('webkit-playsinline','');vid.setAttribute('loop','');
+  vid.style.cssText='position:fixed;left:-4px;top:-4px;width:1px;height:1px;opacity:0;pointer-events:none';vid.src=base+'golden-arches-neon.mp4';document.body.appendChild(vid);
+  let swapped=false;const swap=()=>{if(swapped||vid.readyState<2)return;swapped=true;const vt=new THREE.VideoTexture(vid);vt.colorSpace=THREE.SRGBColorSpace;vt.anisotropy=4;vmat.map=vt;vmat.needsUpdate=true;MCD.neonTex=vt};
+  vid.addEventListener('loadeddata',swap);vid.addEventListener('playing',swap);
+  const play=()=>{try{const p=vid.play();if(p&&p.then)p.then(swap).catch(()=>{})}catch(_){}};
+  MCD.neon={vid,scr,play,get swapped(){return swapped}};MCD.neonPlay=play;
+  const kick=()=>{if(vid.paused)play()};addEventListener('pointerdown',kick,{passive:true});addEventListener('touchstart',kick,{passive:true});addEventListener('keydown',kick);
+  play();
+  }
   // ---- pieces: display copies of every Golden Arches / yellow-M piece in the gallery data
   const frameM=new THREE.MeshStandardMaterial({color:0x0c0c0c,roughness:.35,metalness:.6}),edgeM=new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false});
   const coneM=new THREE.MeshBasicMaterial({map:texGlow(),color:0xffd9a0,transparent:true,opacity:.34,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
   list.forEach((Pc,i)=>{const s=slots[i];if(!s)return;const it=Pc.it,asp=(+it[10]>0)?+it[10]:1;
-    const w=asp>=1?LONG:LONG*asp,h=asp>=1?LONG/asp:LONG,y=2.0,al=new THREE.Vector3(Math.cos(s.ry),0,-Math.sin(s.ry));
+    const w=asp>=1?LONG:LONG*asp,h=asp>=1?LONG/asp:LONG,y=s.wall==='F'?1.62:2.0,al=new THREE.Vector3(Math.cos(s.ry),0,-Math.sin(s.ry));
     const at=(lx,ly,dn)=>[s.x+al.x*lx+s.nx*dn,y+ly,s.z+al.z*lx+s.nz*dn];
     // black frame + thin yellow edge behind it
     const fb=add(new THREE.Mesh(BG,frameM));fb.scale.set(w+.16,h+.16,.07);fb.rotation.y=s.ry;{const p=at(0,0,.035);fb.position.set(p[0],p[1],p[2])}
@@ -5831,10 +5852,10 @@ function mcdBuild(){if(MCD.built||!MCD.on)return;const H=UNI.W.hub;if(!H||!H.grp
   MCD.pcam=new THREE.PerspectiveCamera();MCD.pcam.matrixAutoUpdate=true;
   console.info('mcd: Golden Arches room built at',o.x,o.z,'pieces',n,'of',MCD.pieces.length,'slots',CAPN,DEP+'x'+(HW*2)+'x'+HH,JSON.stringify(cnt))}
 function mcdJump(inn){if(!MCD.on)return;mcdBuild();const S=MCD.S,D=MCD.D;if(!D)return;
-  if(inn){placeAt(MCD.pX+D.x+1.4,S.z+D.z,-Math.PI/2);MCD.inside=true;$('roomtag').textContent='ATRIUM · THE GOLDEN ARCHES'}
+  if(inn){placeAt(MCD.pX+D.x+1.4,S.z+D.z,-Math.PI/2);MCD.inside=true;if(MCD.neonPlay)MCD.neonPlay();$('roomtag').textContent='ATRIUM · THE GOLDEN ARCHES'}
   else{placeAt(MCD.pX-1.4,S.z,Math.PI/2);MCD.inside=false;lastRoom=-1}MCD.cool=.4}
 function mcdCross(inn){const D=MCD.D;if(!D)return;
-  if(inn){mcdBuild();P.x+=D.x;P.z+=D.z;MCD.inside=true;$('roomtag').textContent='ATRIUM · THE GOLDEN ARCHES'}
+  if(inn){mcdBuild();P.x+=D.x;P.z+=D.z;MCD.inside=true;if(MCD.neonPlay)MCD.neonPlay();$('roomtag').textContent='ATRIUM · THE GOLDEN ARCHES'}
   else{P.x-=D.x;P.z-=D.z;MCD.inside=false;lastRoom=-1}MCD.cool=.25}
 function mcdTick(dt){if(!MCD.on||!world||world.key!=='hub'||UNI.act!=='hub'||!UNI.W.hub)return;const S=MCD.S;
   if(!MCD.doorBuilt){try{buildMcdDoor(UNI.W.hub)}catch(e){console.warn('mcd door',e);MCD.on=false;return}}
