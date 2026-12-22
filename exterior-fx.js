@@ -16,7 +16,7 @@ const C=h=>new THREE.Color(h);
 const CYCLE_MIN=clamp(+(qs.get('cycle')||16)||16,1,240);
 const RATE=24/(CYCLE_MIN*60000);           // game hours per real ms
 const TODQ=qs.get('tod');
-const clock={h0:TODQ?nyHour():17.15,t0:performance.now(),pinned:!!TODQ&&!qs.get('cycle')};
+const clock={h0:TODQ?nyHour():18.6,t0:performance.now(),pinned:!!TODQ&&!qs.get('cycle')};
 const hourNow=()=>{let h=clock.pinned?clock.h0:clock.h0+(performance.now()-clock.t0)*RATE;h%=24;return h<0?h+24:h};
 const setHour=(h,pin)=>{clock.h0=h;clock.t0=performance.now();clock.pinned=pin};
 window.__ttClock=hourNow;
@@ -144,10 +144,10 @@ scene.traverse(o=>{if(!(o.isMesh||o.isInstancedMesh))return;if(o===dome)return;
     o.receiveShadow=true;wetMats.push({m:o.material,r:1,c:C(0xffffff)});snowMats.push({m:o.material,c:C(0xffffff),k:.85});return}
   if(isGeo(o,'PlaneGeometry',64,20)){const mp=o.material.map;o.material=new THREE.MeshStandardMaterial({map:mp,normalMap:T.pavN,normalScale:new THREE.Vector2(.8,.8),roughnessMap:T.pavR,roughness:.75,metalness:0,color:C(0xc8c8cc),emissive:C(0xffffff),emissiveMap:mp,emissiveIntensity:0});
     o.material.userData.emitBase=.35;nightEmit.push(o.material);o.receiveShadow=true;wetMats.push({m:o.material,r:.75,c:C(0xc8c8cc)});snowMats.push({m:o.material,c:C(0xc8c8cc),k:.7});return}
-  if(isGeo(o,'PlaneGeometry',38,8.2)){const mp=o.material.map;o.material=new THREE.MeshStandardMaterial({color:C(0x0c0e12),roughness:.06,metalness:.2,emissive:C(0xffffff),emissiveMap:mp,emissiveIntensity:1,envMapIntensity:1.6});
+  if(isGeo(o,'PlaneGeometry',42,9.0)){const mp=o.material.map;o.material=new THREE.MeshStandardMaterial({color:C(0x0c0e12),roughness:.06,metalness:.2,emissive:C(0xffffff),emissiveMap:mp,emissiveIntensity:1,envMapIntensity:1.6});
     o.material.userData.win=1;ownHint.push(o.material);return}
-  if(isGeo(o,'PlaneGeometry',23,3.4)){o.material.toneMapped=false;o.material.fog=false;o.material.needsUpdate=true;return}
-  if(isGeo(o,'PlaneGeometry',3.2,8)){const mp=o.material.map;o.material=new THREE.MeshStandardMaterial({color:C(0x0b1520),roughness:.04,metalness:.1,emissive:C(0xffffff),emissiveMap:mp,emissiveIntensity:.5,envMapIntensity:1.8});o.material.userData.pool=1;ownHint.push(o.material);return}
+  if(isGeo(o,'PlaneGeometry',26,4.4)){o.material.toneMapped=false;o.material.fog=false;o.material.needsUpdate=true;return}
+  if(isGeo(o,'PlaneGeometry',3.6,8.6)){const mp=o.material.map;o.material=new THREE.MeshStandardMaterial({color:C(0x0b1520),roughness:.04,metalness:.1,emissive:C(0xffffff),emissiveMap:mp,emissiveIntensity:.5,envMapIntensity:1.8});o.material.userData.pool=1;ownHint.push(o.material);return}
   if(o.material&&o.material.isMeshMatcapMaterial){o.material=new THREE.MeshStandardMaterial({color:C(0xe0a838),metalness:1,roughness:.22});o.castShadow=true;return}
   // skyline towers: windows become emissive, walls lit
   if(o.geometry&&o.geometry.type==='BoxGeometry'&&o.material&&o.material.isMeshBasicMaterial&&o.material.map&&o.material.map.image&&o.material.map.image.width===128&&o.material.map.image.height===256){
@@ -162,13 +162,13 @@ scene.traverse(o=>{if(!(o.isMesh||o.isInstancedMesh))return;if(o===dome)return;
 // ------------------------------------------------------------ new geometry: facade trim, landscaping, lamp posts, puddles
 const std=(o)=>new THREE.MeshStandardMaterial(Object.assign({roughness:.7,metalness:.05},o));
 const add=(geo,mat,x,y,z,cast=true)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;scene.add(m);return m};
-const BW=38,BH=13.4,CZ=3;
-// bronze drip-edge cornice over the parapet + dark granite base course along the glass
+const BW=42,BH=18.2,CZ=3.2;
+// bronze drip-edge cornice over the main parapet + continuous dark granite base course along left & right glass wings
 const bronze=std({color:0x2a2216,metalness:.85,roughness:.35,normalMap:T.concN,normalScale:new THREE.Vector2(.15,.15)});
-add(new THREE.BoxGeometry(BW+1.1,.22,1.0),bronze,0,BH+.52,CZ-.05);
-add(new THREE.BoxGeometry(BW+1.3,.08,1.15),std({color:0xFFD400,metalness:.5,roughness:.35}),0,BH+.66,CZ-.05);
+add(new THREE.BoxGeometry(BW+1.0,.24,1.0),bronze,0,BH+.16,CZ-.05);
+add(new THREE.BoxGeometry(BW+1.2,.08,1.15),std({color:0xFFD400,metalness:.5,roughness:.35}),0,BH+.32,CZ-.05);
 const granite=std({color:0x1d1d20,roughness:.42,metalness:.05,normalMap:T.concN,normalScale:new THREE.Vector2(.35,.35),roughnessMap:T.concR});
-for(const [cx,w] of [[-16.3,5.4],[-4.5,0],[4.5,0],[16.3,5.4]]){if(w>0)add(new THREE.BoxGeometry(w,.36,.5),granite,cx,.18,.25)}
+for(const [cx,w] of [[-14.2,13.6],[14.2,13.6]]){add(new THREE.BoxGeometry(w,.40,.52),granite,cx,.20,.26)}
 wetMats.push({m:granite,r:.42,c:C(0x1d1d20)});
 // sidewalk + curb + street with brand-yellow road markings in front of the plaza
 const kerb=std({color:0x6d6d70,roughness:.8,normalMap:T.concN,roughnessMap:T.concR});
@@ -219,10 +219,10 @@ const hemi=new THREE.HemisphereLight(0xbcd8f2,0x2a2622,1);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff3e0,3);sun.target.position.set(0,0,4);scene.add(sun,sun.target);
 const moonL=new THREE.DirectionalLight(0x9db8ff,.3);moonL.target.position.set(0,0,4);scene.add(moonL,moonL.target);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
-function shadowsOn(on){sun.castShadow=on;if(on){sun.shadow.mapSize.set(isTouch?1024:2048,isTouch?1024:2048);const c=sun.shadow.camera;c.left=-36;c.right=36;c.top=30;c.bottom=-22;c.near=5;c.far=160;c.updateProjectionMatrix();sun.shadow.bias=-.0004;sun.shadow.normalBias=.03}renderer.shadowMap.needsUpdate=true}
+function shadowsOn(on){sun.castShadow=on;if(on){sun.shadow.mapSize.set(isTouch?1024:2048,isTouch?1024:2048);const c=sun.shadow.camera;c.left=-48;c.right=48;c.top=38;c.bottom=-26;c.near=5;c.far=190;c.updateProjectionMatrix();sun.shadow.bias=-.0004;sun.shadow.normalBias=.03}renderer.shadowMap.needsUpdate=true}
 shadowsOn(HI);
 const lamps=[];
-if(HI)for(const [x,y,z,d] of [[-9,4.2,6.5,15],[0,4.2,6.5,15],[9,4.2,6.5,15],[0,5.2,17,22]]){const L=new THREE.PointLight(0xffc27a,0,d,1.6);L.position.set(x,y,z);scene.add(L);lamps.push(L)}
+if(HI)for(const [x,y,z,d] of [[-14,5.0,7.5,18],[0,5.6,8.0,22],[14,5.0,7.5,18],[0,6.0,19,24]]){const L=new THREE.PointLight(0xffc27a,0,d,1.6);L.position.set(x,y,z);scene.add(L);lamps.push(L)}
 // lightning bolt (thin additive line strip in the sky behind the building)
 const boltM=new THREE.LineBasicMaterial({color:0xe8ecff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,fog:false});
 const boltG=new THREE.BufferGeometry();boltG.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(60*3),3));const bolt=new THREE.LineSegments(boltG,boltM);bolt.frustumCulled=false;scene.add(bolt);
