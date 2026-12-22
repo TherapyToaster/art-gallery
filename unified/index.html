@@ -5562,11 +5562,11 @@ function featIdle0(){tourStop();rtTick(0,performance.now());sndTick(0)}
 
 
 // ---------------------------------------------------------------- 2026-12-22 THE GOLDEN ARCHES (AG-27; Coty: "can we make one small room right off the main hall that has all the Mcdonells themed art placed?")
-// A small curated walk-in room off the atrium's east wall (x = +17, z = 3.4), directly opposite the Arcade Hall door on the west wall.
+// A small curated walk-in room off the atrium's east wall (x = +17, z = 3.85; moved right from 3.4 on Dec 22 so the pillar no longer hides the T of the sign), directly opposite the Arcade Hall door on the west wall.
 // Same pocket-room trick as the walk-in arcade: the room is built far away in hub-local coordinates, the doorway shows a live view of it,
 // and stepping through the door plane carries you in (and back out) with no loading. Click / tap / E on the doorway also jumps in.
 // The McDonald's / Golden Arches pieces are display copies: they stay in their own chain / artist rooms too. ?mcd=off hides the room.
-const MCD={on:qs.get('mcd')!=='off',built:false,doorBuilt:false,g:null,O:null,D:null,pX:0,hz:1.5,m:.08,DEP:32,HW:8,H:4.8,S:{x:HUB.HW/2,z:3.4,nx:-1,nz:0,w:3.0,h:3.6},
+const MCD={on:qs.get('mcd')!=='off',built:false,doorBuilt:false,g:null,O:null,D:null,pX:0,hz:1.5,m:.08,DEP:32,HW:8,H:4.8,S:{x:HUB.HW/2,z:3.85,nx:-1,nz:0,w:3.0,h:3.6},
   rt:null,mat:null,panes:[],pcam:null,clip:new THREE.Plane(),inside:false,cool:0,fr:0,pieces:[],frames:[],bulbs:null,nb:0};
 function mcdNorm(s){return String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[\u2018\u2019\u201A\u201B\u2032]/g,"'").replace(/[\u201C\u201D\u201E\u201F\u2033]/g,'"').toLowerCase().replace(/^[\s"']+|[\s"']+$/g,'').trim()}
 // 2026-12-22 visual re-check (Coty: "I have more than 3 Golden Arches NFTs. rerun a entire check on them and anything that resembiles a Yellow M show me it"):
@@ -5654,8 +5654,8 @@ function buildMcdDoor(W){if(!MCD.on||MCD.doorBuilt||!W||W.key!=='hub')return;MCD
   MCD.hubBulbs=bm;MCD.hubNb=all.length;
   // Golden Arches outline + neon header above the doorway
   const ar=add(new THREE.Mesh(new THREE.PlaneGeometry(2.3,1.44),new THREE.MeshBasicMaterial({map:mcdArchesTex(),transparent:true,toneMapped:false,depthWrite:false})));ar.position.set(px+S.nx*.06,S.h+.98,pz);ar.rotation.y=ry;
-  const hd=add(new THREE.Mesh(new THREE.PlaneGeometry(5.2,.8),new THREE.MeshBasicMaterial({map:mcdNeonTex('THE GOLDEN ARCHES','#FFD400',1024,160,110),transparent:true,toneMapped:false,depthWrite:false})));hd.position.set(px+S.nx*.06,S.h+2.12,pz);hd.rotation.y=ry;hd.userData.special=1;
-  const glow=add(new THREE.Mesh(new THREE.PlaneGeometry(6.4,3.4),new THREE.MeshBasicMaterial({map:texGlow(),color:0xDA291C,transparent:true,opacity:.32,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));glow.position.set(px+S.nx*.04,S.h+1.4,pz);glow.rotation.y=ry;
+  const hd=add(new THREE.Mesh(new THREE.PlaneGeometry(4.4,.8),new THREE.MeshBasicMaterial({map:mcdNeonTex('THE GOLDEN ARCHES','#FFD400',1024,160,110),transparent:true,toneMapped:false,depthWrite:false})));hd.position.set(px+S.nx*.06,S.h+2.12,pz);hd.rotation.y=ry;hd.userData.special=1;
+  const glow=add(new THREE.Mesh(new THREE.PlaneGeometry(5.6,3.4),new THREE.MeshBasicMaterial({map:texGlow(),color:0xDA291C,transparent:true,opacity:.32,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));glow.position.set(px+S.nx*.04,S.h+1.4,pz);glow.rotation.y=ry;
   // red / yellow floor marker in front of the door
   const ft=canvasTex(256,64,(c,w,h)=>{for(let i=0;i<8;i++){c.fillStyle=i%2?'#DA291C':'#FFD400';c.fillRect(i*w/8,0,w/8+1,h)}});
   const dm=add(new THREE.Mesh(new THREE.PlaneGeometry(S.w,.42),new THREE.MeshBasicMaterial({map:ft,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})));dm.rotation.x=-Math.PI/2;dm.rotation.z=Math.PI/2;dm.position.set(px+S.nx*1.0,.013,pz);
@@ -5664,79 +5664,152 @@ function buildMcdDoor(W){if(!MCD.on||MCD.doorBuilt||!W||W.key!=='hub')return;MCD
     prompt:t=>'<b>THE GOLDEN ARCHES</b> · McDonald\u2019s themed art room — just walk through the door'+(t?' (or tap ENTER)':' (or press E)'),btn:'ENTER'});
   console.info('mcd: doorway on the atrium east wall at',S.x,S.z)}
 // the pocket room
+// the pocket room - 2026-12-22 retro neon Golden Arches lounge (Coty: "make this room way cooler. the paintings are all spread out too much and it just feels off.")
+// Room size + slot layout scale with the piece count: <= 14 pieces -> cozy 15.6 x 12 m x 4.6 m room, 4 / 4 / 4 on far / left / right walls at 2.8 m;
+// more (the 31 of the Dec 22 pull) -> 27 x 13 m room, far 6, sides 11 + 10, entrance 2 + 2 at ~2.3-2.4 m.
 function mcdBuild(){if(MCD.built||!MCD.on)return;const H=UNI.W.hub;if(!H||!H.grp)return;MCD.built=true;const S=MCD.S;
   const o=mcdSpot(),g=new THREE.Group();g.position.set(o.x,0,o.z);H.grp.add(g);MCD.g=g;MCD.O=o;
   MCD.pX=S.x+S.nx*(T/2+.02)+S.nx*.08;MCD.D={x:o.x-MCD.pX,z:o.z-S.z};
-  const DEP=MCD.DEP,HW=MCD.HW,HH=MCD.H,hz=MCD.hz,BG=new THREE.BoxGeometry(1,1,1),add=m=>{g.add(m);return m};
+  MCD.pieces=mcdCollect();
+  const CAPN=36,list=MCD.pieces.slice(0,CAPN),n=list.length,BIG=n>14;
+  const DEP=BIG?27:15.6,HW=BIG?6.5:6,HH=4.6;MCD.DEP=DEP;MCD.HW=HW;MCD.H=HH;
+  const hz=MCD.hz,BG=new THREE.BoxGeometry(1,1,1),add=m=>{g.add(m);return m};
   const box=(cx,cz,hx,hz2)=>{const b={cx:o.x+cx,cz:o.z+cz,hx,hz:hz2,a:0,secret:true};b.r=Math.hypot(hx,hz2);H.boxes.push(b);if(H.boxesOwn&&H.boxesOwn!==H.boxes)H.boxesOwn.push(b)};
-  // floor: dark polished with faint warm glow; ceiling: near black
-  const ft=canvasTex(512,512,(c,w,h)=>{c.fillStyle='#0a0807';c.fillRect(0,0,w,h);const gr=c.createRadialGradient(w/2,h/2,10,w/2,h/2,w*.7);gr.addColorStop(0,'rgba(120,70,10,.28)');gr.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=gr;c.fillRect(0,0,w,h);
-    c.strokeStyle='rgba(255,212,0,.18)';c.lineWidth=3;c.strokeRect(0,0,w,h)});ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(DEP/3,HW*2/3);
+  const ORDER=BIG?['F','L','R','F','L','R','L','R','F','L','R','F','L','R','F','L','R','L','R','F','EL','ER','L','R','L','R','L','R','EL','ER','L','R','L','R','L','R']
+                 :['F','L','R','F','L','R','F','L','R','F','L','R','L','R'];
+  const cnt={F:0,L:0,R:0,EL:0,ER:0};for(let i=0;i<n;i++)cnt[ORDER[i]]++;
+  const centered=(k,c,sp)=>k<=0?[]:Array.from({length:k},(_,i)=>c+(i-(k-1)/2)*sp);
+  const even=(k,a0,a1)=>k<=0?[]:k===1?[(a0+a1)/2]:Array.from({length:k},(_,i)=>a0+(a1-a0)*i/(k-1));
+  const SPF=BIG?2.4:2.8,SPS=BIG?2.45:2.8;
+  const byWall={
+    F:centered(cnt.F,0,SPF).map(z=>({x:DEP-.05,z,ry:-Math.PI/2,nx:-1,nz:0,wall:'F'})),
+    L:centered(cnt.L,DEP/2+(BIG?.3:0),SPS).map(x=>({x,z:HW-.05,ry:Math.PI,nx:0,nz:-1,wall:'L'})),
+    R:centered(cnt.R,DEP/2+(BIG?.3:0),SPS).map(x=>({x,z:-HW+.05,ry:0,nx:0,nz:1,wall:'R'})),
+    EL:even(cnt.EL,hz+1.3,HW-1.25).map(z=>({x:.05,z,ry:Math.PI/2,nx:1,nz:0,wall:'E'})),
+    ER:even(cnt.ER,-HW+1.25,-hz-1.3).map(z=>({x:.05,z,ry:Math.PI/2,nx:1,nz:0,wall:'E'}))};
+  const slots=[],taken={F:0,L:0,R:0,EL:0,ER:0};
+  for(let i=0;i<n;i++){const w=ORDER[i];slots.push(byWall[w][taken[w]++])}
+  MCD.slots=slots;MCD.cnt=cnt;MCD.cap=CAPN;MCD.big=BIG;
+  const LONG=BIG?2.05:2.2;
+  // ---------- floor: glossy black / warm-slate checker, red + gold bordered runner down the centre
+  const ft=canvasTex(512,512,(c,w,h)=>{const t=w/4;for(let i=0;i<4;i++)for(let j=0;j<4;j++){const dk=(i+j)%2===0;
+      const gr=c.createLinearGradient(i*t,j*t,(i+1)*t,(j+1)*t);if(dk){gr.addColorStop(0,'#0d0c0e');gr.addColorStop(.5,'#070708');gr.addColorStop(1,'#101013')}else{gr.addColorStop(0,'#2a2629');gr.addColorStop(.45,'#1d1a1d');gr.addColorStop(1,'#262124')}
+      c.fillStyle=gr;c.fillRect(i*t,j*t,t,t);
+      c.fillStyle='rgba(255,236,200,.05)';c.beginPath();c.moveTo(i*t,j*t+t*.55);c.lineTo(i*t+t*.55,j*t);c.lineTo(i*t+t*.8,j*t);c.lineTo(i*t,j*t+t*.8);c.fill()}
+    c.strokeStyle='rgba(255,212,0,.07)';c.lineWidth=2;for(let k=0;k<=4;k++){c.beginPath();c.moveTo(k*t,0);c.lineTo(k*t,h);c.moveTo(0,k*t);c.lineTo(w,k*t);c.stroke()}});
+  ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(DEP/2.4,HW*2/2.4);ft.anisotropy=4;
   const fl=add(new THREE.Mesh(new THREE.PlaneGeometry(DEP,HW*2),new THREE.MeshBasicMaterial({map:ft})));fl.rotation.x=-Math.PI/2;fl.position.set(DEP/2,0,0);
-  const ce=add(new THREE.Mesh(new THREE.PlaneGeometry(DEP,HW*2),new THREE.MeshBasicMaterial({color:0x040404})));ce.rotation.x=Math.PI/2;ce.position.set(DEP/2,HH,0);
-  // walls: dark #070709 gallery walls, single-sided facing in
-  const wallM=new THREE.MeshBasicMaterial({color:0x0b0a0b});
-  const wall=(w,cx,cz,ry)=>{const m=add(new THREE.Mesh(new THREE.PlaneGeometry(w,HH),wallM));m.position.set(cx,HH/2,cz);m.rotation.y=ry;return m};
-  wall(HW*2,DEP,0,-Math.PI/2);wall(DEP,DEP/2,HW,Math.PI);wall(DEP,DEP/2,-HW,0);
-  const sideW=HW-hz;wall(sideW,0,hz+sideW/2,Math.PI/2);wall(sideW,0,-(hz+sideW/2),Math.PI/2);
-  const lintH=HH-S.h;const ln=add(new THREE.Mesh(new THREE.PlaneGeometry(hz*2,lintH),new THREE.MeshBasicMaterial({color:0x070709})));ln.position.set(0,S.h+lintH/2,0);ln.rotation.y=Math.PI/2;
+  const rugW=BIG?2.6:2.4,rx0=1.0,rx1=DEP-.9;
+  const rg=canvasTex(64,256,(c,w,h)=>{c.fillStyle='#FFD400';c.fillRect(0,0,w,h);c.fillStyle='#DA291C';c.fillRect(0,9,w,7);c.fillRect(0,h-16,w,7);
+    const gr=c.createLinearGradient(0,0,w,0);gr.addColorStop(0,'#5a0d0a');gr.addColorStop(.5,'#7c1410');gr.addColorStop(1,'#5a0d0a');c.fillStyle=gr;c.fillRect(0,16,w,h-32);
+    c.fillStyle='rgba(255,212,0,.16)';for(let y=24;y<h-24;y+=40){c.beginPath();c.moveTo(w/2,y);c.lineTo(w/2+14,y+12);c.lineTo(w/2,y+24);c.lineTo(w/2-14,y+12);c.fill()}});
+  rg.wrapT=THREE.RepeatWrapping;rg.repeat.set(1,(rx1-rx0)/3);
+  const rug=add(new THREE.Mesh(new THREE.PlaneGeometry(rx1-rx0,rugW),new THREE.MeshBasicMaterial({map:rg})));rug.rotation.x=-Math.PI/2;rug.position.set((rx0+rx1)/2,.006,0);
+  const ce=add(new THREE.Mesh(new THREE.PlaneGeometry(DEP,HW*2),new THREE.MeshBasicMaterial({color:0x050405})));ce.rotation.x=Math.PI/2;ce.position.set(DEP/2,HH,0);
+  // ---------- walls: dark crimson wainscot (0..0.95) + chrome/gold dado rail, dark matte charcoal above
+  const sideW=HW-hz,WH=.95;
+  const wainsM=new THREE.MeshBasicMaterial({color:0x3c0c10}),upperM=new THREE.MeshBasicMaterial({color:0x121113}),railM=new THREE.MeshBasicMaterial({color:0xd8b24a,toneMapped:false}),railHiM=new THREE.MeshBasicMaterial({color:0xfff1c0,toneMapped:false});
+  const walls=[[HW*2,DEP,0,-Math.PI/2],[DEP,DEP/2,HW,Math.PI],[DEP,DEP/2,-HW,0],[sideW,0,hz+sideW/2,Math.PI/2],[sideW,0,-(hz+sideW/2),Math.PI/2]];
+  for(const [w,cx,cz,ry] of walls){const nx=Math.sin(ry),nz=Math.cos(ry);
+    const lo=add(new THREE.Mesh(new THREE.PlaneGeometry(w,WH),wainsM));lo.position.set(cx+nx*.004,WH/2,cz+nz*.004);lo.rotation.y=ry;
+    const up=add(new THREE.Mesh(new THREE.PlaneGeometry(w,HH-WH),upperM));up.position.set(cx+nx*.002,(HH+WH)/2,cz+nz*.002);up.rotation.y=ry;
+    const rl=add(new THREE.Mesh(BG,railM));rl.scale.set(Math.abs(nx)>.5?.05:w,.07,Math.abs(nx)>.5?w:.05);rl.position.set(cx+nx*.03,WH+.035,cz+nz*.03);
+    const rh=add(new THREE.Mesh(BG,railHiM));rh.scale.set(Math.abs(nx)>.5?.052:w,.014,Math.abs(nx)>.5?w:.052);rh.position.set(cx+nx*.032,WH+.058,cz+nz*.032);
+    // recessed panel lines in the wainscot
+    const np=Math.max(1,Math.round(w/1.4));for(let k=1;k<np;k++){const u=-w/2+w*k/np,ax=Math.cos(ry),az=-Math.sin(ry);
+      const pl=add(new THREE.Mesh(BG,new THREE.MeshBasicMaterial({color:0x240609})));pl.scale.set(Math.abs(nx)>.5?.012:.025,WH-.22,Math.abs(nx)>.5?.025:.012);pl.position.set(cx+ax*u+nx*.008,WH/2-.02,cz+az*u+nz*.008)}}
+  const lintH=HH-S.h;const ln=add(new THREE.Mesh(new THREE.PlaneGeometry(hz*2,lintH),upperM));ln.position.set(.002,S.h+lintH/2,0);ln.rotation.y=Math.PI/2;
   box(DEP+.3,0,.3,HW+.6);box(DEP/2,HW+.3,DEP/2+.6,.3);box(DEP/2,-HW-.3,DEP/2+.6,.3);
   box(-.3,hz+sideW/2,.3,sideW/2);box(-.3,-(hz+sideW/2),.3,sideW/2);box(-.75,0,.15,hz+.2); // safety stop just outside the door plane
-  // neon trim: yellow at the floor line, red at the ceiling line
-  const ys=[],rs=[],P2=(arr,x,y,z,sx,sy,sz)=>arr.push([x,y,z,sx,sy,sz]);
-  for(const zz of [-HW+.03,HW-.03]){P2(ys,DEP/2,.06,zz,DEP,.06,.04);P2(rs,DEP/2,HH-.08,zz,DEP,.05,.04)}
+  // ---------- subtle vertical pilasters between the paintings on each wall
+  const pilM=new THREE.MeshBasicMaterial({color:0x1c1a1d}),pilGM=new THREE.MeshBasicMaterial({color:0xb8923a,toneMapped:false});
+  const pilaster=(s,u)=>{const ax=Math.cos(s.ry),az=-Math.sin(s.ry),x=s.x+ax*u,z=s.z+az*u,across=Math.abs(s.nx)>.5;
+    const p=add(new THREE.Mesh(BG,pilM));p.scale.set(across?.07:.2,HH-WH-.1,across?.2:.07);p.position.set(x+s.nx*.035,(HH+WH+.1)/2,z+s.nz*.035);
+    const e=add(new THREE.Mesh(BG,pilGM));e.scale.set(across?.075:.035,HH-WH-.1,across?.035:.075);e.position.set(x+s.nx*.04,(HH+WH+.1)/2,z+s.nz*.04)};
+  for(const w of ['F','L','R','EL','ER']){const arr=byWall[w];if(arr.length<2)continue;const sp=w==='F'?SPF:SPS,us=[];
+    const uOf=s=>(w==='F'||w==='E')?s.z:s.x;for(let k=0;k<arr.length-1;k++)us.push((uOf(arr[k])+uOf(arr[k+1]))/2);
+    if(w!=='E'||true){us.push(uOf(arr[0])-sp/2);us.push(uOf(arr[arr.length-1])+sp/2)}
+    for(const u of us){if(w==='F'&&Math.abs(u)>HW-.3)continue;if((w==='L'||w==='R')&&(u<.3||u>DEP-.3))continue;if(w==='E'&&(Math.abs(u)<hz+.35||Math.abs(u)>HW-.3))continue;pilaster(arr[0],u)}}
+  // ---------- neon trim: yellow at the floor line, red at the ceiling line; red + gold ceiling cove strips down the length
+  const ys=[],rs=[],gd=[],rd=[],P2=(arr,x,y,z,sx,sy,sz)=>arr.push([x,y,z,sx,sy,sz]);
+  for(const zz of [-HW+.03,HW-.03]){P2(ys,DEP/2,.06,zz,DEP,.06,.04);P2(rs,DEP/2,HH-.08,zz,DEP,.05,.04);
+    P2(gd,DEP/2,HH-.03,zz*.86,DEP-.2,.03,.07);P2(rd,DEP/2,HH-.03,zz*.93,DEP-.2,.03,.05)}
   P2(ys,DEP-.03,.06,0,.04,.06,HW*2);P2(rs,DEP-.03,HH-.08,0,.04,.05,HW*2);
+  P2(gd,DEP-.45,HH-.03,0,.07,.03,HW*1.72);P2(rd,DEP-.8,HH-.03,0,.05,.03,HW*1.86);
   for(const zz of [hz+sideW/2,-(hz+sideW/2)]){P2(ys,.03,.06,zz,.04,.06,sideW);P2(rs,.03,HH-.08,zz,.04,.05,sideW)}
   P2(ys,.05,S.h/2,hz+.05,.06,S.h,.06);P2(ys,.05,S.h/2,-hz-.05,.06,S.h,.06);P2(ys,.05,S.h+.05,0,.06,.06,hz*2+.16);
   const inst=(arr,col)=>{if(!arr.length)return;const im=new THREE.InstancedMesh(BG,new THREE.MeshBasicMaterial({color:col,toneMapped:false}),arr.length),m4=new THREE.Matrix4(),q=new THREE.Quaternion();
     arr.forEach((s,i)=>{m4.compose(new THREE.Vector3(s[0],s[1],s[2]),q,new THREE.Vector3(s[3],s[4],s[5]));im.setMatrixAt(i,m4)});im.instanceMatrix.needsUpdate=true;add(im)};
-  inst(ys,0xFFD400);inst(rs,0xDA291C);
-  // red-and-yellow checker border strip along the floor edge
+  inst(ys,0xFFD400);inst(rs,0xDA291C);inst(gd,0xFFD400);inst(rd,0xDA291C);
+  // soft cove glow on the ceiling edges
+  const coveM=new THREE.MeshBasicMaterial({map:texGlow(),color:0xffd24a,transparent:true,opacity:.22,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
+  for(const sg of [-1,1]){const cv=add(new THREE.Mesh(new THREE.PlaneGeometry(DEP,1.6),coveM));cv.rotation.x=Math.PI/2;cv.position.set(DEP/2,HH-.04,sg*HW*.89)}
+  // red-and-yellow checker border strip along the floor edge (baseboard trim)
   const ck=canvasTex(128,32,(c,w,h)=>{for(let i=0;i<8;i++)for(let j=0;j<2;j++){c.fillStyle=(i+j)%2?'#DA291C':'#FFD400';c.fillRect(i*16,j*16,16,16)}});ck.wrapS=ck.wrapT=THREE.RepeatWrapping;
   const strip=(len,cx,cz,ry)=>{const t=ck.clone();t.needsUpdate=true;t.repeat.set(len/.64,1);const m=add(new THREE.Mesh(new THREE.PlaneGeometry(len,.32),new THREE.MeshBasicMaterial({map:t,toneMapped:false})));m.rotation.x=-Math.PI/2;m.rotation.z=-ry;m.position.set(cx,.012,cz)};
   strip(DEP-.1,DEP/2,HW-.2,0);strip(DEP-.1,DEP/2,-HW+.2,0);strip(HW*2-.1,DEP-.2,0,Math.PI/2);
-  strip(sideW, .2, hz+sideW/2, Math.PI/2);strip(sideW,.2,-(hz+sideW/2),Math.PI/2);
+  strip(sideW,.2,hz+sideW/2,Math.PI/2);strip(sideW,.2,-(hz+sideW/2),Math.PI/2);
   // inside door: bulbs + BACK TO THE LOBBY
   const pts=[],hw=hz+.12,hh=S.h+.1;for(let z=-hw;z<=hw;z+=.16)pts.push([hh,z]);for(let y=hh;y>=0;y-=.16){pts.push([y,hw]);pts.push([y,-hw])}
-  const bm=add(new THREE.InstancedMesh(new THREE.SphereGeometry(.042,6,4),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,fog:false}),pts.length)),m4=new THREE.Matrix4(),cc=new THREE.Color();
-  pts.forEach((p,i)=>{m4.makeTranslation(.12,p[0],p[1]);bm.setMatrixAt(i,m4);cc.set(i%2?0xFFD400:0xDA291C);bm.setColorAt(i,cc)});bm.instanceMatrix.needsUpdate=true;if(bm.instanceColor)bm.instanceColor.needsUpdate=true;MCD.bulbs=bm;MCD.nb=pts.length;
+  const allB=pts.map(p=>[.12,p[0],p[1]]);
   const xm=add(new THREE.Mesh(new THREE.PlaneGeometry(3.0,.5),new THREE.MeshBasicMaterial({map:mcdNeonTex('\u27f5 BACK TO THE LOBBY','#FFD400',1024,170,96),transparent:true,toneMapped:false,depthWrite:false})));xm.position.set(.06,S.h+.62,0);xm.rotation.y=Math.PI/2;
   // portal pane on this side (faces into the room)
   const pane=add(new THREE.Mesh(new THREE.PlaneGeometry(hz*2,S.h),mcdDoorMat()));pane.position.set(0,S.h/2,0);pane.rotation.y=Math.PI/2;pane.userData.special=1;MCD.panes.push(pane);MCD.paneIn=pane;
   H.specials.push({special:'mcdexit',mesh:pane,pick:[pane],pos:new THREE.Vector3(o.x+.2,S.h/2,o.z),nrm:new THREE.Vector3(1,0,0),d2:1e9,act:()=>mcdJump(false),
     prompt:t=>'<b>BACK TO THE LOBBY</b> · just walk through the door'+(t?' — or tap GO':' — or press E'),btn:'GO'});
-  // big title high on the far wall + arches
-  const tt=add(new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.0),new THREE.MeshBasicMaterial({map:mcdNeonTex('THE GOLDEN ARCHES','#FFD400',1024,160,112),transparent:true,toneMapped:false,depthWrite:false})));tt.position.set(DEP-.06,HH-.62,0);tt.rotation.y=-Math.PI/2;
-  const gw=add(new THREE.Mesh(new THREE.PlaneGeometry(9,3.2),new THREE.MeshBasicMaterial({map:texGlow(),color:0xDA291C,transparent:true,opacity:.28,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));gw.position.set(DEP-.1,HH-.7,0);gw.rotation.y=-Math.PI/2;
-  // ---- pieces: display copies of every Golden Arches / yellow-M piece in the gallery data
-  // 36 single-row slots: far wall 6, left 13, right 13, entrance wall 2 + 2
-  MCD.pieces=mcdCollect();
-  const CAPN=36;
-  // fill order spreads pieces round the room: 12 -> far 4, left 4, right 4; 31 -> far 6, left 11, right 10, entrance 2 + 2
-  const ORDER=['F','L','R','F','L','R','L','R','F','L','R','F','L','R','F','L','R','L','R','F','EL','ER','L','R','L','R','L','R','EL','ER','L','R','L','R','L','R'];
-  const list=MCD.pieces.slice(0,CAPN),n=list.length;
-  const cnt={F:0,L:0,R:0,EL:0,ER:0};for(let i=0;i<n;i++)cnt[ORDER[i]]++;
-  const even=(k,a0,a1)=>k<=0?[]:k===1?[(a0+a1)/2]:Array.from({length:k},(_,i)=>a0+(a1-a0)*i/(k-1));
-  const byWall={
-    F:even(cnt.F,-HW+1.4,HW-1.4).map(z=>({x:DEP-.05,z,ry:-Math.PI/2,nx:-1,nz:0,wall:'far'})),
-    L:even(cnt.L,1.7,DEP-1.7).map(x=>({x,z:HW-.05,ry:Math.PI,nx:0,nz:-1,wall:'L'})),
-    R:even(cnt.R,1.7,DEP-1.7).map(x=>({x,z:-HW+.05,ry:0,nx:0,nz:1,wall:'R'})),
-    EL:even(cnt.EL,hz+1.3,HW-1.3).map(z=>({x:.05,z,ry:Math.PI/2,nx:1,nz:0,wall:'E'})),
-    ER:even(cnt.ER,-HW+1.3,-hz-1.3).map(z=>({x:.05,z,ry:Math.PI/2,nx:1,nz:0,wall:'E'}))};
-  const slots=[],taken={F:0,L:0,R:0,EL:0,ER:0};
-  for(let i=0;i<n;i++){const w=ORDER[i];slots.push(byWall[w][taken[w]++])}
-  MCD.slots=slots;MCD.cnt=cnt;MCD.cap=CAPN;
-  const frameM=new THREE.MeshStandardMaterial({color:0x0c0c0c,roughness:.35,metalness:.6}),edgeM=new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false});
-  const coneM=new THREE.MeshBasicMaterial({map:texGlow(),color:0xffd9a0,transparent:true,opacity:.26,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
+  // ---------- hero far wall: 3D Golden Arches "M" + THE GOLDEN ARCHES marquee with chasing bulbs
+  const tubeM=new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false}),coreM=new THREE.MeshBasicMaterial({color:0xfff6c8,toneMapped:false});
+  const bez=(p0,p1,p2,p3,k)=>{const q=[];for(let i=0;i<=k;i++){const t=i/k,u=1-t;q.push([u*u*u*p0[0]+3*u*u*t*p1[0]+3*u*t*t*p2[0]+t*t*t*p3[0],u*u*u*p0[1]+3*u*u*t*p1[1]+3*u*t*t*p2[1]+t*t*t*p3[1]])}return q};
+  const archPts=(x0,x1,yb,yt,ym)=>bez([x0,yb],[x0+(x1-x0)*.02,yt+(yt-yb)*.02],[(x0+x1)/2-(x1-x0)*.2,yt],[(x0+x1)/2,ym],10).concat(bez([(x0+x1)/2,ym],[(x0+x1)/2+(x1-x0)*.2,yt],[x1-(x1-x0)*.02,yt+(yt-yb)*.02],[x1,yb],10).slice(1));
+  const MS=1.0,mx=DEP-.2,my=4.21;
+  const glowF=add(new THREE.Mesh(new THREE.PlaneGeometry(4.2,2.2),new THREE.MeshBasicMaterial({map:texGlow(),color:0xFFD400,transparent:true,opacity:.3,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));glowF.position.set(DEP-.08,my-.05,0);glowF.rotation.y=-Math.PI/2;
+  for(const [x0,x1] of [[-1.0,-.02],[.02,1.0]]){const pts3=archPts(x0*MS*1.12,x1*MS*1.12,-.36*MS,.40*MS,.15*MS).map(p=>new THREE.Vector3(mx,my+p[1],p[0]));
+    const curve=new THREE.CatmullRomCurve3(pts3);const tb=add(new THREE.Mesh(new THREE.TubeGeometry(curve,48,.062*MS+.02,8,false),tubeM));
+    add(new THREE.Mesh(new THREE.TubeGeometry(curve,48,.022,6,false),coreM)).position.x=-.045;
+    for(const e of [pts3[0],pts3[pts3.length-1]]){const cap=add(new THREE.Mesh(new THREE.SphereGeometry(.078,8,6),tubeM));cap.position.copy(e)}}
+  // marquee board under the M
+  const mqW=4.9,mqH=.62,mqY=3.44;
+  const mq=add(new THREE.Mesh(BG,new THREE.MeshBasicMaterial({color:0x120404})));mq.scale.set(.06,mqH,mqW);mq.position.set(DEP-.07,mqY,0);
+  const tt=add(new THREE.Mesh(new THREE.PlaneGeometry(mqW-.3,.5),new THREE.MeshBasicMaterial({map:mcdNeonTex('THE GOLDEN ARCHES','#FFD400',1024,160,112),transparent:true,toneMapped:false,depthWrite:false})));tt.position.set(DEP-.11,mqY,0);tt.rotation.y=-Math.PI/2;
+  {const bw=mqW/2+.05,bh=mqH/2+.05;for(let z=-bw;z<=bw+.001;z+=.2){allB.push([DEP-.12,mqY+bh,z]);allB.push([DEP-.12,mqY-bh,z])}for(let y=mqY-bh+.2;y<mqY+bh-.05;y+=.2){allB.push([DEP-.12,y,bw]);allB.push([DEP-.12,y,-bw])}}
+  const bm=add(new THREE.InstancedMesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,fog:false}),allB.length)),m4=new THREE.Matrix4(),cc=new THREE.Color();
+  allB.forEach((p,i)=>{m4.makeTranslation(p[0],p[1],p[2]);bm.setMatrixAt(i,m4);cc.set(i%2?0xFFD400:0xDA291C);bm.setColorAt(i,cc)});bm.instanceMatrix.needsUpdate=true;if(bm.instanceColor)bm.instanceColor.needsUpdate=true;MCD.bulbs=bm;MCD.nb=allB.length;
+  // ---------- retro chrome-and-gold hanging diner pendants down the centre, warm pools below
+  const chromeM=new THREE.MeshBasicMaterial({color:0xcfd3d8,toneMapped:false}),goldM=new THREE.MeshBasicMaterial({color:0xd8a93a,toneMapped:false}),bulbM=new THREE.MeshBasicMaterial({color:0xfff0c0,toneMapped:false});
   const poolM=new THREE.MeshBasicMaterial({map:texPool(),color:0xffe2b0,transparent:true,opacity:.34,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
-  list.forEach((Pc,i)=>{const s=slots[i];if(!s)return;const it=Pc.it,asp=(+it[10]>0)?+it[10]:1,LONG=1.62;
-    const w=asp>=1?LONG:LONG*asp,h=asp>=1?LONG/asp:LONG,y=2.1,al=new THREE.Vector3(Math.cos(s.ry),0,-Math.sin(s.ry));
+  const pend=BIG?[3.6,8.6,13.6]:[3.8,8.2];
+  for(const x of pend){const rod=add(new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.62,6),chromeM));rod.position.set(x,HH-.31,0);
+    const cap=add(new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.06,10),goldM));cap.position.set(x,HH-.03,0);
+    const shade=add(new THREE.Mesh(new THREE.CylinderGeometry(.12,.5,.3,20,1,true),new THREE.MeshBasicMaterial({color:0xc0392b,toneMapped:false,side:THREE.DoubleSide})));shade.position.set(x,HH-.62-.15,0);
+    const band=add(new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.05,20,1,true),goldM));band.material=new THREE.MeshBasicMaterial({color:0xd8a93a,toneMapped:false,side:THREE.DoubleSide});band.position.set(x,HH-.9,0);
+    const rim=add(new THREE.Mesh(new THREE.TorusGeometry(.5,.02,6,24),chromeM));rim.rotation.x=Math.PI/2;rim.position.set(x,HH-.92,0);
+    const bl=add(new THREE.Mesh(new THREE.SphereGeometry(.08,10,8),bulbM));bl.position.set(x,HH-.86,0);
+    const inner=add(new THREE.Mesh(new THREE.CircleGeometry(.44,20),bulbM));inner.rotation.x=Math.PI/2;inner.position.set(x,HH-.915,0);
+    const pl=add(new THREE.Mesh(new THREE.PlaneGeometry(4.2,4.2),new THREE.MeshBasicMaterial({map:texPool(),color:0xffd9a0,transparent:true,opacity:.3,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));pl.rotation.x=-Math.PI/2;pl.position.set(x,.016,0)}
+  // ---------- low-profile red-vinyl + chrome diner benches down the centre spine (never block the paintings)
+  const vinylM=new THREE.MeshBasicMaterial({color:0xa8161a}),vinylHiM=new THREE.MeshBasicMaterial({color:0xc8232a}),underM=new THREE.MeshBasicMaterial({map:texPool(),color:0xFFD400,transparent:true,opacity:.45,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
+  const bench=(cx,len)=>{const W=.66,seatY=.46;
+    const seat=add(new THREE.Mesh(BG,vinylM));seat.scale.set(W,.14,len);seat.position.set(cx,seatY-.07,0);
+    const top=add(new THREE.Mesh(BG,vinylHiM));top.scale.set(W-.08,.025,len-.08);top.position.set(cx,seatY+.005,0);
+    for(const sx of [-1,1]){const pipe=add(new THREE.Mesh(BG,new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false})));pipe.scale.set(.03,.035,len+.01);pipe.position.set(cx+sx*(W/2-.01),seatY-.03,0)}
+    const trim=add(new THREE.Mesh(BG,chromeM));trim.scale.set(W+.02,.035,len+.02);trim.position.set(cx,seatY-.15,0);
+    for(const sx of [-1,1])for(const sz of [-1,1]){const lg=add(new THREE.Mesh(new THREE.CylinderGeometry(.035,.03,seatY-.16,8),chromeM));lg.position.set(cx+sx*(W/2-.12),(seatY-.16)/2,sz*(len/2-.25))}
+    for(const sx of [-1,1]){const br=add(new THREE.Mesh(BG,chromeM));br.scale.set(.04,.04,len-.46);br.position.set(cx+sx*(W/2-.12),.1,0)}
+    const ug=add(new THREE.Mesh(new THREE.PlaneGeometry(W+1.0,len+.9),underM));ug.rotation.x=-Math.PI/2;ug.position.set(cx,.018,0);
+    box(cx,0,W/2+.06,len/2+.06)};
+  const bL=BIG?3.2:3.0;for(const f of (BIG?[.3,.68]:[.36,.68]))bench(DEP*f,bL);
+  MCD.benchX=(BIG?[.3,.68]:[.36,.68]).map(f=>DEP*f);
+  // ---- pieces: display copies of every Golden Arches / yellow-M piece in the gallery data
+  const frameM=new THREE.MeshStandardMaterial({color:0x0c0c0c,roughness:.35,metalness:.6}),edgeM=new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false});
+  const coneM=new THREE.MeshBasicMaterial({map:texGlow(),color:0xffd9a0,transparent:true,opacity:.34,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
+  list.forEach((Pc,i)=>{const s=slots[i];if(!s)return;const it=Pc.it,asp=(+it[10]>0)?+it[10]:1;
+    const w=asp>=1?LONG:LONG*asp,h=asp>=1?LONG/asp:LONG,y=2.0,al=new THREE.Vector3(Math.cos(s.ry),0,-Math.sin(s.ry));
     const at=(lx,ly,dn)=>[s.x+al.x*lx+s.nx*dn,y+ly,s.z+al.z*lx+s.nz*dn];
     // black frame + thin yellow edge behind it
     const fb=add(new THREE.Mesh(BG,frameM));fb.scale.set(w+.16,h+.16,.07);fb.rotation.y=s.ry;{const p=at(0,0,.035);fb.position.set(p[0],p[1],p[2])}
     const eb=add(new THREE.Mesh(BG,edgeM));eb.scale.set(w+.24,h+.24,.02);eb.rotation.y=s.ry;{const p=at(0,0,.018);eb.position.set(p[0],p[1],p[2])}
     const pm=add(new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:0x1a1a1a,toneMapped:false})));{const p=at(0,0,.08);pm.position.set(p[0],p[1],p[2])}pm.rotation.y=s.ry;pm.userData.special=1;
-    const F={pm,it,key:Pc.key,ok:false,tries:0};MCD.frames.push(F);
+    const F={pm,it,key:Pc.key,ok:false,tries:0,slot:s};MCD.frames.push(F);
     const src=[it[6],it[5]].filter(Boolean);
     const loadTex=k=>{if(k>=src.length){console.warn('mcd: texture failed',it[0]);return}texLoader.load(src[k],t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
         const iw=t.image&&t.image.width,ih=t.image&&t.image.height;if(iw&&ih){const a=iw/ih;let nw=LONG,nh=LONG;if(a>=1)nh=LONG/a;else nw=LONG*a;pm.geometry.dispose();pm.geometry=new THREE.PlaneGeometry(nw,nh);fb.scale.set(nw+.16,nh+.16,.07);eb.scale.set(nw+.24,nh+.24,.02);F.w=nw;F.h=nh}
@@ -5746,16 +5819,17 @@ function mcdBuild(){if(MCD.built||!MCD.on)return;const H=UNI.W.hub;if(!H||!H.grp
     const ar=artistOf(Pc.key,it),lt=canvasTex(512,112,(c,W0,H0)=>{c.fillStyle='#050505';c.fillRect(0,0,W0,H0);c.fillStyle='#FFD400';c.fillRect(0,0,W0,5);c.fillStyle='#DA291C';c.fillRect(0,H0-5,W0,5);
       c.textAlign='center';c.textBaseline='middle';let fs=40;c.font='400 '+fs+'px Anton, Impact, sans-serif';const T0=String(it[0]).replace(/^[\u201C"]+|[\u201D"]+$/g,'').toUpperCase();const tw=c.measureText(T0).width;if(tw>W0-40){fs*=(W0-40)/tw;c.font='400 '+fs+'px Anton, Impact, sans-serif'}
       c.fillStyle='#FFD400';c.fillText(T0,W0/2,44);c.font='700 20px "Space Mono",monospace';c.fillStyle='#e8e0c4';c.fillText((ar?'BY '+ar:'ARTIST NOT LISTED').toUpperCase().slice(0,40),W0/2,84)});
-    const lb=add(new THREE.Mesh(new THREE.PlaneGeometry(1.25,.27),new THREE.MeshBasicMaterial({map:lt,toneMapped:false})));{const p=at(0,-h/2-.36,.03);lb.position.set(p[0],p[1],p[2])}lb.rotation.y=s.ry;
+    const lb=add(new THREE.Mesh(new THREE.PlaneGeometry(1.45,.31),new THREE.MeshBasicMaterial({map:lt,toneMapped:false})));{const p=at(0,-h/2-.3,.085);lb.position.set(p[0],p[1],p[2])}lb.rotation.y=s.ry;
     // warm spotlight: fixture on the wall above, soft cone down onto the piece, warm pool
-    const fx=add(new THREE.Mesh(new THREE.CylinderGeometry(.05,.07,.16,8),new THREE.MeshBasicMaterial({color:0x1a1a1a})));{const p=at(0,h/2+.62,.2);fx.position.set(p[0],p[1],p[2])}
-    const cn=add(new THREE.Mesh(new THREE.PlaneGeometry(w+.9,h+1.1),coneM));{const p=at(0,.32,.1);cn.position.set(p[0],p[1],p[2])}cn.rotation.y=s.ry;
-    const pl=add(new THREE.Mesh(new THREE.PlaneGeometry(w+.6,1.2),poolM));pl.rotation.x=-Math.PI/2;pl.position.set(s.x+s.nx*.6,.014,s.z+s.nz*.6);
+    const fx=add(new THREE.Mesh(new THREE.CylinderGeometry(.05,.08,.2,8),new THREE.MeshBasicMaterial({color:0x1a1a1a})));{const p=at(0,LONG/2+.42,.26);fx.position.set(p[0],p[1],p[2])}fx.rotation.x=.5;
+    const arm=add(new THREE.Mesh(BG,goldM));arm.scale.set(.03,.03,.26);{const p=at(0,LONG/2+.5,.13);arm.position.set(p[0],p[1],p[2])}arm.rotation.y=s.ry;
+    const cn=add(new THREE.Mesh(new THREE.PlaneGeometry(Math.max(w,1.6)+1.0,LONG+1.3),coneM));{const p=at(0,-.05,.1);cn.position.set(p[0],p[1],p[2])}cn.rotation.y=s.ry;
+    const pl=add(new THREE.Mesh(new THREE.PlaneGeometry(w+.8,1.4),poolM));pl.rotation.x=-Math.PI/2;pl.position.set(s.x+s.nx*.7,.014,s.z+s.nz*.7);
     const nrm=new THREE.Vector3(s.nx,0,s.nz),pos=new THREE.Vector3(o.x+s.x+s.nx*.3,y,o.z+s.z+s.nz*.3);
     H.specials.push({special:'mcd-art',mesh:pm,pick:[pm],pos,nrm,d2:1e9,act(){openCard(0,false,{it,key:Pc.key,tag:'THE GOLDEN ARCHES'});const cn2=document.getElementById('cnum');if(cn2)cn2.textContent='THE GOLDEN ARCHES · DISPLAY COPY'},
       prompt:t=>'<b>'+esc(it[0])+'</b>'+(ar?' · by '+esc(ar):'')+' — '+(t?'tap VIEW':'click or press E'),btn:'VIEW'})});
   MCD.pcam=new THREE.PerspectiveCamera();MCD.pcam.matrixAutoUpdate=true;
-  console.info('mcd: Golden Arches room built at',o.x,o.z,'pieces',n,'of',MCD.pieces.length,'slots',CAPN,JSON.stringify(cnt))}
+  console.info('mcd: Golden Arches room built at',o.x,o.z,'pieces',n,'of',MCD.pieces.length,'slots',CAPN,DEP+'x'+(HW*2)+'x'+HH,JSON.stringify(cnt))}
 function mcdJump(inn){if(!MCD.on)return;mcdBuild();const S=MCD.S,D=MCD.D;if(!D)return;
   if(inn){placeAt(MCD.pX+D.x+1.4,S.z+D.z,-Math.PI/2);MCD.inside=true;$('roomtag').textContent='ATRIUM · THE GOLDEN ARCHES'}
   else{placeAt(MCD.pX-1.4,S.z,Math.PI/2);MCD.inside=false;lastRoom=-1}MCD.cool=.4}
