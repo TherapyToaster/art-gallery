@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>The Toaster Art Gallery 3D · One Building</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Cinzel:wght@600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Cinzel:wght@600&family=Space+Mono:wght@400;700&family=Noto+Sans+Canadian+Aboriginal:wght@700&display=swap" rel="stylesheet">
 <style>
 :root{--y:#FFD400;--ac:#FFD400;--bg:#000;--dim:#bdb07a;--line:rgba(255,212,0,.25)}
 *{box-sizing:border-box}
@@ -5702,7 +5702,16 @@ function mcdDoorMat(){if(MCD.mat)return MCD.mat;
 function mcdArchesTex(){return canvasTex(512,320,(c,w,h)=>{c.clearRect(0,0,w,h);c.lineCap='round';c.lineJoin='round';
   const arch=(x0,x1)=>{c.beginPath();c.moveTo(x0,h-22);c.bezierCurveTo(x0+6,34,(x0+x1)/2-46,22,(x0+x1)/2,118);c.bezierCurveTo((x0+x1)/2+46,22,x1-6,34,x1,h-22)};
   for(const [col,lw,blur] of [['#FFD400',54,46],['#FFD400',34,18],['#fff4b0',12,0]]){c.strokeStyle=col;c.lineWidth=lw;c.shadowColor='#FFD400';c.shadowBlur=blur;arch(70,262);c.stroke();arch(250,442);c.stroke()}})}
-function mcdNeonTex(txt,col,W0,H0,size){return canvasTex(W0||1024,H0||160,(c,w,h)=>{c.clearRect(0,0,w,h);neonText(c,txt,w/2,h/2,size||96,{col:col||'#FFD400',base:'middle',maxW:w*.92,min:30})})}
+function mcdNeonTex(txt,col,W0,H0,size,font,wt){return canvasTex(W0||1024,H0||160,(c,w,h)=>{c.clearRect(0,0,w,h);neonText(c,txt,w/2,h/2,size||96,{col:col||'#FFD400',base:'middle',maxW:w*.92,min:30,font:font,weight:wt})})}
+// 2026-12-22 Coty: neon signage above the door and in the room now reads the stylized title (Canadian Aboriginal Syllabics glyphs)
+// (Unified Canadian Aboriginal Syllabics glyphs, which Anton/Impact lack, so the signs use Noto Sans Canadian Aboriginal and redraw once it has loaded)
+const MCD_SIGN_TXT='T\u157CE GO\u14AA\u15EAE\u144E \u15E9\u1587\u1455\u157CE\u1515';
+const MCD_SIGN_FONT='"Noto Sans Canadian Aboriginal", "Euphemia UCAS", Gadugi, Anton, Impact, sans-serif';
+const MCD_SIGN_TEX=[];
+function mcdSignTex(size,maxF){maxF=maxF||.92;const t=mcdNeonTex(MCD_SIGN_TXT,'#FFD400',1024,160,size,MCD_SIGN_FONT,'700');t.userData.maxF=maxF;if(maxF!==.92)mcdSignDraw(t,size);MCD_SIGN_TEX.push([t,size]);return t}
+function mcdSignDraw(t,size){const c=t.image,g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);neonText(g,MCD_SIGN_TXT,c.width/2,c.height/2,size,{col:'#FFD400',base:'middle',maxW:c.width*(t.userData.maxF||.92),min:30,font:MCD_SIGN_FONT,weight:'700'});t.needsUpdate=true}
+function mcdSignRedraw(){for(const [t,size] of MCD_SIGN_TEX)mcdSignDraw(t,size)}
+if(document.fonts&&document.fonts.load){const ld=()=>document.fonts.load('700 110px "Noto Sans Canadian Aboriginal"',MCD_SIGN_TXT).then(f=>{if(f&&f.length)mcdSignRedraw()}).catch(()=>{});ld();try{document.fonts.addEventListener('loadingdone',()=>{if(document.fonts.check('700 110px "Noto Sans Canadian Aboriginal"',MCD_SIGN_TXT))mcdSignRedraw()})}catch(e){}}
 // the doorway in the atrium's east wall
 function buildMcdDoor(W){if(!MCD.on||MCD.doorBuilt||!W||W.key!=='hub')return;MCD.doorBuilt=true;const S=MCD.S,scene=W.grp,BG=new THREE.BoxGeometry(1,1,1);
   const face=S.x+S.nx*(T/2+.02),px=face,pz=S.z,ry=Math.atan2(S.nx,S.nz),add=m=>{scene.add(m);return m};
@@ -5728,7 +5737,7 @@ function buildMcdDoor(W){if(!MCD.on||MCD.doorBuilt||!W||W.key!=='hub')return;MCD
   MCD.hubBulbs=bm;MCD.hubNb=all.length;
   // Golden Arches outline + neon header above the doorway
   const ar=add(new THREE.Mesh(new THREE.PlaneGeometry(2.3,1.44),new THREE.MeshBasicMaterial({map:mcdArchesTex(),transparent:true,toneMapped:false,depthWrite:false})));ar.position.set(px+S.nx*.06,S.h+.98,pz);ar.rotation.y=ry;
-  const hd=add(new THREE.Mesh(new THREE.PlaneGeometry(4.4,.8),new THREE.MeshBasicMaterial({map:mcdNeonTex('THE GOLDEN ARCHES','#FFD400',1024,160,110),transparent:true,toneMapped:false,depthWrite:false})));hd.position.set(px+S.nx*.06,S.h+2.12,pz);hd.rotation.y=ry;hd.userData.special=1;
+  const hd=add(new THREE.Mesh(new THREE.PlaneGeometry(4.4,.8),new THREE.MeshBasicMaterial({map:mcdSignTex(110,.84),transparent:true,toneMapped:false,depthWrite:false})));hd.position.set(px+S.nx*.06,S.h+2.12,pz);hd.rotation.y=ry;hd.userData.special=1;
   const glow=add(new THREE.Mesh(new THREE.PlaneGeometry(5.6,3.4),new THREE.MeshBasicMaterial({map:texGlow(),color:0xDA291C,transparent:true,opacity:.32,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));glow.position.set(px+S.nx*.04,S.h+1.4,pz);glow.rotation.y=ry;
   // red / yellow floor marker in front of the door
   const ft=canvasTex(256,64,(c,w,h)=>{for(let i=0;i<8;i++){c.fillStyle=i%2?'#DA291C':'#FFD400';c.fillRect(i*w/8,0,w/8+1,h)}});
@@ -5839,7 +5848,7 @@ function mcdBuild(){if(MCD.built||!MCD.on)return;const H=UNI.W.hub;if(!H||!H.grp
   // marquee board under the M
   const mqW=4.9,mqH=.62,mqY=3.44;
   const mq=add(new THREE.Mesh(BG,new THREE.MeshBasicMaterial({color:0x120404})));mq.scale.set(.06,mqH,mqW);mq.position.set(DEP-.07,mqY,0);
-  const tt=add(new THREE.Mesh(new THREE.PlaneGeometry(mqW-.3,.5),new THREE.MeshBasicMaterial({map:mcdNeonTex('THE GOLDEN ARCHES','#FFD400',1024,160,112),transparent:true,toneMapped:false,depthWrite:false})));tt.position.set(DEP-.11,mqY,0);tt.rotation.y=-Math.PI/2;
+  const tt=add(new THREE.Mesh(new THREE.PlaneGeometry(mqW-.3,.5),new THREE.MeshBasicMaterial({map:mcdSignTex(112),transparent:true,toneMapped:false,depthWrite:false})));tt.position.set(DEP-.11,mqY,0);tt.rotation.y=-Math.PI/2;
   {const bw=mqW/2+.05,bh=mqH/2+.05;for(let z=-bw;z<=bw+.001;z+=.2){allB.push([DEP-.12,mqY+bh,z]);allB.push([DEP-.12,mqY-bh,z])}for(let y=mqY-bh+.2;y<mqY+bh-.05;y+=.2){allB.push([DEP-.12,y,bw]);allB.push([DEP-.12,y,-bw])}}
   const bm=add(new THREE.InstancedMesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,fog:false}),allB.length)),m4=new THREE.Matrix4(),cc=new THREE.Color();
   allB.forEach((p,i)=>{m4.makeTranslation(p[0],p[1],p[2]);bm.setMatrixAt(i,m4);cc.set(i%2?0xFFD400:0xDA291C);bm.setColorAt(i,cc)});bm.instanceMatrix.needsUpdate=true;if(bm.instanceColor)bm.instanceColor.needsUpdate=true;MCD.bulbs=bm;MCD.nb=allB.length;
@@ -5995,7 +6004,7 @@ function tick(now){
 }
 requestAnimationFrame(tick);
 $('lbar').style.width='100%';
-await Promise.all([document.fonts.load('64px Anton'),document.fonts.load('700 26px "Space Mono"'),document.fonts.load('600 40px Cinzel')]).catch(()=>{});await document.fonts.ready.catch(()=>{});
+await Promise.all([document.fonts.load('700 110px "Noto Sans Canadian Aboriginal"','T\u157CE GO\u14AA\u15EAE\u144E \u15E9\u1587\u1455\u157CE\u1515').catch(()=>{}),document.fonts.load('64px Anton'),document.fonts.load('700 26px "Space Mono"'),document.fonts.load('600 40px Cinzel')]).catch(()=>{});await document.fonts.ready.catch(()=>{});
 buildOutside();
 let EXT=null;try{EXT=initExterior({THREE,scene:outScene,OUT,renderer,camera,qs,isTouch,QHI,SND,nyHour,SHOT,MAXANI})}catch(e){console.warn('exterior-fx',e)}
 const extHint=()=>$('lhint').textContent=touchMode?'Tap the main entrance to walk in · swipe to look along the street':'Click the main entrance to walk in · move the mouse to look around · or press Enter';extHint();window.__extHint=extHint;
