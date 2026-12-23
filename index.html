@@ -5677,7 +5677,9 @@ const MCD_LIST=[
  ['tez','prehistoric mcdonalds cave art',"mcdonald's monarchy"],
  ['tez',"mcdeathald's",'the nft bargain bin™'],
  ['tez','frog in cup','the nft bargain bin™'],
- ['tez',"coke n' a smoke",'the nft bargain bin™']];
+ ['tez',"coke n' a smoke",'the nft bargain bin™'],
+ // 2026-12-23 pull: "You Can't Park There Mate III" (SHITEPIX, Tezos) shows a McDonald's storefront with the golden arches logo - added on /unified/ only.
+ ['tez',"you can't park there mate iii",'shitepix']];
 const MCD_IDX=new Map(MCD_LIST.map((e,i)=>[e[0]+'|'+mcdNorm(e[1])+'|'+mcdNorm(e[2]),i]));
 // pieces by cross-chain (_x) artists are moved into DATA.xr at load (uniSplitXR), so map them back to their chain by the hi/ file prefix
 function mcdChainOf(key,it){if(key!=='xr')return key;const m=/^(?:.*\/)?(eth|bas|xtz|sol)-/.exec(String(it[6]||''))||/^(eth|bas|xtz|sol)-/.exec(String(it[5]||''));if(!m)return key;return m[1]==='xtz'?'tez':m[1]==='bas'?'eth':m[1]}
