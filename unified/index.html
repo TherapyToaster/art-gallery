@@ -5683,7 +5683,9 @@ const MCD_LIST=[
  // 2026-12-24 pull: "#3" (lineofakc.eth, solitudeeditions, Ethereum, animated GIF) shows shelves of McDonald's fries boxes with the yellow M logo - added on /unified/ only.
  ['eth','#3','solitudeeditions'],
  // 2026-12-24 Coty: add "#1" (lineofakc.eth, solitudeeditions, Ethereum, animated GIF) from the same shelf series as "#3" - added on /unified/ only.
- ['eth','#1','solitudeeditions']];
+ ['eth','#1','solitudeeditions'],
+ // 2026-12-25 pull: "job application" (lineofakc.eth, cow's editions, Ethereum, animated GIF) shows cows on a McDonald's sign with the golden arches - added on /unified/ only.
+ ['eth','job application',"cow's editions"]];
 const MCD_IDX=new Map(MCD_LIST.map((e,i)=>[e[0]+'|'+mcdNorm(e[1])+'|'+mcdNorm(e[2]),i]));
 // pieces by cross-chain (_x) artists are moved into DATA.xr at load (uniSplitXR), so map them back to their chain by the hi/ file prefix
 function mcdChainOf(key,it){if(key!=='xr')return key;const m=/^(?:.*\/)?(eth|bas|xtz|sol)-/.exec(String(it[6]||''))||/^(eth|bas|xtz|sol)-/.exec(String(it[5]||''));if(!m)return key;return m[1]==='xtz'?'tez':m[1]==='bas'?'eth':m[1]}
