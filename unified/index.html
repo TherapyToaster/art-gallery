@@ -5687,7 +5687,9 @@ const MCD_LIST=[
  // 2026-12-25 pull: "job application" (lineofakc.eth, cow's editions, Ethereum, animated GIF) shows cows on a McDonald's sign with the golden arches - added on /unified/ only.
  ['eth','job application',"cow's editions"],
  // 2026-12-27 pull: "big bang: Big Mac" (lineofakc.eth, akcedition26, Ethereum, animated GIF) shows a rider on a dinosaur carrying a red McDonald's delivery bag with the golden arches logo - added on /unified/ only.
- ['eth','big bang: big mac','akcedition26']];
+ ['eth','big bang: big mac','akcedition26'],
+ // 2026-12-27 evening pull: "McHorror" (#141, Dadaist, Glitch, Ethereum, animated GIF) shows a skeleton Ronald McDonald in a red McDonald's uniform and cap eating fries, with yellow M logos on the cap and uniform - added on /unified/ only.
+ ['eth','mchorror','glitch']];
 const MCD_IDX=new Map(MCD_LIST.map((e,i)=>[e[0]+'|'+mcdNorm(e[1])+'|'+mcdNorm(e[2]),i]));
 // pieces by cross-chain (_x) artists are moved into DATA.xr at load (uniSplitXR), so map them back to their chain by the hi/ file prefix
 function mcdChainOf(key,it){if(key!=='xr')return key;const m=/^(?:.*\/)?(eth|bas|xtz|sol)-/.exec(String(it[6]||''))||/^(eth|bas|xtz|sol)-/.exec(String(it[5]||''));if(!m)return key;return m[1]==='xtz'?'tez':m[1]==='bas'?'eth':m[1]}
@@ -5767,22 +5769,24 @@ function mcdBuild(){if(MCD.built||!MCD.on)return;const H=UNI.W.hub;if(!H||!H.grp
   const o=mcdSpot(),g=new THREE.Group();g.position.set(o.x,0,o.z);H.grp.add(g);MCD.g=g;MCD.O=o;
   MCD.pX=S.x+S.nx*(T/2+.02)+S.nx*.08;MCD.D={x:o.x-MCD.pX,z:o.z-S.z};
   MCD.pieces=mcdCollect();
-  const CAPN=36,list=MCD.pieces.slice(0,CAPN),n=list.length,BIG=n>14;
-  const DEP=BIG?27:15.6,HW=BIG?8.8:7,HH=4.6;MCD.DEP=DEP;MCD.HW=HW;MCD.H=HH;
+  // 2026-12-27 evening: room grown from 36 to 42 slots for "McHorror" (#37). The old 27 m depth let the 13-per-side rows run past both ends
+  // (centres from -0.9 to 28.5), so the big room is now 39.2 x 20.8 m: sides up to 15 + 15 at 2.5 m, entrance up to 3 + 3, far wall still 6.
+  const CAPN=42,list=MCD.pieces.slice(0,CAPN),n=list.length,BIG=n>14;
+  const DEP=BIG?39.2:15.6,HW=BIG?10.4:7,HH=4.6;MCD.DEP=DEP;MCD.HW=HW;MCD.H=HH;
   const hz=MCD.hz,BG=new THREE.BoxGeometry(1,1,1),add=m=>{g.add(m);return m};
   const box=(cx,cz,hx,hz2)=>{const b={cx:o.x+cx,cz:o.z+cz,hx,hz:hz2,a:0,secret:true};b.r=Math.hypot(hx,hz2);H.boxes.push(b);if(H.boxesOwn&&H.boxesOwn!==H.boxes)H.boxesOwn.push(b)};
-  const ORDER=BIG?['F','L','R','F','L','R','L','R','F','L','R','F','L','R','F','L','R','L','R','F','EL','ER','L','R','L','R','L','R','EL','ER','L','R','L','R','L','R']
+  const ORDER=BIG?['F','L','R','F','L','R','L','R','F','L','R','F','L','R','F','L','R','L','R','F','EL','ER','L','R','L','R','L','R','EL','ER','L','R','L','R','L','R','L','R','EL','ER','L','R']
                  :['F','L','R','F','L','R','F','L','R','F','L','R','L','R'];
   const cnt={F:0,L:0,R:0,EL:0,ER:0};for(let i=0;i<n;i++)cnt[ORDER[i]]++;
   const centered=(k,c,sp)=>k<=0?[]:Array.from({length:k},(_,i)=>c+(i-(k-1)/2)*sp);
   const even=(k,a0,a1)=>k<=0?[]:k===1?[(a0+a1)/2]:Array.from({length:k},(_,i)=>a0+(a1-a0)*i/(k-1));
-  const SPF=BIG?2.4:2.8,SPS=BIG?2.45:2.8;
+  const SPF=BIG?2.4:2.8,SPS=BIG?2.5:2.8,SPE=2.6;
   const byWall={
     F:(BIG?[-6.3,-4.05,-2.17,2.47,4.88,7.29]:[-4.6,-2.22,2.58,5.05]).slice(0,cnt.F).map(z=>({x:DEP-.05,z,ry:-Math.PI/2,nx:-1,nz:0,wall:'F'})),
-    L:centered(cnt.L,DEP/2+(BIG?.3:0),SPS).map(x=>({x,z:HW-.05,ry:Math.PI,nx:0,nz:-1,wall:'L'})),
-    R:centered(cnt.R,DEP/2+(BIG?.3:0),SPS).map(x=>({x,z:-HW+.05,ry:0,nx:0,nz:1,wall:'R'})),
-    EL:even(cnt.EL,hz+1.3,HW-1.25).map(z=>({x:.05,z,ry:Math.PI/2,nx:1,nz:0,wall:'E'})),
-    ER:even(cnt.ER,-HW+1.25,-hz-1.3).map(z=>({x:.05,z,ry:Math.PI/2,nx:1,nz:0,wall:'E'}))};
+    L:centered(cnt.L,DEP/2,SPS).map(x=>({x,z:HW-.05,ry:Math.PI,nx:0,nz:-1,wall:'L'})),
+    R:centered(cnt.R,DEP/2,SPS).map(x=>({x,z:-HW+.05,ry:0,nx:0,nz:1,wall:'R'})),
+    EL:(BIG?centered(cnt.EL,(hz+HW)/2,SPE):even(cnt.EL,hz+1.3,HW-1.25)).map(z=>({x:.05,z,ry:Math.PI/2,nx:1,nz:0,wall:'E'})),
+    ER:(BIG?centered(cnt.ER,-(hz+HW)/2,SPE):even(cnt.ER,-HW+1.25,-hz-1.3)).map(z=>({x:.05,z,ry:Math.PI/2,nx:1,nz:0,wall:'E'}))};
   const slots=[],taken={F:0,L:0,R:0,EL:0,ER:0};
   for(let i=0;i<n;i++){const w=ORDER[i];slots.push(byWall[w][taken[w]++])}
   MCD.slots=slots;MCD.cnt=cnt;MCD.cap=CAPN;MCD.big=BIG;
@@ -5865,7 +5869,7 @@ function mcdBuild(){if(MCD.built||!MCD.on)return;const H=UNI.W.hub;if(!H||!H.grp
   // ---------- retro chrome-and-gold hanging diner pendants down the centre, warm pools below
   const chromeM=new THREE.MeshBasicMaterial({color:0xcfd3d8,toneMapped:false}),goldM=new THREE.MeshBasicMaterial({color:0xd8a93a,toneMapped:false}),bulbM=new THREE.MeshBasicMaterial({color:0xfff0c0,toneMapped:false});
   const poolM=new THREE.MeshBasicMaterial({map:texPool(),color:0xffe2b0,transparent:true,opacity:.34,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
-  const pend=BIG?[3.6,8.6,13.6]:[3.8,8.2];
+  const pend=BIG?[3.6,8.6,13.6,18.6,23.6,28.6,33.6]:[3.8,8.2];
   for(const x of pend){const rod=add(new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.62,6),chromeM));rod.position.set(x,HH-.31,0);
     const cap=add(new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.06,10),goldM));cap.position.set(x,HH-.03,0);
     const shade=add(new THREE.Mesh(new THREE.CylinderGeometry(.12,.5,.3,20,1,true),new THREE.MeshBasicMaterial({color:0xc0392b,toneMapped:false,side:THREE.DoubleSide})));shade.position.set(x,HH-.62-.15,0);
