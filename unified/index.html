@@ -6096,6 +6096,7 @@ const lFrame=()=>new Promise(r=>requestAnimationFrame(()=>r()));
 LP.hold=true;
 const PRE_ALL=qs.has('enter')||qs.has('m')||qs.get('from')==='prize'; // straight-inside links: build everything behind the loading screen
 function bgBuildWings(){
+  if(isTouch)return; // phones: a background wing build is a 4-8 s stall, and it delayed walking in; wings build on entry, as on the live root
   if(world||UNI.leaving)return; // already inside: enterGallery's own uniIdle finishes the wings
   if(OUT.trans){setTimeout(bgBuildWings,250);return} // visitor is walking in: don't start another wing build mid-transition
   const next=['hub','eth','tez','sol','xr'].find(q=>!UNI.W[q]);if(!next)return;
