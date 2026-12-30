@@ -158,10 +158,10 @@ body.touch #card .swh{display:block}
 #load .bar{width:min(320px,72vw);height:8px;border:1px solid var(--y);position:relative;overflow:hidden}#load .bar i{display:block;height:100%;width:0;background:var(--y);transition:width .25s ease;box-shadow:0 0 12px rgba(255,212,0,.7)}
 #load .lgt{position:relative;font-family:Anton,Impact,sans-serif;font-size:clamp(30px,6.4vw,64px);line-height:.95;letter-spacing:.04em;color:var(--y);text-align:center;padding:0 14px;text-shadow:3px 0 #ff2bd6,-3px 0 #19f2f2}
 #load .lgt::before,#load .lgt::after{content:attr(data-text);position:absolute;left:14px;right:14px;top:0;overflow:hidden;pointer-events:none}
-#load .lgt::before{color:#ff2bd6;opacity:.85;animation:lgA 2.1s infinite steps(2,end);clip-path:inset(0 0 62% 0)}
-#load .lgt::after{color:#19f2f2;animation:lgB 1.7s infinite steps(2,end);clip-path:inset(58% 0 0 0)}
-@keyframes lgA{0%,100%{transform:translate(0,0)}20%{transform:translate(-3px,-1px)}40%{transform:translate(2px,1px)}60%{transform:translate(-1px,0)}80%{transform:translate(3px,-1px)}}
-@keyframes lgB{0%,100%{transform:translate(0,0)}25%{transform:translate(3px,1px)}50%{transform:translate(-2px,0)}75%{transform:translate(1px,-1px)}}
+#load .lgt::before{color:#ff2bd6;opacity:.9;animation:lgA 2.1s infinite steps(2,end);clip-path:inset(6% 0 86% 0)}
+#load .lgt::after{color:#19f2f2;animation:lgB 1.7s infinite steps(2,end);clip-path:inset(84% 0 8% 0)}
+@keyframes lgA{0%,100%{transform:translate(3px,0)}20%{transform:translate(-3px,-1px)}40%{transform:translate(2px,1px)}60%{transform:translate(-1px,0)}80%{transform:translate(3px,-1px)}}
+@keyframes lgB{0%,100%{transform:translate(-3px,0)}25%{transform:translate(3px,1px)}50%{transform:translate(-2px,0)}75%{transform:translate(1px,-1px)}}
 #load .lsub{font-size:10px;letter-spacing:.34em;color:#bdb07a;margin-top:-4px}
 #load .lrow{display:flex;justify-content:space-between;width:min(320px,72vw);font-size:10px;letter-spacing:.16em;color:#bdb07a;margin-top:-4px}
 #load .lrow #ltxt{letter-spacing:.16em;text-align:left}
