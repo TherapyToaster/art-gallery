@@ -251,6 +251,45 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
 .ttmin #hud .top,.ttmin #hud #roomnav{transition:opacity .5s}
 .ttmin.ttidle #hud .top,.ttmin.ttidle #hud #roomnav{opacity:0;pointer-events:none}.ttmin.ttidle #hud .top>*,.ttmin.ttidle #hud #roomnav>*{pointer-events:none!important}
 #menu .btns #mFs{display:block}.nofs #mFs{display:none}
+/* Golden Arches: red entrance option, centered in the lobby dock */
+#lobby #doors .door.arches{background:#D52218;border-color:#FFD400;color:#FFD400;opacity:1;align-items:center;text-align:center;border:2px solid #FFD400;box-shadow:0 0 16px rgba(255,212,0,.45)}
+#lobby #doors .door.arches .chain,#lobby #doors .door.arches .ct{width:100%;color:#FFD400}
+#lobby #doors .door.arches h2{width:100%;color:#FFD400;text-shadow:1px 0 rgba(0,0,0,.65),-1px 0 rgba(0,0,0,.65)}
+#lobby #doors .door.arches:hover,#lobby #doors .door.arches:focus,#lobby #doors .door.arches.hot{transform:translateY(-3px);box-shadow:0 0 0 1px #000,0 0 22px var(--dc);background:#E1251B;outline:none;color:#FFD400}
+#lobby #doors .door.arches:hover h2,#lobby #doors .door.arches:focus h2,#lobby #doors .door.arches.hot h2{animation:archesGlitch .32s steps(1) 1;text-shadow:2px 0 #5c0000,-2px 0 #000}
+@keyframes archesGlitch{0%{transform:translateX(0)}25%{transform:translateX(-2px)}50%{transform:translateX(2px)}75%{transform:translateX(-1px)}100%{transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){#lobby #doors .door.arches:hover h2,#lobby #doors .door.arches:focus h2,#lobby #doors .door.arches.hot h2{animation:none}}
+#lobby #doors .arches-short{display:none}
+@media(min-width:769px) and (orientation:landscape){
+  #lobby #doors.with-arches{display:grid;max-width:1600px;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.35fr) minmax(0,1.15fr) minmax(0,1fr) minmax(0,1.45fr)}
+  #lobby #doors.with-arches>.door.main{grid-column:1}
+  #lobby #doors.with-arches>[data-jump="eth"]{grid-column:2}
+  #lobby #doors.with-arches>[data-jump="tez"]{grid-column:3}
+  #lobby #doors.with-arches>.door.arches{grid-column:4}
+  #lobby #doors.with-arches>[data-jump="sol"]{grid-column:5}
+  #lobby #doors.with-arches>[data-jump="xr"]{grid-column:6}
+  #lobby #doors.with-arches>.tagw{grid-column:7}
+  #lobby #doors.with-arches>*{grid-row:1}
+  #lobby #doors.with-arches .door.main{padding-right:10px}
+  #lobby #doors.with-arches .door.main .go{top:5px;right:6px;transform:none;padding:1px 5px;font-size:9px}
+  #lobby #doors.with-arches .door.main .chain{padding-right:62px}
+  #lobby #doors.with-arches .door:not(.main){padding-left:8px;padding-right:8px}
+  #lobby #doors.with-arches .door h2{white-space:normal;overflow-wrap:normal;text-overflow:clip}
+}
+@media(min-width:769px) and (max-width:1199px) and (orientation:landscape){
+  #lobby #doors.with-arches .door:not(.main){padding-left:5px;padding-right:5px}
+  #lobby #doors.with-arches .door h2{white-space:normal}
+}
+@media(max-width:768px),(orientation:portrait){
+  #lobby #doors .door.wing.arches{grid-column:1/-1;flex-direction:row;justify-content:center;gap:10px;min-height:34px;padding:4px 8px;opacity:1}
+  #lobby #doors .door.arches .chain{display:none}
+  #lobby #doors .door.arches h2{width:auto;font-size:17px}
+  #lobby #doors .door.wing.arches .ct{display:block;width:auto;color:#FFD400}
+}
+@media(max-width:480px){
+  #lobby #doors .arches-full{display:none}
+  #lobby #doors .arches-short{display:inline}
+}
 </style>
 </head>
 <body>
@@ -385,8 +424,10 @@ for(const k of ['eth','tez','sol']){const it=DATA[k].items;const p=it.find(r=>r[
 const cnt=DATA._meta.counts;
 const nAnim={};for(const k of ['eth','tez','sol','xr'])nAnim[k]=DATA[k].items.filter(r=>r[11]).length;
 {const nAll=['eth','tez','sol','xr'].reduce((s,k)=>s+DATA[k].items.length,0),nA=['eth','tez','sol','xr'].reduce((s,k)=>s+nAnim[k],0);
+ const archesDoor=qs.get('mcd')==='off'?'':'<button class="door wing arches" data-mcd="1" style="--dc:#E1251B" aria-label="Go straight to The Golden Arches"><span class="chain">Atrium · special room</span><h2><span class="arches-full">THE GOLDEN ARCHES</span><span class="arches-short">GOLDEN ARCHES</span></h2><span class="ct" id="archesCount">McDonald&#39;s themed art</span></button>';
+ if(archesDoor)$('doors').classList.add('with-arches');
  $('doors').innerHTML=`<button class="door main" data-m="tez" style="--dc:#FFD400" aria-label="Enter the gallery through the main entrance"><span class="go">ENTER ▶</span><span class="chain">Main entrance · one building</span><h2>The Toaster Art Gallery</h2><span class="ct">${nAll} pieces · ${nA} animated · Ethereum · Base · Tezos · Solana</span></button>`+
-  ['eth','tez','sol','xr'].map(k=>`<button class="door wing" data-jump="${k}" style="--dc:${GAL[k].ac}" aria-label="Go straight to ${GAL[k].name}"><span class="chain">${WING_DIR[k]} wing · ${k==='xr'?XR_SUB:WING_SHORT[k]}</span><h2>${GAL[k].name}</h2><span class="ct">${DATA[k].items.length} pieces · ${WING_SUB[k]}</span></button>`).join('')+
+  ['eth','tez','arches','sol','xr'].map(k=>k==='arches'?archesDoor:`<button class="door wing" data-jump="${k}" style="--dc:${GAL[k].ac}" aria-label="Go straight to ${GAL[k].name}"><span class="chain">${WING_DIR[k]} wing · ${k==='xr'?XR_SUB:WING_SHORT[k]}</span><h2>${GAL[k].name}</h2><span class="ct">${DATA[k].items.length} pieces · ${WING_SUB[k]}</span></button>`).join('')+
   `<div class="mfoot-link"><span>Tap the main entrance to walk in · swipe to look</span><a href="https://twitter.com/TherapyToaster" target="_blank" rel="noopener">Follow on Twitter</a></div>`}
 $('bootct').textContent=`${(cnt.eth.own+cnt.eth.collected)+(cnt.tez.own+cnt.tez.collected)+(cnt.sol.own+cnt.sol.collected)} paintings hung inside ...... OK`;
 
@@ -4632,7 +4673,7 @@ $('map').addEventListener('pointerdown',e=>{
   placeAt(P.x+(cx-75)/MAPSC,P.z+(75-cy)/MAPSC);userMoved();
 });
 // ----- desktop pointer -----
-$('ebtn').onclick=e=>{e.stopPropagation();$('enter').classList.add('hide');setMode(false);window.focus();lock();toast(world.M.name);maybeHint()};
+$('ebtn').onclick=e=>{e.stopPropagation();$('enter').classList.add('hide');setMode(false);window.focus();lock();toast(MCD.inside&&world.key==='hub'?'The Golden Arches':world.M.name);maybeHint()};
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
   window.focus();
@@ -5114,7 +5155,7 @@ function goDoor(k){
   if(OUT.trans)return;const dk='tez',dest=(k==='eth'||k==='sol'||k==='xr')?k:'hub';
   const lb=$('lobby');lb.classList.remove('mopen');const mm=$('mdMenu');if(mm){mm.setAttribute('aria-expanded','false');mm.textContent='WINGS & MENU ▲'}
   const p=camera.position.clone();
-  OUT.trans={t:0,k:dk,dest,from:p,fromYaw:camera.rotation.y};
+  OUT.trans={t:0,k:dk,dest,arches:k==='mcd',from:p,fromYaw:camera.rotation.y};
   {lb.style.transition='opacity .3s';lb.style.opacity='0';lb.style.pointerEvents='none'}
 }
 function toOutside(fromKey){ttOut=true;tellParent('exit');ttLeaveFs();renderer.toneMapping=THREE.NoToneMapping;
@@ -5155,7 +5196,10 @@ function outTick(dt,now){
     cx=T.from.x+(dx-T.from.x)*q;cy=T.from.y+(2.2-T.from.y)*q;cz=T.from.z+(2.8-T.from.z)*q;lx=dx;ly=ty+(2.6-ty)*q;lz=0;
     {const o=Math.min(1,Math.max(0,(e-0.04)/0.5)),oq=o*o*(3-2*o);for(const d of OUT.doors){if(d.k!==T.k)continue;for(const pv of d.leaves)pv.rotation.y=pv.userData.s*1.05*oq}}
     $('fade').style.opacity=Math.max(0,(e-0.62)/0.38);
-    if(e>=1){const dst=T.dest||'hub';OUT.trans=null;enterGallery(dst);return}}
+    if(e>=1){const dst=T.dest||'hub';OUT.trans=null;enterGallery(dst);
+      if(T.arches&&MCD.on&&world&&UNI.W.hub){buildMcdDoor(UNI.W.hub);mcdJump(true);
+        if(MCD.inside){$('eh').textContent=GAL.hub.name+' · The Golden Arches';$('ep').insertAdjacentHTML('afterbegin','<b>The Golden Arches</b> · '+MCD.frames.length+' pieces, just off the atrium<br>');if(touchMode||SHOT)toast('The Golden Arches')}}
+      return}}
   else if(OUT.fadeIn!==undefined&&OUT.fadeIn<1){OUT.fadeIn+=dt/0.5;$('fade').style.opacity=Math.max(0,1-OUT.fadeIn)}
   camera.position.set(cx,cy,cz);camera.lookAt(lx,ly,lz);camera.rotation.y+=yaw;
   if(EXT)try{EXT.tick(dt)}catch(e){if(!outTick.err){outTick.err=1;console.warn('exterior-fx',e)}}
@@ -5175,7 +5219,7 @@ const mdE=$('mdEnter'),mdM=$('mdMenu');
 if(mdE)mdE.onclick=e=>{e.stopPropagation();goDoor('tez')};
 if(mdM)mdM.onclick=e=>{e.stopPropagation();setMMenu(!$('lobby').classList.contains('mopen'))};
 canvas.addEventListener('pointerdown',()=>{if($('lobby').classList.contains('mopen'))setMMenu(false)},true);
-document.querySelectorAll('#doors .door').forEach(b=>{b.onclick=e=>{e.stopPropagation();setMMenu(false);if(b.dataset.jump){if(!OUT.trans)enterGallery(b.dataset.jump)}else goDoor('tez')};b.onmouseenter=()=>OUT.hover='tez';b.onmouseleave=()=>OUT.hover=null});
+document.querySelectorAll('#doors .door').forEach(b=>{b.onclick=e=>{e.stopPropagation();setMMenu(false);if(b.dataset.mcd)goDoor('mcd');else if(b.dataset.jump){if(!OUT.trans)enterGallery(b.dataset.jump)}else goDoor('tez')};b.onmouseenter=()=>OUT.hover='tez';b.onmouseleave=()=>OUT.hover=null});
 addEventListener('keydown',e=>{if(world||!OUT.ready)return;const m={Digit1:1,Digit2:1,Digit3:1,Enter:1}[e.code];if(m)goDoor('tez');if(e.code==='ArrowLeft')OUT.tx-=1.8;if(e.code==='ArrowRight')OUT.tx+=1.8});
 }
 
@@ -6099,6 +6143,7 @@ const m0=qs.get('m');if(m0&&GAL[m0])enterGallery(m0);else if(qs.get('from')==='p
 await lFrame();await lFrame();
 loadProgress(100,'Welcome');
 LP.done=true;{const b=$('lbar');if(b)b.style.width='100%';const pc=$('lpct');if(pc)pc.textContent='100%'}
+if($('archesCount'))$('archesCount').textContent=mcdCollect().length+' pieces · McDonald’s art';
 $('load').classList.add('lout');setTimeout(()=>$('load').classList.add('hide'),300);
 if(!PRE_ALL)setTimeout(bgBuildWings,900); // street view: once the street is showing, hang the atrium + four wings in the background, one at a time, before the visitor walks in
 setTbh();try{new ResizeObserver(setTbh).observe(document.querySelector('#hud .top'))}catch(e){}
