@@ -238,10 +238,10 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
 .ttmin.ttidle #hud .top,.ttmin.ttidle #hud #roomnav{opacity:0;pointer-events:none}.ttmin.ttidle #hud .top>*,.ttmin.ttidle #hud #roomnav>*{pointer-events:none!important}
 #menu .btns #mFs{display:block}.nofs #mFs{display:none}
 /* Golden Arches: red entrance option, centered in the lobby dock */
-#lobby #doors .door.arches{background:#D52218;border-color:#FF4A3D;color:#fff;opacity:1;align-items:center;text-align:center;box-shadow:0 0 16px rgba(225,37,27,.6)}
-#lobby #doors .door.arches .chain,#lobby #doors .door.arches .ct{width:100%;color:#fff}
-#lobby #doors .door.arches h2{width:100%;color:#fff;text-shadow:1px 0 rgba(0,0,0,.65),-1px 0 rgba(0,0,0,.65)}
-#lobby #doors .door.arches:hover,#lobby #doors .door.arches:focus,#lobby #doors .door.arches.hot{transform:translateY(-3px);box-shadow:0 0 0 1px #000,0 0 22px var(--dc);background:#E1251B;outline:none;color:#fff}
+#lobby #doors .door.arches{background:#D52218;border-color:#FFD400;color:#FFD400;opacity:1;align-items:center;text-align:center;border:2px solid #FFD400;box-shadow:0 0 16px rgba(255,212,0,.45)}
+#lobby #doors .door.arches .chain,#lobby #doors .door.arches .ct{width:100%;color:#FFD400}
+#lobby #doors .door.arches h2{width:100%;color:#FFD400;text-shadow:1px 0 rgba(0,0,0,.65),-1px 0 rgba(0,0,0,.65)}
+#lobby #doors .door.arches:hover,#lobby #doors .door.arches:focus,#lobby #doors .door.arches.hot{transform:translateY(-3px);box-shadow:0 0 0 1px #000,0 0 22px var(--dc);background:#E1251B;outline:none;color:#FFD400}
 #lobby #doors .door.arches:hover h2,#lobby #doors .door.arches:focus h2,#lobby #doors .door.arches.hot h2{animation:archesGlitch .32s steps(1) 1;text-shadow:2px 0 #5c0000,-2px 0 #000}
 @keyframes archesGlitch{0%{transform:translateX(0)}25%{transform:translateX(-2px)}50%{transform:translateX(2px)}75%{transform:translateX(-1px)}100%{transform:translateX(0)}}
 @media(prefers-reduced-motion:reduce){#lobby #doors .door.arches:hover h2,#lobby #doors .door.arches:focus h2,#lobby #doors .door.arches.hot h2{animation:none}}
@@ -270,7 +270,7 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
   #lobby #doors .door.wing.arches{grid-column:1/-1;flex-direction:row;justify-content:center;gap:10px;min-height:34px;padding:4px 8px;opacity:1}
   #lobby #doors .door.arches .chain{display:none}
   #lobby #doors .door.arches h2{width:auto;font-size:17px}
-  #lobby #doors .door.wing.arches .ct{display:block;width:auto;color:#fff}
+  #lobby #doors .door.wing.arches .ct{display:block;width:auto;color:#FFD400}
 }
 @media(max-width:480px){
   #lobby #doors .arches-full{display:none}
