@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>The Toaster Art Gallery 3D · One Building</title>
+<link rel="preload" href="gallery-data.json" as="fetch" crossorigin><link rel="modulepreload" href="../preview/lib/three-0.170.0.module.min.js"><link rel="modulepreload" href="./exterior-fx.js?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Cinzel:wght@600&family=Space+Mono:wght@400;700&family=Noto+Sans+Canadian+Aboriginal:wght@700&display=swap" rel="stylesheet">
 <style>
@@ -153,8 +154,21 @@ body.touch #card .swh{display:block}
 #card .own{display:inline-block;background:var(--y);color:#000;font-weight:700;font-size:11px;padding:3px 8px;letter-spacing:.15em}
 #card .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
 #card .mk{background:var(--ac);color:#000;border-color:var(--ac);font-weight:700}
-#load{position:fixed;inset:0;z-index:40;background:#000;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-size:12px;letter-spacing:.2em;text-transform:uppercase}
-#load .bar{width:240px;height:6px;border:1px solid var(--y)}#load .bar i{display:block;height:100%;width:0;background:var(--y);transition:width .2s}
+#load{position:fixed;inset:0;z-index:40;background:#000;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;transition:opacity .28s ease}
+#load .bar{width:min(320px,72vw);height:8px;border:1px solid var(--y);position:relative;overflow:hidden}#load .bar i{display:block;height:100%;width:0;background:var(--y);transition:width .25s ease;box-shadow:0 0 12px rgba(255,212,0,.7)}
+#load .lgt{position:relative;font-family:Anton,Impact,sans-serif;font-size:clamp(30px,6.4vw,64px);line-height:.95;letter-spacing:.04em;color:var(--y);text-align:center;padding:0 14px;text-shadow:3px 0 #ff2bd6,-3px 0 #19f2f2}
+#load .lgt::before,#load .lgt::after{content:attr(data-text);position:absolute;left:14px;right:14px;top:0;overflow:hidden;pointer-events:none}
+#load .lgt::before{color:#ff2bd6;opacity:.85;animation:lgA 2.1s infinite steps(2,end);clip-path:inset(0 0 62% 0)}
+#load .lgt::after{color:#19f2f2;animation:lgB 1.7s infinite steps(2,end);clip-path:inset(58% 0 0 0)}
+@keyframes lgA{0%,100%{transform:translate(0,0)}20%{transform:translate(-3px,-1px)}40%{transform:translate(2px,1px)}60%{transform:translate(-1px,0)}80%{transform:translate(3px,-1px)}}
+@keyframes lgB{0%,100%{transform:translate(0,0)}25%{transform:translate(3px,1px)}50%{transform:translate(-2px,0)}75%{transform:translate(1px,-1px)}}
+#load .lsub{font-size:10px;letter-spacing:.34em;color:#bdb07a;margin-top:-4px}
+#load .lrow{display:flex;justify-content:space-between;width:min(320px,72vw);font-size:10px;letter-spacing:.16em;color:#bdb07a;margin-top:-4px}
+#load .lrow #ltxt{letter-spacing:.16em;text-align:left}
+#load #lpct{color:var(--y);font-weight:700}
+#load.lout{opacity:0;pointer-events:none}
+#load .scanl{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,212,0,.05) 0 1px,transparent 1px 4px)}
+@media(prefers-reduced-motion:reduce){#load .lgt::before,#load .lgt::after{animation:none}}
 
 /* ---- extras: zoom view, tour, visitors, sound, time of day ---- */
 #hud .chip{font-size:10px;letter-spacing:.18em;color:var(--y);border:1px solid #ffd40055;padding:5px 7px;background:#000a;white-space:nowrap}
@@ -304,7 +318,7 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
   </div>
 </div>
 
-<div id="load"><div id="ltxt">Loading the art gallery…</div><div class="bar"><i id="lbar"></i></div></div>
+<div id="load" role="status" aria-live="polite"><div class="scanl"></div><div class="lgt" data-text="THE TOASTER ART GALLERY">THE TOASTER ART GALLERY</div><div class="lsub">3D ART MUSEUM · LOADING</div><div class="bar"><i id="lbar"></i></div><div class="lrow"><span id="ltxt">Booting toaster_os…</span><span id="lpct">0%</span></div></div>
 
 <script type="module">
 import * as THREE from '../preview/lib/three-0.170.0.module.min.js';
@@ -354,11 +368,16 @@ if(isTouch)document.body.classList.add('touch');
 const SHOT=qs.has('shot');
 
 let DATA;
-let SOLART={};try{SOLART=(await (await fetch('../preview/sol-artists.json',{cache:'no-cache'})).json()).a||{}}catch(e){}
-try{DATA=await (await fetch('gallery-data.json',{cache:'no-cache'})).json();}catch(e){$('ltxt').textContent='Could not load the art gallery. Refresh to try again.';throw e}
+const LP={p:0,done:false};function loadProgress(p,txt){if(LP.done)return;LP.p=Math.max(LP.p,Math.min(100,p));const b=$('lbar');if(b)b.style.width=LP.p.toFixed(0)+'%';const pc=$('lpct');if(pc)pc.textContent=LP.p.toFixed(0)+'%';if(txt&&$('ltxt'))$('ltxt').textContent=txt}
+const lYield=()=>new Promise(r=>setTimeout(r,0));
+const _solP=fetch('../preview/sol-artists.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>j.a||{}).catch(()=>({}));
+const _dataP=fetch('gallery-data.json',{cache:'no-cache'});
+loadProgress(4,'Fetching the collection…');
+let SOLART={};SOLART=await _solP;
+try{DATA=await (await _dataP).json();}catch(e){$('ltxt').textContent='Could not load the art gallery. Refresh to try again.';throw e}
 {const AB=(DATA._meta&&DATA._meta.assetBase)||'',fix=u=>(!u||/^(https?:|\/|\.\.\/|b\/|data:)/.test(u))?u:AB+u;for(const k of ['eth','tez','sol'])for(const it of DATA[k].items){it[5]=fix(it[5]);it[6]=fix(it[6]);it[11]=fix(it[11])}}
 DATA.hub={items:[],colls:[],creds:[]};DATA._meta.counts.hub={own:0,collected:0};uniSplitXR();
-$('lbar').style.width='60%';
+loadProgress(18,'Reading the collection…');
 
 // ---------- lobby ----------
 const doorImg={eth:null,tez:null,sol:null};
@@ -4738,7 +4757,7 @@ function buildOutside(){
   let ls=11;const lr=()=>{ls=(ls*16807)%2147483647;return (ls-1)/2147483646};
   // ---- art pieces from the real collections (lazy, tiny): used on banners + window glimpses ----
   const ART=[];
-  const addArt=(k,it)=>{if(!it||!it[6])return;const a={k,img:new Image(),ok:false};a.img.onload=()=>{a.ok=true;artLoaded()};a.img.src=it[6];ART.push(a)};
+  const addArt=(k,it)=>{if(!it||!(it[5]||it[6]))return;const a={k,img:new Image(),ok:false};a.img.onload=()=>{a.ok=true;artLoaded()};a.img.src=it[5]||it[6];ART.push(a)};
   const spread=(k,n,off)=>{const it=DATA[k].items;for(let i=0;i<n;i++)addArt(k,it[Math.min(it.length-1,Math.floor((i+off)*it.length/n))])};
   {const own=DATA.eth.items.filter(r=>r[9]);own.slice(0,3).forEach(r=>addArt('eth',r));spread('eth',3,.25);spread('tez',4,.2);spread('sol',4,.4);addArt('sol',DATA.sol.items.find(r=>r[9]))}
   const redraws=[];let rdT=0;const artLoaded=()=>{clearTimeout(rdT);rdT=setTimeout(()=>redraws.forEach(f=>f()),120)};
@@ -5985,6 +6004,7 @@ function mcdPortal(scn,cam){if(!MCD.on||!MCD.built||!world||world.key!=='hub'||U
 let last=performance.now(),fr=0,lastRoom=-1;
 function roomAt(x,z){let best=-1,bd=1e9;const rs=world.rooms;for(let i=0;i<rs.length;i++){const r=rs[i].rect;const dx=Math.max(Math.abs(x-r.x)-r.w/2,0),dz=Math.max(Math.abs(z-r.z)-r.d/2,0);const d=dx*dx+dz*dz;if(d<bd){bd=d;best=i;if(d===0)break}}return bd<100?best:-1}
 function tick(now){
+  if(LP.hold){requestAnimationFrame(tick);last=now;return} // perf: no 3D frames while the loading screen builds the gallery
   if(UNI.leaving)return;
   requestAnimationFrame(tick);
   if(ARC.play){last=now;return}
@@ -6019,13 +6039,69 @@ function tick(now){
   if(UNI.over){UNI.over(dt);UNI.calls=renderer.info.render.calls;UNI.tris=renderer.info.render.triangles;}else gfxRender(scene,camera,dt);
 }
 requestAnimationFrame(tick);
-$('lbar').style.width='100%';
+loadProgress(22,'Starting the renderer…');
 await Promise.all([document.fonts.load('700 110px "Noto Sans Canadian Aboriginal"','T\u157CE GO\u14AA\u15EAE\u144E \u15E9\u1587\u1455\u157CE\u1515').catch(()=>{}),document.fonts.load('64px Anton'),document.fonts.load('700 26px "Space Mono"'),document.fonts.load('600 40px Cinzel')]).catch(()=>{});await document.fonts.ready.catch(()=>{});
 buildOutside();
 let EXT=null;try{EXT=initExterior({THREE,scene:outScene,OUT,renderer,camera,qs,isTouch,QHI,SND,nyHour,SHOT,MAXANI})}catch(e){console.warn('exterior-fx',e)}
 const extHint=()=>$('lhint').textContent=touchMode?'Tap the main entrance to walk in · swipe to look along the street':'Click the main entrance to walk in · move the mouse to look around · or press Enter';extHint();window.__extHint=extHint;
 function setDbh(){document.documentElement.style.setProperty('--dbh',($('doors').offsetHeight||90)+'px')}setDbh();addEventListener('resize',setDbh);
-setTimeout(()=>$('load').classList.add('hide'),150);setTbh();try{new ResizeObserver(setTbh).observe(document.querySelector('#hud .top'))}catch(e){}
+loadProgress(34,'Building the street…');
+// ---- perf (2026-12-30): build the whole building behind the loading screen, one wing per step so the progress bar can paint,
+// then warm up the interior shaders, so walking in and looking through the atrium doorways no longer stalls on wing builds.
+const lFrame=()=>new Promise(r=>requestAnimationFrame(()=>r()));
+LP.hold=true;
+const PRE_ALL=qs.has('enter')||qs.has('m')||qs.get('from')==='prize'; // straight-inside links: build everything behind the loading screen
+function bgBuildWings(){
+  if(world||UNI.leaving)return; // already inside: enterGallery's own uniIdle finishes the wings
+  if(OUT.trans){setTimeout(bgBuildWings,250);return} // visitor is walking in: don't start another wing build mid-transition
+  const next=['hub','eth','tez','sol','xr'].find(q=>!UNI.W[q]);if(!next)return;
+  try{uniBuildWing(next)}catch(e){console.warn('wing',e)}
+  setTimeout(bgBuildWings,120)}
+async function prebuildAll(){
+  const tm=renderer.toneMapping,ex=renderer.toneMappingExposure;
+  try{
+    if(PRE_ALL&&!UNI.act){for(const q of UNI_KEYS)uniLayout(q)} // street view: layouts are computed on entry, as before
+    const order=['hub','eth','tez','sol','xr'],names={hub:'the lobby atrium',eth:'the Glitch Chamber',tez:"the Collector's Archive",sol:'the Skull Vault',xr:'the Crossroads'};
+    for(let i=0;i<order.length;i++){const q=order[i];
+      if(!PRE_ALL)continue; // street view: nothing is built before the street appears; the atrium + wings follow right after
+      loadProgress(36+i*10,'Building '+names[q]+'…');await lFrame();await lYield();
+      if(!UNI.W[q])uniBuildWing(q);
+      loadProgress(PRE_ALL?46+i*10:70)}
+    loadProgress(88,'Warming up the lights…');await lFrame();await lYield();
+    // compile + draw the interior once (hidden behind the loading screen) so its shader programs are linked before the visitor walks in
+    // draw the atrium once, exactly as uniActivate('hub') + the interior tick would, so every interior shader program
+    // (materials, floor reflection, portal views, bloom chain) is linked now instead of on the first frames after walking in
+    if(PRE_ALL&&UNI.W.hub&&!UNI.act&&!world){
+      try{
+        uniActivate('hub');
+        const W=world;P.x=W.spawn.x;P.z=W.spawn.z;P.yaw=W.spawn.yaw;P.pitch=0;
+        camera.position.set(P.x,EYE,P.z);camera.rotation.set(P.pitch,P.yaw,0);
+        setFov(interiorFov());if(camera.far>150){camera.far=80;camera.updateProjectionMatrix()}
+        try{uniCull()}catch(e){}
+        for(let i=0;i<2;i++){gfxRender(SCENE0,camera,0.016);await lFrame();await lYield()}
+      }catch(e){console.warn('warmup',e)}
+      // back to the street view state (nothing disposed: the built wings stay cached for enterGallery)
+      world=null;UNI.act=null;
+      for(const q of UNI_KEYS){const V=UNI.W[q];if(!V)continue;V.grp.visible=false;V.hemi.visible=false;V.dl.visible=false;for(const sp of V.spots||[])sp.visible=false}
+      SCENE0.fog=null;SCENE0.background=null;UNI.fogA=null;
+      renderer.toneMapping=tm;renderer.toneMappingExposure=ex;
+      $('hud').classList.add('hide');$('lobby').classList.remove('hide');$('enter').classList.add('hide');
+      try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+    }
+  }catch(e){console.warn('prebuild',e)}
+  renderer.toneMapping=tm;renderer.toneMappingExposure=ex;
+}
+await prebuildAll();
+LP.hold=false;
+loadProgress(94,'Lighting the entrance…');
+await lFrame();await lFrame(); // first exterior frames (their shader programs link here, still behind the loading screen)
+const m0=qs.get('m');if(m0&&GAL[m0])enterGallery(m0);else if(qs.get('from')==='prize')enterGallery('hub');else if(qs.has('enter'))enterGallery('hub');
+await lFrame();await lFrame();
+loadProgress(100,'Welcome');
+LP.done=true;{const b=$('lbar');if(b)b.style.width='100%';const pc=$('lpct');if(pc)pc.textContent='100%'}
+$('load').classList.add('lout');setTimeout(()=>$('load').classList.add('hide'),300);
+if(!PRE_ALL)setTimeout(bgBuildWings,900); // street view: once the street is showing, hang the atrium + four wings in the background, one at a time, before the visitor walks in
+setTbh();try{new ResizeObserver(setTbh).observe(document.querySelector('#hud .top'))}catch(e){}
 {const TTMIN=(window.parent&&window.parent!==window)||qs.has('immersive');
 let act=performance.now(),travel=0,dx0=0,dy0=0,t0=0,told=false;const root=document.documentElement;
 if(TTMIN)root.classList.add('ttmin');
@@ -6041,7 +6117,7 @@ setInterval(()=>{const idle=world&&!overlayOpen()&&cardK<0&&$('enter').classList
   else if(!idle&&root.classList.contains('ttidle'))root.classList.remove('ttidle')},400);
 }
 window.__ttImm={wake,idle:()=>root.classList.contains('ttidle'),post:ttPost};}
-const m0=qs.get('m');if(m0&&GAL[m0])enterGallery(m0);else if(qs.get('from')==='prize')enterGallery('hub');else if(qs.has('enter'))enterGallery('hub');
+// (auto-enter moved above: it now runs behind the loading screen, before it fades)
 window.__tt={MCD,mcdJump,isMcDonaldsPiece,mcdCollect,NEON,ARC,arcCross,arcJump,arcPlay,arcClose,arcBuild,FEAT,PEEK,PADS,mktLinks,THREE,PHOTO,FAU,photoSet,photoApply,TST,SKY,skyMode,vaultGo,tstCount,GUIDE,RT,rtMsg,RTX,GFX,GFX_TIER,gfxSet,gfxPulse,gfxRender,PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
 </script>
 <script src="tag-wall.js?v=3" defer></script><!-- live Tag Wall in the lobby (tt-tagwall API) -->
