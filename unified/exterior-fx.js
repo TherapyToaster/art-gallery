@@ -412,23 +412,27 @@ window.__ttWx={get v(){return W.v+(W.name.length*1000)},get dark(){return W.cur.
     g.fillStyle='rgba(220,230,255,.35)';for(let i=0;i<60*c.rain;i++){g.beginPath();g.arc(r()*w,r()*h,1+r()*1.6,0,7);g.fill()}}
   if(c.snow>.1){g.fillStyle=`rgba(255,255,255,${.5+.4*c.snow})`;for(let i=0;i<110*c.snow;i++){g.beginPath();g.arc(r()*w,r()*h,.8+r()*1.6,0,7);g.fill()}}}};
 // ------------------------------------------------------------ AG-26: Tesla Cybertruck drive-by on the street in front of the plaza (Coty, Dec 22)
-// Low-poly faceted stainless wedge (~5.7 m long, hero-scaled 1.2x), near lane (gallery side of the yellow centre dashes), alternating directions.
+// AG-41: Cybertruck silhouette corrected (long flat windshield from the nose up to a peak behind the cabin, sail/tonneau sloping down to the tail),
+// wheels read inside the trapezoid arches (charcoal tires + tread blocks, so rotation is visible), wheels roll the right way on both passes and keep
+// rolling through slow frames, gentle ease in/out while off-screen, small suspension bob that never dips below the road.
+// Low-poly faceted stainless wedge (~5.7 m long, hero-scaled 1.3x), near lane (gallery side of the yellow centre dashes), alternating directions.
 const truck=(()=>{const S=1.3,LANE_Z=26.7,ROAD_Y=.012,SPEED=11,X0=64,PASS=2*X0/SPEED,GAP=5.5,FIRST_AT=0.6;
 const grp=new THREE.Group();grp.name='cybertruck';grp.scale.setScalar(S);scene.add(grp);
 const steel=new THREE.MeshStandardMaterial({color:0xc3cbd3,metalness:.86,roughness:.28,flatShading:true,envMapIntensity:1.35,emissive:0x9aa4ae,emissiveIntensity:.42});
 const steelDk=new THREE.MeshStandardMaterial({color:0x8d969f,metalness:.85,roughness:.34,flatShading:true,emissive:0x6d767f,emissiveIntensity:.4});
 const clad=new THREE.MeshStandardMaterial({color:0x141518,metalness:.25,roughness:.78,flatShading:true});
 const glass=new THREE.MeshStandardMaterial({color:0x070a0f,metalness:.6,roughness:.08,envMapIntensity:1.6});
-const tireM=new THREE.MeshStandardMaterial({color:0x0b0b0d,roughness:.92,metalness:.0,emissive:0x1c1d20,emissiveIntensity:.6});
-const rimM=new THREE.MeshStandardMaterial({color:0x2a2d31,metalness:.8,roughness:.38,flatShading:true,emissive:0x3a3f45,emissiveIntensity:.5});
+const tireM=new THREE.MeshStandardMaterial({color:0x3e4248,roughness:.88,metalness:.0,emissive:0x2e3237,emissiveIntensity:.6});
+const treadM=new THREE.MeshStandardMaterial({color:0x6a7078,roughness:.9,metalness:.0,emissive:0x4c5158,emissiveIntensity:.55});
+const rimM=new THREE.MeshStandardMaterial({color:0x23262a,metalness:.8,roughness:.38,flatShading:true,emissive:0x30343a,emissiveIntensity:.5});
 const hubM=new THREE.MeshStandardMaterial({color:0xa9b1b9,metalness:.9,roughness:.3,flatShading:true,emissive:0x8a939b,emissiveIntensity:.45});
 const white=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,fog:false});
 const red=new THREE.MeshBasicMaterial({color:0xff2a2a,toneMapped:false,fog:false});
-const yel=new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false,fog:false});
 const plateM=new THREE.MeshBasicMaterial({color:0xFFD400,fog:false});
 const addG=(w,h,c,op)=>{const m=new THREE.SpriteMaterial({map:glowT,color:c,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});return m};
-// body: side profile extruded across the width, front = +x
-const W=.5*2.03, prof=[[-2.84,.40],[-2.84,1.10],[.62,1.79],[2.30,.98],[2.84,.80],[2.84,.42]];
+// body: side profile extruded across the width, front = +x.
+// Cybertruck: short blunt nose, one long flat windshield rising back to the peak (behind the cabin centre), then the sail panels / tonneau slope down to the tail.
+const W=.5*2.03, prof=[[-2.84,.40],[-2.84,1.14],[-.55,1.80],[2.50,.98],[2.84,.86],[2.84,.42]];
 const shp=new THREE.Shape();prof.forEach((p,i)=>i?shp.lineTo(p[0],p[1]):shp.moveTo(p[0],p[1]));shp.closePath();
 const bodyG=new THREE.ExtrudeGeometry(shp,{depth:2*W,bevelEnabled:false,steps:1});bodyG.translate(0,0,-W);
 const body=new THREE.Mesh(bodyG,steel);body.castShadow=HI;grp.add(body);
@@ -436,32 +440,35 @@ const box=(w,h,d,m,x,y,z,ry=0)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,
 // dark lower cladding: rocker band along the bottom + front & rear bumpers
 box(5.66,.24,2.06,clad,-.0,.45,0);
 box(.16,.40,2.06,clad,2.80,.56,0);box(.16,.36,2.06,clad,-2.80,.55,0);
-// trapezoidal wheel-arch frames (dark) on both flanks, wheels set inside
-const AX=[1.80,-1.80],WR=.43,WW=.36,WZ=W-.02;
+// trapezoidal wheel-arch frames (dark) on both flanks, wheels set inside; front axle ahead of centre, rear axle a bit further back (Cybertruck overhangs)
+const AX=[1.86,-1.74],WR=.43,WW=.36,WZ=W-.02;
 const archS=new THREE.Shape();archS.moveTo(-.72,.40);archS.lineTo(-.50,.86);archS.lineTo(.50,.86);archS.lineTo(.72,.40);archS.closePath();
 const archH=new THREE.Path();archH.moveTo(-.60,.40);archH.lineTo(-.42,.76);archH.lineTo(.42,.76);archH.lineTo(.60,.40);archH.closePath();archS.holes.push(archH);
 const archG=new THREE.ExtrudeGeometry(archS,{depth:.035,bevelEnabled:false});
 for(const ax of AX)for(const s of [-1,1]){const a=new THREE.Mesh(archG,clad);a.position.set(ax,0,s>0?W-.005:-W-.03);grp.add(a)}
-// dark belt-line trim under the glass + sail-panel crease hint
-for(const s of [-1,1])box(3.5,.035,.012,clad,-.55,1.20,s*(W+.006));
-// glass: side windows follow the triangular roofline; windshield on the front slope
-const sideS=new THREE.Shape();sideS.moveTo(-1.62,1.27);sideS.lineTo(.60,1.70);sideS.lineTo(1.86,1.10);sideS.lineTo(-1.62,1.22);sideS.closePath();
+// roof line helper: height of the top edge at x
+const PK=-.55,roofY=x=>x<PK?1.14+(1.80-1.14)*(x+2.84)/(PK+2.84):1.80-(1.80-.98)*(x-PK)/(2.50-PK);
+// dark belt-line trim under the glass
+for(const s of [-1,1])box(4.3,.035,.012,clad,-.25,1.20,s*(W+.006));
+// glass: side windows are the long triangle under the windshield slope + sail slope; door shut line splits them
+const sideS=new THREE.Shape();sideS.moveTo(-2.05,1.25);sideS.lineTo(-2.05,roofY(-2.05)-.07);sideS.lineTo(PK,roofY(PK)-.07);sideS.lineTo(2.02,roofY(2.02)-.07);sideS.lineTo(2.02,1.25);sideS.closePath();
 const sideG=new THREE.ShapeGeometry(sideS);
 for(const s of [-1,1]){const g=new THREE.Mesh(sideG,glass);g.position.set(0,0,s*(W+.004));if(s<0)g.rotation.y=Math.PI;grp.add(g);
-  // B-pillar split
-  const bp=new THREE.Mesh(new THREE.BoxGeometry(.07,.5,.012),steelDk);bp.position.set(-.25,1.44,s*(W+.01));bp.rotation.z=-.12;grp.add(bp)}
-{const y0=1.72,x0=.70,y1=1.06,x1=2.16,L=Math.hypot(x1-x0,y1-y0),ang=Math.atan2(y1-y0,x1-x0);
-  const ws=new THREE.Mesh(new THREE.PlaneGeometry(2*W-.10,L-.06),glass);ws.rotation.y=Math.PI/2;ws.rotateX(-(Math.PI/2+ang));
-  ws.position.set((x0+x1)/2+.012,(y0+y1)/2+.012,0);grp.add(ws);
-  // rear cabin glass on the tonneau slope behind the peak
-  const rg=new THREE.Mesh(new THREE.PlaneGeometry(2*W-.3,.62),glass);rg.rotation.y=Math.PI/2;rg.rotateX(-(Math.PI/2+Math.atan2(1.79-1.10,-2.84-.62)+0)*-1+0);
-  rg.rotation.set(0,0,0);rg.rotation.y=Math.PI/2;const sl=Math.atan2(1.79-1.10,.62+2.84);rg.rotateX(Math.PI/2-sl);rg.position.set(-.25,1.79-(.87)*(.25+.62)/3.46+.012,0);grp.add(rg)}
-// signature full-width light bars: crisp white front LED bar, glowing red rear bar
-box(.035,.075,1.94,white,2.852,.87,0);box(.035,.07,1.94,red,-2.852,.985,0);
+  const bp=new THREE.Mesh(new THREE.BoxGeometry(.06,.46,.012),steelDk);bp.position.set(-.35,1.46,s*(W+.01));grp.add(bp)}
+// flat panel laid on a roof slope from (xa,ya) to (xb,yb), pushed out by e along the slope normal
+const slopePanel=(xa,ya,xb,yb,wid,m,e)=>{const L=Math.hypot(xb-xa,yb-ya),ang=Math.atan2(yb-ya,xb-xa);
+  const o=new THREE.Mesh(new THREE.BoxGeometry(L,.016,wid),m);o.rotation.z=ang; // thin slab lying along the slope, spanning the width
+  o.position.set((xa+xb)/2-Math.sin(ang)*e,(ya+yb)/2+Math.cos(ang)*e,0);grp.add(o);return o};
+// windshield: one flat dark plane covering most of the long front slope
+slopePanel(-.30,roofY(-.30),2.36,roofY(2.36),2*W-.10,glass,.012);
+// rear cabin glass at the top of the sail slope, just behind the peak
+slopePanel(-1.35,roofY(-1.35),-.72,roofY(-.72),2*W-.30,glass,.012);
+// signature full-width light bars: crisp white front LED bar at the top of the nose, glowing red rear bar across the tail
+box(.035,.075,1.94,white,2.852,.80,0);box(.035,.07,1.94,red,-2.852,1.02,0);
 // light bars wrap onto the front/rear corners of both flanks so they read from the side-on gallery camera
-for(const s of [-1,1]){box(.62,.06,.014,white,2.52,.875,s*(W+.008));box(.46,.055,.014,red,-2.60,.985,s*(W+.008))}
-const fGlow=new THREE.Sprite(addG(0xdfefff,.55));fGlow.position.set(2.95,.86,0);fGlow.scale.set(2.6,.7,1);grp.add(fGlow);
-const rGlow=new THREE.Sprite(addG(0xff2020,.6));rGlow.position.set(-2.95,.98,0);rGlow.scale.set(2.6,.6,1);grp.add(rGlow);
+for(const s of [-1,1]){box(.50,.06,.014,white,2.58,.80,s*(W+.008));box(.46,.055,.014,red,-2.60,1.02,s*(W+.008))}
+const fGlow=new THREE.Sprite(addG(0xdfefff,.55));fGlow.position.set(2.95,.80,0);fGlow.scale.set(2.6,.7,1);grp.add(fGlow);
+const rGlow=new THREE.Sprite(addG(0xff2020,.6));rGlow.position.set(-2.95,1.02,0);rGlow.scale.set(2.6,.6,1);grp.add(rGlow);
 // headlight pool on the road ahead (additive, flat) + faint red spill behind
 const poolT=glowT;
 const pool=(c,op,x,w,d)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({map:poolT,color:c,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,fog:false}));m.rotation.x=-Math.PI/2;m.position.set(x,.03,0);grp.add(m);return m};
@@ -469,15 +476,16 @@ pool(0xdfe8ff,.34,6.2,7.5,3.2);pool(0xff2020,.22,-4.2,3.2,2.6);
 // tasteful Therapy Toaster touch: faint yellow underglow + small yellow plates
 const under=new THREE.Mesh(new THREE.PlaneGeometry(6.2,3.0),new THREE.MeshBasicMaterial({map:poolT,color:0xFFD400,transparent:true,opacity:.20,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,fog:false}));under.rotation.x=-Math.PI/2;under.position.set(0,.022,0);grp.add(under);
 box(.02,.16,.40,plateM,2.895,.60,0);box(.02,.16,.40,plateM,-2.895,.66,0);
-// wheels: chunky off-road tires + angular aero hubcaps, spin with distance
+// wheels: chunky off-road tires with tread blocks (so the rolling is visible) + angular aero hubcaps, spin with signed distance
 const wheels=[],spin=[];
-const tireG=new THREE.CylinderGeometry(WR,WR,WW,18);tireG.rotateX(Math.PI/2);
+const tireG=new THREE.CylinderGeometry(WR*.96,WR*.96,WW,20);tireG.rotateX(Math.PI/2);
 const rimG=new THREE.CylinderGeometry(WR*.66,WR*.66,WW+.02,7);rimG.rotateX(Math.PI/2);
 const capG=new THREE.CylinderGeometry(WR*.30,WR*.30,WW+.05,7);capG.rotateX(Math.PI/2);
-const treadG=new THREE.BoxGeometry(.07,WR*2.02,WW+.015);
+const lugG=new THREE.BoxGeometry(.11,.035,WW+.012);
 for(const ax of AX)for(const s of [-1,1]){const piv=new THREE.Group();piv.position.set(ax,WR,s*WZ);grp.add(piv);
   const sp=new THREE.Group();piv.add(sp);spin.push(sp);
   sp.add(new THREE.Mesh(tireG,tireM));sp.add(new THREE.Mesh(rimG,rimM));sp.add(new THREE.Mesh(capG,hubM));
+  for(let k=0;k<10;k++){const a=k*Math.PI*2/10;const t=new THREE.Mesh(lugG,treadM);t.position.set(Math.cos(a)*WR*.80,Math.sin(a)*WR*.80,0);t.rotation.z=a+Math.PI/2;sp.add(t)} // shallow tread marks on the sidewall, inside the tire edge, so rolling is visible
   for(let k=0;k<6;k++){const t=new THREE.Mesh(new THREE.BoxGeometry(WR*.62,.035,.012),rimM);const a=k*Math.PI/3;t.position.set(Math.cos(a)*WR*.36,Math.sin(a)*WR*.36,s*(WW/2+.012));t.rotation.z=a;sp.add(t)} // subtle angular aero-cap grooves on the outer face
   wheels.push(piv)}
 // ground contact shadow blob
@@ -485,11 +493,19 @@ const shM=new THREE.Mesh(new THREE.PlaneGeometry(6.4,2.9),new THREE.MeshBasicMat
 grp.position.set(-X0,ROAD_Y,LANE_Z);
 let T0=null,T=0; // first pass: truck reaches the left screen edge ~FIRST_AT seconds after load (then crosses the front)
 const CYC=PASS+GAP;let dir=1,dist=0,lastX=-X0;
-window.__truck=()=>({x:+grp.position.x.toFixed(2),z:grp.position.z,dir,visible:grp.visible,T:+T.toFixed(2),spin:+spin[0].rotation.z.toFixed(2)});
+// distance along the pass at time tc: ease in from rest over the first TE s and ease out over the last TE s (both happen off-screen), cruise at SPEED between
+const TE=1.0,D=2*X0,VE=D/(PASS-TE);
+function travel(tc){if(tc<=0)return 0;if(tc>=PASS)return D;
+  if(tc<TE){const u=tc/TE;return .5*VE*TE*u*u}
+  if(tc<=PASS-TE)return .5*VE*TE+VE*(tc-TE);
+  const u=(PASS-tc)/TE;return D-.5*VE*TE*u*u}
+window.__truck=()=>({x:+grp.position.x.toFixed(2),y:+grp.position.y.toFixed(3),z:grp.position.z,dir,visible:grp.visible,T:+T.toFixed(2),spin:+spin[0].rotation.z.toFixed(2)});
 return {update(dt){const now=performance.now()/1000;if(T0===null)T0=now+(X0-34)/SPEED+FIRST_AT;T=now-T0;const cyc=Math.floor(T/CYC),tc=T-cyc*CYC;dir=(((cyc%2)+2)%2===0)?1:-1;
-  if(tc>PASS){grp.visible=false;return}
-  grp.visible=true;const x=-X0+SPEED*tc;grp.position.set(dir>0?x:-x,ROAD_Y,LANE_Z);grp.rotation.y=dir>0?0:Math.PI;
-  const dx=Math.abs(grp.position.x-lastX);lastX=grp.position.x;if(dx<5){for(const s of spin)s.rotation.z-=dx/(WR*S)*1}
+  if(tc>PASS){grp.visible=false;lastX=dir>0?X0:-X0;return}
+  grp.visible=true;const x=-X0+travel(tc);grp.position.x=dir>0?x:-x;grp.position.z=LANE_Z;
+  grp.position.y=ROAD_Y+(RM?0:.011*(1+Math.sin(now*8.2))+.004*(1+Math.sin(now*13.1)));
+  grp.rotation.y=dir>0?0:Math.PI;
+  const dx=grp.position.x-lastX;lastX=grp.position.x;if(Math.abs(dx)<30){const da=dx/(WR*S);for(const s of spin)s.rotation.z-=da}
 }}})();
 updateEnv();uiSync();
 window.__extfx={dbg:{sun,moonL,hemi,lamps,scene,renderer},strike:()=>{FL.next=0},stats:()=>Object.assign({},stats,{hour:+hourNow().toFixed(2),weather:W.name,cur:Object.fromEntries(Object.entries(W.cur).map(([k,v])=>[k,+v.toFixed(2)])),wet:+W.wet.toFixed(2),snowAcc:+W.snowAcc.toFixed(2),calls:renderer.info.render.calls,tris:renderer.info.render.triangles}),setHour,setWx,W,clock};
