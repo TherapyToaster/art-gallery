@@ -5754,7 +5754,11 @@ const MCD_LIST=[
  // 2026-12-27 evening pull: "McHorror" (#141, Dadaist, Glitch, Ethereum, animated GIF) shows a skeleton Ronald McDonald in a red McDonald's uniform and cap eating fries, with yellow M logos on the cap and uniform - added on /unified/ only.
  ['eth','mchorror','glitch'],
  // 2026-12-27 evening: "< f c u ked  >" (#38, m0dest, c๏ɭɭค๒๏яค†๏яร, Ethereum, animated) added to The Golden Arches at Coty's request - added on /unified/ only.
- ['eth','< f c u ked  >','c๏ɭɭค๒๏яค†๏яร']];
+ ['eth','< f c u ked  >','c๏ɭɭค๒๏яค†๏яร'],
+ // 2026-12-30: Mr. Toasty's GOLDEN ARCHES (#39, Not Art #3, Ethereum, animated GIF) added to The Golden Arches at Coty's request.
+ ['eth',"〽️®️Ƭᴏᴀ𝙎ᴛʏ🎭's GOᒪᗪEᑎ ᗩᖇᑕᕼEᔕ","〽️®️Ƭᴏᴀ𝙎ᴛʏ🎭's ░N░o░t░ ░A░r░t░"],
+ // 2026-12-30: "Patty Dreams" (#40, Cakes6G.art, Tezos, still) added to The Golden Arches at Coty's request.
+ ['tez','Patty Dreams','open objkt']];
 const MCD_IDX=new Map(MCD_LIST.map((e,i)=>[e[0]+'|'+mcdNorm(e[1])+'|'+mcdNorm(e[2]),i]));
 // pieces by cross-chain (_x) artists are moved into DATA.xr at load (uniSplitXR), so map them back to their chain by the hi/ file prefix
 function mcdChainOf(key,it){if(key!=='xr')return key;const m=/^(?:.*\/)?(eth|bas|xtz|sol)-/.exec(String(it[6]||''))||/^(eth|bas|xtz|sol)-/.exec(String(it[5]||''));if(!m)return key;return m[1]==='xtz'?'tez':m[1]==='bas'?'eth':m[1]}
