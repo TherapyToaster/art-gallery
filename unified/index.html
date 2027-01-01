@@ -6194,6 +6194,11 @@ function troomStainedGlassTex(W0,H0){
 function buildTroomDoor(W){if(!TRM.on||TRM.doorBuilt||!W||W.key!=='hub')return;TRM.doorBuilt=true;
   const S=TRM.S,scene=W.grp,BG=new THREE.BoxGeometry(1,1,1),add=m=>{scene.add(m);return m};
   const px=S.x+S.nx*(T/2+.02),pz=S.z;
+  // split the west-wall collision so the doorway is open and walkable
+  const B=W.boxes;for(const b of B.slice()){if(b.a||Math.abs(b.cx-S.x)>.4||b.hz<2||S.z<b.cz-b.hz||S.z>b.cz+b.hz)continue;
+    const z0=b.cz-b.hz,z1=b.cz+b.hz,g0=S.z-TRM.hz,g1=S.z+TRM.hz;b.hz=(g0-z0)/2;b.cz=z0+b.hz;b.r=Math.hypot(b.hx,b.hz);
+    const b2={cx:b.cx,cz:(g1+z1)/2,hx:b.hx,hz:(z1-g1)/2,a:0};b2.r=Math.hypot(b2.hx,b2.hz);B.push(b2);if(W.boxesOwn&&W.boxesOwn!==B&&W.boxesOwn.includes(b))W.boxesOwn.push(b2)}
+  const stop={cx:S.x-S.nx*.75,cz:S.z,hx:.15,hz:TRM.hz+.2,a:0,secret:true};stop.r=Math.hypot(stop.hx,stop.hz);B.push(stop);if(W.boxesOwn&&W.boxesOwn!==B)W.boxesOwn.push(stop);
   const gold=new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false});
   const warm=new THREE.MeshBasicMaterial({color:0xc89218,toneMapped:false});
   const trim=new THREE.MeshStandardMaterial({color:0x0c0a0f,roughness:.35,metalness:.55});
