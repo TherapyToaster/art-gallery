@@ -5875,21 +5875,25 @@ function buildMcdDoor(W){if(!MCD.on||MCD.doorBuilt||!W||W.key!=='hub')return;MCD
   const bm=add(new THREE.InstancedMesh(new THREE.SphereGeometry(.042,8,6),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,fog:false}),all.length)),m4=new THREE.Matrix4(),cc=new THREE.Color();
   all.forEach((q,i)=>{m4.makeTranslation(px+S.nx*.3,q[0],pz+q[1]);bm.setMatrixAt(i,m4);cc.set(i%2?0xFFD400:0xDA291C);bm.setColorAt(i,cc)});bm.instanceMatrix.needsUpdate=true;if(bm.instanceColor)bm.instanceColor.needsUpdate=true;
   MCD.hubBulbs=bm;MCD.hubNb=all.length;
-  // Golden Arches gateway (Dec 31, Coty asked for golden arches you walk through to get into that room): a big free-standing
-  // double-arch (M) of glowing #FFD400 tubes in front of the atrium doorway. Outer legs stand outside the opening, the middle valley sits
-  // above the neon header, so the doorway and the sign stay clear. 2 draw calls (tubes + additive glow), no lights, no collision.
-  {const gx=px+S.nx*1.35,zc=pz,A=3.3,PK=7.7,VY=6.55,pts=[];
-    const bez=(p0,p1,p2,p3,k)=>{for(let i=1;i<=k;i++){const t=i/k,u=1-t;pts.push([u*u*u*p0[0]+3*u*u*t*p1[0]+3*u*t*t*p2[0]+t*t*t*p3[0],u*u*u*p0[1]+3*u*u*t*p1[1]+3*u*t*t*p2[1]+t*t*t*p3[1]])}};
-    pts.push([-A,0]);pts.push([-A,PK*.62]);
-    bez([-A,PK*.62],[-A,PK*1.02],[-A*.5,PK*1.02],[-A*.5,PK],14);
-    bez([-A*.5,PK],[-A*.5,PK*.93],[0,VY+(PK-VY)*.25],[0,VY],14);
-    bez([0,VY],[0,VY+(PK-VY)*.25],[A*.5,PK*.93],[A*.5,PK],14);
-    bez([A*.5,PK],[A*.5,PK*1.02],[A,PK*1.02],[A,PK*.62],14);
-    pts.push([A,0]);
-    const curve=new THREE.CatmullRomCurve3(pts.map(q=>new THREE.Vector3(gx,q[1],zc+q[0])),false,'centripetal');
-    const tube=add(new THREE.Mesh(new THREE.TubeGeometry(curve,220,.11,8,false),new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false})));
-    const halo=add(new THREE.Mesh(new THREE.TubeGeometry(curve,160,.26,6,false),new THREE.MeshBasicMaterial({color:0xFFD400,transparent:true,opacity:.16,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));
-    MCD.gate={x:gx,z:zc,half:A,peak:PK,valley:VY,tube,halo}}
+  // Golden Arches gateway: one thick neon-yellow #FFD400 arch hugging the atrium doorway (Coty, Dec 31: just an arch, neon yellow and thick).
+  // Legs sit on the door jambs; the rounded top sits just above the opening, below the existing signage. 2 draw calls, no lights, no collision.
+  {const gx=px+S.nx*.30,zc=pz,A=S.w/2+.17,R=.16,TOP=S.h+.17,SPRING=S.h-.85,pts=[];
+    class ArchCurve extends THREE.Curve{constructor(){super();this.segs=[]}
+      getPoint(t,o){o=o||new THREE.Vector3();const pts2=this.pts,u=Math.max(0,Math.min(1,t))*(pts2.length-1),i=Math.min(pts2.length-2,Math.floor(u));return o.copy(pts2[i]).lerp(pts2[i+1],u-i)}}
+    const raw=[[-A,0],[-A,SPRING]];
+    for(let i=1;i<64;i++){const th=Math.PI-Math.PI*i/64,c=Math.cos(th),sn=Math.sin(th),e=.5;
+      raw.push([A*Math.sign(c)*Math.pow(Math.abs(c),e),SPRING+(TOP-SPRING)*Math.pow(Math.max(0,sn),e)])}
+    raw.push([A,SPRING]);raw.push([A,0]);
+    // evenly spaced samples for a smooth tube
+    const V=raw.map(q=>new THREE.Vector3(gx,q[1],zc+q[0])),L=[0];
+    for(let i=1;i<V.length;i++)L.push(L[i-1]+V[i].distanceTo(V[i-1]));
+    const total=L[L.length-1];let k=1;
+    for(let i=0;i<=160;i++){const d=total*i/160;while(k<V.length-1&&L[k]<d)k++;const f=(d-L[k-1])/Math.max(1e-6,L[k]-L[k-1]);pts.push(V[k-1].clone().lerp(V[k],Math.max(0,Math.min(1,f))))}
+    const curve=new ArchCurve();curve.pts=pts;
+    const tube=add(new THREE.Mesh(new THREE.TubeGeometry(curve,160,R,12,false),new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false})));
+    const halo=add(new THREE.Mesh(new THREE.TubeGeometry(curve,160,R+.055,10,false),new THREE.MeshBasicMaterial({color:0xFFD400,transparent:true,opacity:.28,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));
+    tube.raycast=()=>{};halo.raycast=()=>{};
+    MCD.gate={x:gx,z:zc,half:A,peak:TOP,radius:R,tube,halo}}
   // Golden Arches outline + neon header above the doorway
   const ar=add(new THREE.Mesh(new THREE.PlaneGeometry(2.3,1.44),new THREE.MeshBasicMaterial({map:mcdArchesTex(),transparent:true,toneMapped:false,depthWrite:false})));ar.position.set(px+S.nx*.06,S.h+.98,pz);ar.rotation.y=ry;
   const hd=add(new THREE.Mesh(new THREE.PlaneGeometry(4.4,.8),new THREE.MeshBasicMaterial({map:mcdSignTex(110,.84),transparent:true,toneMapped:false,depthWrite:false})));hd.position.set(px+S.nx*.06,S.h+2.12,pz);hd.rotation.y=ry;hd.userData.special=1;
