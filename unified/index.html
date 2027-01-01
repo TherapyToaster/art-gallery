@@ -1470,6 +1470,20 @@ function gfxFixNormals(root){let fixed=0;root.traverse(o=>{const g=o.geometry;if
   for(let i=0;i+2<a.length;i+=3){const l=a[i]*a[i]+a[i+1]*a[i+1]+a[i+2]*a[i+2];if(!(l>1e-12)){a[i]=0;a[i+1]=1;a[i+2]=0;ch++}}
   if(ch){n.needsUpdate=true;fixed+=ch}});if(fixed){GFX.nFixed=(GFX.nFixed||0)+fixed;console.info('gfx: fixed '+fixed+' zero normals')}return fixed}
 function gfxRender(scn,cam,dt){
+  const inside=typeof TRM!=='undefined'&&TRM.on&&TRM.built&&TRM.inside&&world&&world.key==='hub'&&UNI.act==='hub';
+  if(!inside)return gfxRenderScene(scn,cam,dt);
+  const fog=scn.fog,nf=fog?fog.near:0,ff=fog?fog.far:0,cf=cam.far;TRM.savedFog=fog&&fog.isFog?[nf,ff]:null;
+  try{
+    if(fog&&fog.isFog){fog.near=Math.max(fog.near,85);fog.far=Math.max(fog.far,220)}
+    if(cam.far<140){cam.far=140;cam.updateProjectionMatrix()}
+    return gfxRenderScene(scn,cam,dt);
+  }finally{
+    TRM.savedFog=null;
+    if(fog&&fog.isFog){fog.near=nf;fog.far=ff}
+    if(cam.far!==cf){cam.far=cf;cam.updateProjectionMatrix()}
+  }
+}
+function gfxRenderScene(scn,cam,dt){
   if(UNI.leaving)return;
   try{arcPortal(scn,cam)}catch(e){if(!arcPortal.err){arcPortal.err=1;console.warn('arc portal',e)}}
   try{mcdPortal(scn,cam)}catch(e){if(!mcdPortal.err){mcdPortal.err=1;console.warn('mcd portal',e)}}
@@ -6444,8 +6458,12 @@ function troomPortal(scn,cam){if(!TRM.on||!TRM.built||!world||world.key!=='hub'|
   if(!TRM.rt||TRM.rt.width!==w||TRM.rt.height!==h){if(TRM.rt)TRM.rt.dispose();TRM.rt=new THREE.WebGLRenderTarget(w,h,{type:THREE.UnsignedByteType});TRM.rt.isXRRenderTarget=true;TRM.rt.texture.colorSpace=THREE.SRGBColorSpace}
   const pc=TRM.pcam;pc.position.copy(cam.position);pc.quaternion.copy(cam.quaternion);pc.position.x+=TRM.inside?-D.x:D.x;pc.position.z+=TRM.inside?-D.z:D.z;pc.near=cam.near;pc.far=cam.far;pc.updateMatrixWorld();pc.projectionMatrix.copy(cam.projectionMatrix);pc.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
   if(TRM.inside)TRM.clip.set(new THREE.Vector3(1,0,0),-TRM.pX);else TRM.clip.set(new THREE.Vector3(-1,0,0),TRM.pX+D.x);
+  let tFog=null;const tf0=scn.fog;
+  if(!TRM.inside){pc.far=Math.max(pc.far,150);pc.updateProjectionMatrix();if(tf0&&tf0.isFog){tFog=[tf0.near,tf0.far];tf0.near=Math.max(tf0.near,85);tf0.far=Math.max(tf0.far,220)}}
+  else if(TRM.savedFog&&tf0&&tf0.isFog){tFog=[tf0.near,tf0.far];tf0.near=TRM.savedFog[0];tf0.far=TRM.savedFog[1]}
   for(const p of TRM.panes)p.visible=false;const cp=renderer.clippingPlanes;renderer.clippingPlanes=[TRM.clip];
   renderer.setRenderTarget(TRM.rt);renderer.render(scn,pc);renderer.setRenderTarget(null);renderer.clippingPlanes=cp;for(const p of TRM.panes)p.visible=true;
+  if(tFog){tf0.near=tFog[0];tf0.far=tFog[1]}
   const M=troomDoorMat();M.uniforms.tP.value=TRM.rt.texture;M.uniforms.uRes.value.copy(_av);M.uniforms.uT.value=GL_T.value;
   if(pane.material!==M){if(pane.material&&!pane.material.map)pane.material.dispose();pane.material=M}}
 
