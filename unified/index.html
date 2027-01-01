@@ -1473,6 +1473,7 @@ function gfxRender(scn,cam,dt){
   if(UNI.leaving)return;
   try{arcPortal(scn,cam)}catch(e){if(!arcPortal.err){arcPortal.err=1;console.warn('arc portal',e)}}
   try{mcdPortal(scn,cam)}catch(e){if(!mcdPortal.err){mcdPortal.err=1;console.warn('mcd portal',e)}}
+  try{troomPortal(scn,cam)}catch(e){if(!troomPortal.err){troomPortal.err=1;console.warn('troom portal',e)}}
   {const t=performance.now();if(!GFX.nT||t-GFX.nT>3000){GFX.nT=t;try{gfxFixNormals(scn)}catch(_){}}}
   // safe fallback: post / reflection need renderable half-float targets; without them the targets are incomplete (black) -> direct render
   if(GFX.capOK===undefined){try{const e=renderer.extensions;GFX.capOK=!!(e.has('EXT_color_buffer_float')||e.has('EXT_color_buffer_half_float'))}catch(_){GFX.capOK=true}
@@ -3384,7 +3385,7 @@ function uniCull(){if(UNI.over)return;const k=UNI.act,B=UNI.place[k],hp=hubPorts
   for(const q of UNI_KEYS){if(q==='hub')continue;const V=UNI.W[q];if(!V||q===k)continue;const vis=hubVis&&seen(q)&&!(over&&k!=='hub');V.grp.visible=vis;if(V.hemi){if(V.hemi.userData.baseI===undefined)V.hemi.userData.baseI=V.hemi.intensity;V.hemi.visible=(k==='hub'&&vis);V.hemi.intensity=V.hemi.userData.baseI*0.85}}}
 function uniNeighbours(){for(const q of UNI_KEYS){const V=UNI.W[q];if(!V||q===UNI.act||!V.grp.visible)continue;const [lx,lz,ly]=uniLocal(q);
   updateStatues(V,lx,lz,ly);updateTextures(V,lx,lz,true)}}
-function uniTick(dt){if(!UNI.act)return;try{arcTick(dt)}catch(e){if(!arcTick.err){arcTick.err=1;console.warn('arc',e)}}try{mcdTick(dt)}catch(e){if(!mcdTick.err){mcdTick.err=1;console.warn('mcd',e)}}uniCheck();try{retTick(dt)}catch(e){}try{npcTick(dt)}catch(e){if(!npcTick.err){npcTick.err=1;console.warn('npc',e)}}try{prizeTick(dt)}catch(e){if(!prizeTick.err){prizeTick.err=1;console.warn('prize',e)}}const F=UNI.fogA;if(F&&F.t<1){F.t=Math.min(1,F.t+dt/0.7);SCENE0.fog.color.copy(F.f0).lerp(F.f1,F.t);SCENE0.background.copy(F.b0).lerp(F.b1,F.t)}
+function uniTick(dt){if(!UNI.act)return;try{arcTick(dt)}catch(e){if(!arcTick.err){arcTick.err=1;console.warn('arc',e)}}try{mcdTick(dt)}catch(e){if(!mcdTick.err){mcdTick.err=1;console.warn('mcd',e)}}try{troomTick(dt)}catch(e){if(!troomTick.err){troomTick.err=1;console.warn('troom',e)}}uniCheck();try{retTick(dt)}catch(e){}try{npcTick(dt)}catch(e){if(!npcTick.err){npcTick.err=1;console.warn('npc',e)}}try{prizeTick(dt)}catch(e){if(!prizeTick.err){prizeTick.err=1;console.warn('prize',e)}}const F=UNI.fogA;if(F&&F.t<1){F.t=Math.min(1,F.t+dt/0.7);SCENE0.fog.color.copy(F.f0).lerp(F.f1,F.t);SCENE0.background.copy(F.b0).lerp(F.b1,F.t)}
   else if(F&&F.t>=1){SCENE0.fog.color.copy(F.f1);SCENE0.background.copy(F.b1)}}
 function uniIdle(){ // build the remaining wings promptly so atrium doorways never sit as black voids
   const next=UNI_KEYS.find(q=>!UNI.W[q]);if(!next||!world||UNI.leaving)return;const go=()=>{if(!world||UNI.W[next]||UNI.leaving){uniIdle();return}uniBuildWing(next);setTimeout(uniIdle,30)};
@@ -4426,10 +4427,11 @@ function mcdVStart(e,p){
 }
 function updateMcdVideos(now){
   if(now-mcdVLast<150)return;mcdVLast=now;
-  if(!MCD.built||!MCD.frames.length)return;
+  const _fr=(MCD.inside&&MCD.built)?MCD.frames:(typeof TRM!=='undefined'&&TRM.inside&&TRM.built)?TRM.frames:null;
+  if(!MCD.built&&!(typeof TRM!=='undefined'&&TRM.built))return;
   const want=[];
-  if(MCD.inside&&world&&!document.hidden&&cardK<0&&!vBlocked){
-    for(const F of MCD.frames){
+  if(_fr&&world&&!document.hidden&&cardK<0&&!vBlocked){
+    for(const F of _fr){
       if(!F.vsrc||F.vfail||!F.ok)continue; // wait for the still poster, so the video swaps in over the real picture
       if(F.vretry&&now<F.vretry&&!F.ve)continue;
       F.mesh.getWorldPosition(mcdWP);
@@ -6091,6 +6093,354 @@ function mcdPortal(scn,cam){if(!MCD.on||!MCD.built||!world||world.key!=='hub'||U
   const M=mcdDoorMat();M.uniforms.tP.value=MCD.rt.texture;M.uniforms.uRes.value.copy(_av);M.uniforms.uT.value=GL_T.value;
   if(pane.material!==M){if(pane.material&&!pane.material.map)pane.material.dispose();pane.material=M}}
 
+
+// ---------------------------------------------------------------- 2026-12-31 THE T ROOM (Coty: "make another room called The T Room and have all religious type art work hung in there and have that oposite of the golden arches or somwhere that makes sense")
+// Curated walk-in religious art sanctuary off the atrium's west wall (x = -17, z = 9.6), opposite side of the atrium from The Golden Arches
+// (the exact mirror at z = 3.85 is occupied by the Arcade Hall door at z = 3.5, so z = 9.6 is the nearest clean open stretch on the west wall).
+// Same pocket-room portal pattern as The Golden Arches and Arcade Hall. All 56 pieces remain in their normal wings too. ?troom=off hides the room.
+const TRM={on:qs.get('troom')!=='off',built:false,doorBuilt:false,g:null,O:null,D:null,pX:0,hz:1.5,m:.08,DEP:58.0,HW:12.6,H:5.6,S:{x:-HUB.HW/2,z:9.6,nx:1,nz:0,w:3.0,h:3.6},
+  rt:null,mat:null,panes:[],pcam:null,clip:new THREE.Plane(),inside:false,cool:0,fr:0,pieces:[],frames:[],slots:[],cnt:null,cap:60};
+const TRM_KEYS=["eth-0x5d5bd259114ceebf21cd4d817878f2a760f23947-429","eth-0x5d5bd259114ceebf21cd4d817878f2a760f23947-594","eth-0x5d5bd259114ceebf21cd4d817878f2a760f23947-607","eth-0x5d5bd259114ceebf21cd4d817878f2a760f23947-578","eth-0x5d5bd259114ceebf21cd4d817878f2a760f23947-477","eth-0x5d5bd259114ceebf21cd4d817878f2a760f23947-530","eth-0x5d5bd259114ceebf21cd4d817878f2a760f23947-153","eth-0x5d5bd259114ceebf21cd4d817878f2a760f23947-590","bas-0x33586a78f87b30aec79e99e9cce6af3bbcb95417-9","eth-0x96811b74cda0743dfed9f42ef9200cb9d5c57aa4-6","eth-0x96811b74cda0743dfed9f42ef9200cb9d5c57aa4-4","eth-0x96811b74cda0743dfed9f42ef9200cb9d5c57aa4-3","eth-0x96811b74cda0743dfed9f42ef9200cb9d5c57aa4-2","eth-0x96811b74cda0743dfed9f42ef9200cb9d5c57aa4-1","eth-0x96811b74cda0743dfed9f42ef9200cb9d5c57aa4-9","eth-0x96811b74cda0743dfed9f42ef9200cb9d5c57aa4-23","eth-0x96811b74cda0743dfed9f42ef9200cb9d5c57aa4-22","eth-0x96811b74cda0743dfed9f42ef9200cb9d5c57aa4-19","eth-0x96811b74cda0743dfed9f42ef9200cb9d5c57aa4-11","eth-0xcc45e1cb445efb7bedfad254c7eb98e1a04979e3-11","eth-0xc6fdf90eab4c08451f3b09612c80c3892c87682d-14","eth-0xee3a38220cd044b00d68b7a1c58d0e705888e456-708","eth-0xee3a38220cd044b00d68b7a1c58d0e705888e456-691","eth-0xf3e8ca36a231618953826939309f3344677d6c36-20","eth-0xe04a09906f4e88d576002d0c20c08ccc9bc0f4b2-24","eth-0xecc4fb60ec2629c0960692292f9d52d7c4b591a4-28","eth-0x8bb29a81897649d9d79f7eead24c044e2d266bc9-2","eth-0x9fa2b480233a8ae78e6ef3d243ee8b484a33f065-12","eth-0x874258e11d4dab98bc1f4ebd6b23cf8cd7f551c7-32","eth-0x4721c96f58900034b7f9fc2546a89dfc052c30d1-33","eth-0xf8aad7026479d97b8b0e224bef80d474dbfb3583-14","eth-0xf8aad7026479d97b8b0e224bef80d474dbfb3583-15","eth-0xf8aad7026479d97b8b0e224bef80d474dbfb3583-17","eth-0xf8aad7026479d97b8b0e224bef80d474dbfb3583-18","eth-0xf8aad7026479d97b8b0e224bef80d474dbfb3583-19","eth-0xf8aad7026479d97b8b0e224bef80d474dbfb3583-2","eth-0xf8aad7026479d97b8b0e224bef80d474dbfb3583-20","eth-0xf8aad7026479d97b8b0e224bef80d474dbfb3583-3","eth-0xf8aad7026479d97b8b0e224bef80d474dbfb3583-5","eth-0xf8aad7026479d97b8b0e224bef80d474dbfb3583-9","eth-0x34992ed69fe2d46f8761e8bf1c441b91ffd7bb5d-3","eth-0x34992ed69fe2d46f8761e8bf1c441b91ffd7bb5d-1","eth-0xd4955749805754d51195416bee4891add28840a5-1","eth-0xf7563e176b6117faac924c52e3ba554a2878d1fd-9","xtz-KT1Rxdvsw3RKaefUFwjHuFCVZGUaTupWM7rx-19","xtz-KT1Rg7tKPgJ7Z42rKdHJcjzfXGgEqTaqnepp-84","xtz-KT1XaCf6gkjFnKg3QmPfn6gep53moMvjkj1E-33815","sol-HBb4bd72cfRg5XRPE71U6fjkYWKZpt8HtEZmvFNHvR8s","xtz-KT1T3ApXy9Vjp9tYi1yfobgHDouXG6A73xL4-4","xtz-KT1J287KDjGsqnjmRvocBWc7kvKVtF39Yruf-77","xtz-KT1JYRWQnFFKXsqYy2LYNdUQDmigCTU9qQdC-15","xtz-KT1QdwNiXSQr19GPjF9vPVcK6UHRMbAHzy6e-2","xtz-KT1Mt96N9ACB2zdXugmqGJEmvkpdqaHtPTp3-18","xtz-KT1F3GdJYJCCjuyM13xC3gGTPD8xav9ehgiT-4","sol-3iVT9mH3QSdWRfq5o958tmdPapuhWeFzXZd8gPRnPA9c","sol-8W4sM2BND44f7V5rQeGBHUSRUcizb2QGUF5XxyQpYiF5"];
+const TRM_KEY_MAP=new Map(TRM_KEYS.map((k,i)=>[k,i]));
+function troomItemKey(it){const p=String((it&&(it[5]||it[6]))||'');const b=p.split('/').pop()||'';return b.replace(/\.[^.]+$/,'')}
+function troomCollect(){
+  const out=[],seen=new Set();
+  for(const key of ['eth','tez','sol','xr']){const D=DATA[key];if(!D||!D.items)continue;
+    for(const it of D.items){const k=troomItemKey(it),li=TRM_KEY_MAP.get(k);if(li===undefined||seen.has(li))continue;seen.add(li);out.push({it,key,li,stem:k})}}
+  out.sort((a,b)=>a.li-b.li);return out}
+function troomSpot(){
+  const V=(()=>{try{return vaultSpot()}catch(_){return {x:0,z:-90}}})(),
+        A=(()=>{try{return ARC.O||arcSpot()}catch(_){return null}})(),
+        M=(()=>{try{return MCD.O||mcdSpot()}catch(_){return null}})();
+  for(const [x,z] of [[-300,-260],[-300,420],[300,420],[-640,-260],[640,-260],[0,-640],[0,760],[-720,0],[720,0]]){
+    let ok=Math.hypot(x-V.x,z-V.z)>140&&(!A||Math.hypot(x-A.x,z-A.z)>140)&&(!M||Math.hypot(x-M.x,z-M.z)>140);
+    for(const q of UNI_KEYS){if(q==='hub'||!ok)continue;for(const F of wingFoot(q,0))if(x+120>F.x0&&x-120<F.x1&&z+120>F.z0&&z-120<F.z1)ok=false}
+    if(ok)return {x,z}}return {x:-900,z:-900}}
+function troomDoorMat(){if(TRM.mat)return TRM.mat;
+  return TRM.mat=new THREE.ShaderMaterial({uniforms:{tP:{value:null},uRes:{value:new THREE.Vector2(1,1)},uT:{value:0}},
+    vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'uniform sampler2D tP;uniform vec2 uRes;uniform float uT;void main(){vec2 uv=gl_FragCoord.xy/uRes;vec3 c=texture2D(tP,uv).rgb;float e=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));float s=sin(uv.y*220.+uT*3.)*.006;gl_FragColor=vec4(c+s+vec3(1.,.83,0.)*smoothstep(.04,0.,e)*.05,1.);}',
+    toneMapped:false,side:THREE.DoubleSide})}
+// Gothic neon sign: pure ASCII "THE T ROOM" in Cinzel + vector T-cross / diamond ornaments (zero missing-glyph tofu boxes)
+function troomSignTex(W0,H0,sub){
+  return canvasTex(W0,H0,(c,w,h)=>{
+    c.fillStyle='#050408';c.fillRect(0,0,w,h);
+    // subtle obsidian gradient + faint glitch scanlines
+    const bg=c.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#140d18');bg.addColorStop(.5,'#07050a');bg.addColorStop(1,'#120b08');
+    c.fillStyle=bg;c.fillRect(8,8,w-16,h-16);
+    c.fillStyle='rgba(255,212,0,0.035)';for(let y=12;y<h-12;y+=6)c.fillRect(10,y,w-20,2);
+    // double gothic border
+    c.strokeStyle='#FFD400';c.lineWidth=6;c.strokeRect(10,10,w-20,h-20);
+    c.strokeStyle='rgba(200,146,24,0.65)';c.lineWidth=2;c.strokeRect(20,20,w-40,h-40);
+    // corner gothic cross-diamonds (pure vector paths)
+    const drawCross=(cx,cy,sz)=>{
+      c.save();c.strokeStyle='#FFD400';c.fillStyle='#FFD400';c.shadowColor='#FFD400';c.shadowBlur=16;c.lineWidth=4;
+      c.beginPath();c.moveTo(cx,cy-sz);c.lineTo(cx,cy+sz*1.35);c.moveTo(cx-sz*.85,cy-sz*.25);c.lineTo(cx+sz*.85,cy-sz*.25);c.stroke();
+      c.beginPath();c.arc(cx,cy-sz*.25,3.5,0,7);c.fill();c.restore()};
+    drawCross(68,h*(sub?.42:.5),h*.20);
+    drawCross(w-68,h*(sub?.42:.5),h*.20);
+    // subtle chromatic glitch offset behind main lettering
+    c.textAlign='center';c.textBaseline='middle';
+    const fs=Math.round(h*(sub?.42:.52));
+    c.font='700 '+fs+'px Cinzel, Georgia, serif';
+    const ty=h*(sub?.40:.50);
+    c.fillStyle='rgba(180,24,52,0.55)';c.fillText('THE T ROOM',w/2-3,ty+1);
+    c.fillStyle='rgba(25,242,242,0.32)';c.fillText('THE T ROOM',w/2+3,ty-1);
+    c.shadowColor='#FFD400';c.shadowBlur=28;c.fillStyle='#FFD400';c.fillText('THE T ROOM',w/2,ty);
+    c.shadowBlur=10;c.fillStyle='#fff3b8';c.fillText('THE T ROOM',w/2,ty);c.shadowBlur=0;
+    if(sub){
+      c.font='700 '+Math.round(h*.115)+'px "Space Mono", monospace';
+      c.fillStyle='#e8d59a';c.fillText(sub,w/2,h*.79);
+    }
+  })}
+// Stained-glass glitch lancet window centerpiece for the far altar wall
+function troomStainedGlassTex(W0,H0){
+  return canvasTex(W0,H0,(c,w,h)=>{
+    c.fillStyle='#050408';c.fillRect(0,0,w,h);
+    // pointed gothic arch clip
+    const arch=()=>{c.beginPath();c.moveTo(w*.08,h*.97);c.lineTo(w*.08,h*.42);c.quadraticCurveTo(w*.08,h*.12,w*.5,h*.03);c.quadraticCurveTo(w*.92,h*.12,w*.92,h*.42);c.lineTo(w*.92,h*.97);c.closePath()};
+    c.save();arch();c.clip();
+    // luminous cathedral glass gradient
+    const rg=c.createRadialGradient(w*.5,h*.36,w*.04,w*.5,h*.45,w*.62);
+    rg.addColorStop(0,'#fff0a8');rg.addColorStop(.22,'#FFD400');rg.addColorStop(.48,'#8c1a2b');rg.addColorStop(.76,'#1a2448');rg.addColorStop(1,'#09070f');
+    c.fillStyle=rg;c.fillRect(0,0,w,h);
+    // stained-glass geometric leadwork: rose burst + lancet panes
+    const cx=w*.5,cy=h*.34;
+    for(let i=0;i<16;i++){
+      const a0=i*Math.PI/8,a1=(i+1)*Math.PI/8;
+      c.beginPath();c.moveTo(cx,cy);c.arc(cx,cy,w*.34,a0,a1);c.closePath();
+      c.fillStyle=i%2?'rgba(255,212,0,0.20)':'rgba(122,16,34,0.28)';c.fill();
+      c.strokeStyle='#07060a';c.lineWidth=6;c.stroke();
+    }
+    for(const rad of [w*.12,w*.23,w*.34]){c.beginPath();c.arc(cx,cy,rad,0,7);c.strokeStyle='#07060a';c.lineWidth=7;c.stroke()}
+    // lower lancet mullions + diamond quarries
+    c.strokeStyle='#07060a';c.lineWidth=8;
+    for(const x of [w*.24,w*.5,w*.76]){c.beginPath();c.moveTo(x,h*.52);c.lineTo(x,h*.97);c.stroke()}
+    for(let y=h*.56;y<h*.96;y+=h*.085){c.beginPath();c.moveTo(w*.08,y);c.lineTo(w*.92,y);c.stroke()}
+    // subtle glitch horizontal scan slices
+    c.fillStyle='rgba(255,212,0,0.16)';
+    for(const [y,bh] of [[.24,.008],[.49,.006],[.68,.007],[.84,.005]])c.fillRect(w*.08,h*y,w*.84,h*bh);
+    // bold glowing T-cross silhouette in center
+    c.shadowColor='#FFD400';c.shadowBlur=32;c.fillStyle='#FFD400';
+    c.fillRect(w*.455,h*.22,w*.09,h*.58);
+    c.fillRect(w*.28,h*.34,w*.44,h*.085);
+    c.shadowBlur=0;c.strokeStyle='#08060a';c.lineWidth=6;
+    c.strokeRect(w*.455,h*.22,w*.09,h*.58);c.strokeRect(w*.28,h*.34,w*.44,h*.085);
+    c.restore();
+    // outer gold arch trim
+    arch();c.strokeStyle='#FFD400';c.lineWidth=10;c.shadowColor='#FFD400';c.shadowBlur=18;c.stroke();c.shadowBlur=0;
+  })}
+// Atrium doorway: west wall (x = -17, z = 9.6), facing east (+X) into the atrium
+function buildTroomDoor(W){if(!TRM.on||TRM.doorBuilt||!W||W.key!=='hub')return;TRM.doorBuilt=true;
+  const S=TRM.S,scene=W.grp,BG=new THREE.BoxGeometry(1,1,1),add=m=>{scene.add(m);return m};
+  const px=S.x+S.nx*(T/2+.02),pz=S.z;
+  const gold=new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false});
+  const warm=new THREE.MeshBasicMaterial({color:0xc89218,toneMapped:false});
+  const trim=new THREE.MeshStandardMaterial({color:0x0c0a0f,roughness:.35,metalness:.55});
+  // gothic frame surround
+  for(const q of [-1,1]){
+    const jb=add(new THREE.Mesh(BG,trim));jb.scale.set(.26,S.h+.35,.22);jb.position.set(px+S.nx*.05,S.h/2+.12,pz+q*(S.w/2+.11));
+    const st=add(new THREE.Mesh(BG,gold));st.scale.set(.05,S.h+.22,.05);st.position.set(px+S.nx*.18,S.h/2+.08,pz+q*(S.w/2+.03));
+    const s2=add(new THREE.Mesh(BG,warm));s2.scale.set(.03,S.h+.36,.03);s2.position.set(px+S.nx*.16,S.h/2+.14,pz+q*(S.w/2+.18));
+  }
+  const hd=add(new THREE.Mesh(BG,trim));hd.scale.set(.28,.34,S.w+.56);hd.position.set(px+S.nx*.06,S.h+.17,pz);
+  const hs=add(new THREE.Mesh(BG,gold));hs.scale.set(.05,.05,S.w+.22);hs.position.set(px+S.nx*.18,S.h+.04,pz);
+  const hs2=add(new THREE.Mesh(BG,warm));hs2.scale.set(.03,.03,S.w+.52);hs2.position.set(px+S.nx*.17,S.h+.32,pz);
+  // live portal pane (facing +X into the atrium)
+  const pane=add(new THREE.Mesh(new THREE.PlaneGeometry(S.w,S.h),new THREE.MeshBasicMaterial({color:0x07050a,toneMapped:false,side:THREE.DoubleSide})));
+  pane.position.set(px+S.nx*.08,S.h/2,pz);pane.rotation.y=Math.PI/2;pane.name='troom-door';pane.userData.special=1;
+  TRM.paneHub=pane;TRM.panes.push(pane);
+  // neon sign above the door: "THE T ROOM"
+  const sn=add(new THREE.Mesh(new THREE.PlaneGeometry(4.4,1.15),new THREE.MeshBasicMaterial({map:troomSignTex(1024,268,'SACRED & RELIGIOUS ART SANCTUARY'),toneMapped:false})));
+  sn.position.set(px+S.nx*.16,S.h+1.02,pz);sn.rotation.y=Math.PI/2;
+  const sb=add(new THREE.Mesh(BG,trim));sb.scale.set(.12,1.25,4.52);sb.position.set(px+S.nx*.09,S.h+1.02,pz);
+  // soft candle-yellow wall glow around the sign
+  const sg=add(new THREE.Mesh(new THREE.PlaneGeometry(5.8,2.2),new THREE.MeshBasicMaterial({map:texGlow(),color:0xFFD400,transparent:true,opacity:.26,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));
+  sg.position.set(px+S.nx*.04,S.h+1.02,pz);sg.rotation.y=Math.PI/2;
+  // floor welcome mat in front of the door
+  const ft=canvasTex(512,128,(c,w,h)=>{c.fillStyle='#08060a';c.fillRect(0,0,w,h);c.strokeStyle='#FFD400';c.lineWidth=6;c.strokeRect(5,5,w-10,h-10);
+    c.font='700 44px Cinzel, Georgia, serif';c.fillStyle='#FFD400';c.textAlign='center';c.textBaseline='middle';c.fillText('THE T ROOM',w/2,h/2+2)});
+  const dm=add(new THREE.Mesh(new THREE.PlaneGeometry(S.w,.46),new THREE.MeshBasicMaterial({map:ft,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})));
+  dm.rotation.x=-Math.PI/2;dm.rotation.z=-Math.PI/2;dm.position.set(px+S.nx*1.0,.013,pz);
+  const pos=new THREE.Vector3(px+S.nx*.2,S.h/2,pz);
+  W.specials.push({special:'troom',mesh:pane,pick:[pane,hd],pos,nrm:new THREE.Vector3(S.nx,0,S.nz),d2:1e9,act:()=>troomJump(true),
+    prompt:t=>'<b>THE T ROOM</b> · Religious & sacred art sanctuary — just walk through the door'+(t?' (or tap ENTER)':' (or press E)'),btn:'ENTER'});
+  console.info('troom: doorway on the atrium west wall at',S.x,S.z)}
+
+// The T Room pocket room: 58.0 x 25.2 x 5.6 m cathedral nave, capacity 60 slots (56 confident picks + 4 spare)
+function troomBuild(){if(TRM.built||!TRM.on)return;const H=UNI.W.hub;if(!H||!H.grp)return;TRM.built=true;const S=TRM.S;
+  const o=troomSpot(),g=new THREE.Group();g.position.set(o.x,0,o.z);H.grp.add(g);TRM.g=g;TRM.O=o;
+  TRM.pX=S.x+S.nx*(T/2+.02)+S.nx*.08;TRM.D={x:o.x-TRM.pX,z:o.z-S.z};
+  TRM.pieces=troomCollect();
+  const CAPN=60,list=TRM.pieces.slice(0,CAPN),n=list.length;
+  const DEP=58.0,HW=12.6,HH=5.6;TRM.DEP=DEP;TRM.HW=HW;TRM.H=HH;
+  const hz=TRM.hz,BG=new THREE.BoxGeometry(1,1,1),add=m=>{g.add(m);return m};
+  const box=(cx,cz,hx,hz2)=>{const b={cx:o.x+cx,cz:o.z+cz,hx,hz:hz2,a:0,secret:true};b.r=Math.hypot(hx,hz2);H.boxes.push(b);if(H.boxesOwn&&H.boxesOwn!==H.boxes)H.boxesOwn.push(b)};
+  // distribute pieces evenly around the nave: Far altar wall (8), Left nave (22), Right nave (22), Entrance walls (4+4) = 60 slots
+  const ORDER=[];
+  for(let i=0;i<8;i++)ORDER.push('F');
+  for(let i=0;i<22;i++){ORDER.push('L');ORDER.push('R')}
+  for(let i=0;i<4;i++){ORDER.push('EL');ORDER.push('ER')}
+  const cnt={F:0,L:0,R:0,EL:0,ER:0};for(let i=0;i<n;i++)cnt[ORDER[i]]++;
+  const centered=(k,c,sp)=>k<=0?[]:Array.from({length:k},(_,i)=>c+(i-(k-1)/2)*sp);
+  const SPS=2.55; // guaranteed >= 0.45 m gap for max outer frame width 2.09 m
+  const farZs=[-10.85,-8.35,-5.85,-3.35,3.35,5.85,8.35,10.85];
+  const entLZs=[3.35,5.85,8.35,10.85],entRZs=[-3.35,-5.85,-8.35,-10.85];
+  const byWall={
+    F:farZs.slice(0,cnt.F).map(z=>({x:-DEP+.05,z,ry:Math.PI/2,nx:1,nz:0,wall:'F'})),
+    L:centered(cnt.L,-DEP/2,SPS).map(x=>({x,z:HW-.05,ry:Math.PI,nx:0,nz:-1,wall:'L'})),
+    R:centered(cnt.R,-DEP/2,SPS).map(x=>({x,z:-HW+.05,ry:0,nx:0,nz:1,wall:'R'})),
+    EL:entLZs.slice(0,cnt.EL).map(z=>({x:-.05,z,ry:-Math.PI/2,nx:-1,nz:0,wall:'E'})),
+    ER:entRZs.slice(0,cnt.ER).map(z=>({x:-.05,z,ry:-Math.PI/2,nx:-1,nz:0,wall:'E'}))};
+  const slots=[],taken={F:0,L:0,R:0,EL:0,ER:0};
+  for(let i=0;i<n;i++){const w=ORDER[i];slots.push(byWall[w][taken[w]++])}
+  TRM.slots=slots;TRM.cnt=cnt;TRM.cap=CAPN;
+
+  // floor: obsidian cathedral flagstones with subtle gold inlay
+  const ft=canvasTex(512,512,(c,w,h)=>{
+    c.fillStyle='#07060a';c.fillRect(0,0,w,h);
+    c.strokeStyle='#18141f';c.lineWidth=4;c.strokeRect(0,0,w,h);c.strokeRect(w/2,0,w/2,h/2);c.strokeRect(0,h/2,w/2,h/2);
+    c.strokeStyle='rgba(255,212,0,0.16)';c.lineWidth=2;c.strokeRect(12,12,w-24,h-24);
+    c.fillStyle='rgba(255,212,0,0.08)';c.beginPath();c.moveTo(w/2,24);c.lineTo(w-24,h/2);c.lineTo(w/2,h-24);c.lineTo(24,h/2);c.closePath();c.stroke();
+  });
+  ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(DEP/3.6,HW*2/3.6);
+  const fl=add(new THREE.Mesh(new THREE.PlaneGeometry(DEP,HW*2),new THREE.MeshBasicMaterial({map:ft})));
+  fl.rotation.x=-Math.PI/2;fl.position.set(-DEP/2,0,0);
+  // central nave aisle runner (deep crimson-obsidian with double #FFD400 gold border)
+  const rt=canvasTex(512,256,(c,w,h)=>{
+    c.fillStyle='#19070d';c.fillRect(0,0,w,h);
+    c.fillStyle='#FFD400';c.fillRect(0,10,w,8);c.fillRect(0,h-18,w,8);
+    c.fillStyle='#8c6514';c.fillRect(0,26,w,4);c.fillRect(0,h-30,w,4);
+    c.strokeStyle='rgba(255,212,0,0.15)';c.lineWidth=2;
+    for(let x=0;x<w;x+=64){c.beginPath();c.moveTo(x+32,48);c.lineTo(x+56,h/2);c.lineTo(x+32,h-48);c.lineTo(x+8,h/2);c.closePath();c.stroke()}
+  });
+  rt.wrapS=THREE.RepeatWrapping;rt.repeat.set(DEP/3.2,1);
+  const rn=add(new THREE.Mesh(new THREE.PlaneGeometry(DEP-2.4,3.1),new THREE.MeshBasicMaterial({map:rt,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));
+  rn.rotation.x=-Math.PI/2;rn.position.set(-DEP/2,.011,0);
+
+  // dark coffered nave ceiling
+  const ct=canvasTex(256,256,(c,w,h)=>{
+    c.fillStyle='#050408';c.fillRect(0,0,w,h);
+    c.strokeStyle='#1b1622';c.lineWidth=8;c.strokeRect(4,4,w-8,h-8);
+    c.strokeStyle='rgba(255,212,0,0.22)';c.lineWidth=2;c.strokeRect(18,18,w-36,h-36);
+  });
+  ct.wrapS=ct.wrapT=THREE.RepeatWrapping;ct.repeat.set(DEP/3.5,HW*2/3.5);
+  const ce=add(new THREE.Mesh(new THREE.PlaneGeometry(DEP,HW*2),new THREE.MeshBasicMaterial({map:ct})));
+  ce.rotation.x=Math.PI/2;ce.position.set(-DEP/2,HH,0);
+
+  // walls: obsidian chapel stone with gothic blind-arch relief + dark dado + gold rail
+  const wt=canvasTex(512,512,(c,w,h)=>{
+    const gr=c.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#09070d');gr.addColorStop(.68,'#110e17');gr.addColorStop(.72,'#191420');gr.addColorStop(1,'#08060a');
+    c.fillStyle=gr;c.fillRect(0,0,w,h);
+    // subtle gothic pointed arch tracery in upper wall
+    c.strokeStyle='rgba(255,212,0,0.065)';c.lineWidth=3;
+    for(const cx of [w*.25,w*.75]){
+      c.beginPath();c.moveTo(cx-w*.2,h*.70);c.lineTo(cx-w*.2,h*.28);c.quadraticCurveTo(cx-w*.2,h*.08,cx,h*.04);c.quadraticCurveTo(cx+w*.2,h*.08,cx+w*.2,h*.28);c.lineTo(cx+w*.2,h*.70);c.stroke();
+    }
+    // subtle stone courses + vertical pilasters
+    c.fillStyle='rgba(255,255,255,0.018)';for(let y=0;y<h;y+=48)c.fillRect(0,y,w,1);
+    c.fillStyle='rgba(255,212,0,0.04)';for(let x=0;x<w;x+=256)c.fillRect(x,0,2,h);
+    // dado rail & baseboard
+    c.fillStyle='#FFD400';c.fillRect(0,Math.round(h*.76),w,4);
+    c.fillStyle='#7a1022';c.fillRect(0,Math.round(h*.76)+5,w,3);
+    c.fillStyle='#060508';c.fillRect(0,Math.round(h*.78),w,h);
+  });
+  wt.wrapS=THREE.RepeatWrapping;
+  const wall=(w,cx,cz,ry)=>{const t=wt.clone();t.needsUpdate=true;t.repeat.set(w/4.5,1);
+    const m=add(new THREE.Mesh(new THREE.PlaneGeometry(w,HH),new THREE.MeshBasicMaterial({map:t})));m.position.set(cx,HH/2,cz);m.rotation.y=ry;return m};
+  wall(HW*2,-DEP,0,Math.PI/2);
+  wall(DEP,-DEP/2,HW,Math.PI);
+  wall(DEP,-DEP/2,-HW,0);
+  const sideW=HW-hz;
+  wall(sideW,0,hz+sideW/2,-Math.PI/2);
+  wall(sideW,0,-(hz+sideW/2),-Math.PI/2);
+  const lintH=HH-S.h;
+  const ln=add(new THREE.Mesh(new THREE.PlaneGeometry(hz*2,lintH),new THREE.MeshBasicMaterial({color:0x09070d})));ln.position.set(0,S.h+lintH/2,0);ln.rotation.y=-Math.PI/2;
+  // collision walls
+  box(-DEP-.3,0,.3,HW+.6);box(-DEP/2,HW+.3,DEP/2+.6,.3);box(-DEP/2,-HW-.3,DEP/2+.6,.3);
+  box(.3,hz+sideW/2,.3,sideW/2);box(.3,-(hz+sideW/2),.3,sideW/2);box(.75,0,.15,hz+.2);
+
+  // instanced architectural trim: gold floor/crown rails, gothic transverse ceiling ribs, door surround
+  const goldM=new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false});
+  const ribM=new THREE.MeshBasicMaterial({color:0x17131e});
+  const gS=[],rS=[];
+  const G2=(x,y,z,sx,sy,sz)=>gS.push([x,y,z,sx,sy,sz]);
+  const R2=(x,y,z,sx,sy,sz)=>rS.push([x,y,z,sx,sy,sz]);
+  for(const zz of [-HW+.03,HW-.03]){G2(-DEP/2,.08,zz,DEP,.05,.04);G2(-DEP/2,HH-.10,zz,DEP,.06,.04)}
+  G2(-DEP+.03,.08,0,.04,.05,HW*2);G2(-DEP+.03,HH-.10,0,.04,.06,HW*2);
+  G2(-.04,S.h/2,hz+.05,.06,S.h,.06);G2(-.04,S.h/2,-hz-.05,.06,S.h,.06);G2(-.04,S.h+.05,0,.06,.06,hz*2+.16);
+  // transverse chapel ceiling beams every 4.5 m
+  for(let x=-4.0;x>-DEP+2.0;x-=4.5){
+    R2(x,HH-.14,0,.22,.24,HW*2-.2);
+    G2(x,HH-.27,0,.04,.03,HW*2-.4);
+  }
+  const putIM=(mat,arr)=>{if(!arr.length)return;const im=new THREE.InstancedMesh(BG,mat,arr.length),m4=new THREE.Matrix4(),q0=new THREE.Quaternion();
+    arr.forEach((a,i)=>{m4.compose(new THREE.Vector3(a[0],a[1],a[2]),q0,new THREE.Vector3(a[3],a[4],a[5]));im.setMatrixAt(i,m4)});im.instanceMatrix.needsUpdate=true;add(im)};
+  putIM(goldM,gS);putIM(ribM,rS);
+
+  // warm candle-yellow hanging pendants down the nave (two rows flanking the aisle, zero real-time lights)
+  const pendXs=[];for(let x=-4.5;x>-DEP+3.0;x-=6.2)pendXs.push(x);
+  const pendZs=[-3.6,3.6];
+  const nPend=pendXs.length*pendZs.length;
+  const cordIM=new THREE.InstancedMesh(new THREE.CylinderGeometry(.012,.012,1.15,6),new THREE.MeshBasicMaterial({color:0x1a1720}),nPend);
+  const lanIM=new THREE.InstancedMesh(new THREE.CylinderGeometry(.15,.19,.42,8),new THREE.MeshBasicMaterial({color:0x141118}),nPend);
+  const bulbIM=new THREE.InstancedMesh(new THREE.CylinderGeometry(.11,.13,.30,8),new THREE.MeshBasicMaterial({color:0xffe484,toneMapped:false}),nPend);
+  const haloM=new THREE.MeshBasicMaterial({map:texGlow(),color:0xFFD400,transparent:true,opacity:.28,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
+  const poolM=new THREE.MeshBasicMaterial({map:texGlow(),color:0xffcf6e,transparent:true,opacity:.14,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
+  let pi=0;const m4p=new THREE.Matrix4(),q0p=new THREE.Quaternion(),s1=new THREE.Vector3(1,1,1);
+  for(const x of pendXs)for(const z of pendZs){
+    m4p.compose(new THREE.Vector3(x,HH-.58,z),q0p,s1);cordIM.setMatrixAt(pi,m4p);
+    m4p.compose(new THREE.Vector3(x,HH-1.26,z),q0p,s1);lanIM.setMatrixAt(pi,m4p);
+    m4p.compose(new THREE.Vector3(x,HH-1.28,z),q0p,s1);bulbIM.setMatrixAt(pi,m4p);
+    pi++;
+    const hl=add(new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5),haloM));hl.position.set(x,HH-1.28,z);hl.rotation.y=Math.PI/2;
+    const pl=add(new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),poolM));pl.rotation.x=-Math.PI/2;pl.position.set(x,.013,z);
+  }
+  cordIM.instanceMatrix.needsUpdate=lanIM.instanceMatrix.needsUpdate=bulbIM.instanceMatrix.needsUpdate=true;
+  add(cordIM);add(lanIM);add(bulbIM);
+
+  // inside exit doorway pane back to the atrium (at x = 0, facing -X into the room)
+  const pane=add(new THREE.Mesh(new THREE.PlaneGeometry(hz*2,S.h),troomDoorMat()));pane.position.set(0,S.h/2,0);pane.rotation.y=-Math.PI/2;pane.userData.special=1;
+  TRM.paneIn=pane;TRM.panes.push(pane);
+  const exSign=add(new THREE.Mesh(new THREE.PlaneGeometry(3.1,.68),new THREE.MeshBasicMaterial({map:canvasTex(512,112,(c,w,h)=>{
+    c.fillStyle='#06050a';c.fillRect(0,0,w,h);c.strokeStyle='#FFD400';c.lineWidth=6;c.strokeRect(4,4,w-8,h-8);
+    c.font='700 36px Cinzel, Georgia, serif';c.fillStyle='#FFD400';c.textAlign='center';c.textBaseline='middle';c.fillText('BACK TO ATRIUM',w/2,h/2+2)}),toneMapped:false})));
+  exSign.position.set(-.06,S.h+.58,0);exSign.rotation.y=-Math.PI/2;
+  H.specials.push({special:'troomexit',mesh:pane,pick:[pane],pos:new THREE.Vector3(o.x-.2,S.h/2,o.z),nrm:new THREE.Vector3(-1,0,0),d2:1e9,act:()=>troomJump(false),
+    prompt:t=>'<b>BACK TO THE LOBBY</b> · just walk through the door'+(t?' — or tap GO':' — or press E'),btn:'GO'});
+
+  // hero far altar wall (x = -DEP, z = 0): stained-glass glitch lancet window + glowing "THE T ROOM" sign
+  const sgW=3.2,sgH=4.05,fx=-DEP+.07;
+  const sgMesh=add(new THREE.Mesh(new THREE.PlaneGeometry(sgW,sgH),new THREE.MeshBasicMaterial({map:troomStainedGlassTex(768,960),toneMapped:false})));
+  sgMesh.position.set(fx,2.18,0);sgMesh.rotation.y=Math.PI/2;
+  const sgGlow=add(new THREE.Mesh(new THREE.PlaneGeometry(5.6,5.0),new THREE.MeshBasicMaterial({map:texGlow(),color:0xFFD400,transparent:true,opacity:.26,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));
+  sgGlow.position.set(fx+.04,2.35,0);sgGlow.rotation.y=Math.PI/2;
+  const inSign=add(new THREE.Mesh(new THREE.PlaneGeometry(4.6,1.02),new THREE.MeshBasicMaterial({map:troomSignTex(1024,228,''),toneMapped:false})));
+  inSign.position.set(fx+.03,4.85,0);inSign.rotation.y=Math.PI/2;
+
+  // ---- hang the 56 curated religious pieces with plaques & warm candle-gold wash
+  const LONG=1.85;
+  const frameM=new THREE.MeshStandardMaterial({color:0x0c0a0f,roughness:.35,metalness:.55});
+  const edgeM=new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false});
+  const coneM=new THREE.MeshBasicMaterial({map:texGlow(),color:0xffe09a,transparent:true,opacity:.28,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
+  list.forEach((Pc,i)=>{const s=slots[i];if(!s)return;const it=Pc.it,asp=(+it[10]>0)?+it[10]:1;
+    const w=asp>=1?LONG:LONG*asp,h=asp>=1?LONG/asp:LONG,y=2.25,al=new THREE.Vector3(Math.cos(s.ry),0,-Math.sin(s.ry));
+    const at=(lx,ly,dn)=>[s.x+al.x*lx+s.nx*dn,y+ly,s.z+al.z*lx+s.nz*dn];
+    const fb=add(new THREE.Mesh(BG,frameM));fb.scale.set(w+.16,h+.16,.07);fb.rotation.y=s.ry;{const p=at(0,0,.035);fb.position.set(p[0],p[1],p[2])}
+    const eb=add(new THREE.Mesh(BG,edgeM));eb.scale.set(w+.24,h+.24,.02);eb.rotation.y=s.ry;{const p=at(0,0,.018);eb.position.set(p[0],p[1],p[2])}
+    const pm=add(new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:0x16141a,toneMapped:false})));{const p=at(0,0,.08);pm.position.set(p[0],p[1],p[2])}pm.rotation.y=s.ry;pm.userData.special=1;
+    const F={pm,it,key:Pc.key,ok:false,tries:0,slot:s,mesh:pm,vsrc:it[11]||'',ve:null,vstate:0,vfail:false};TRM.frames.push(F);
+    const src=[it[6],it[5]].filter(Boolean);
+    const loadTex=k=>{if(k>=src.length){console.warn('troom: texture failed',it[0]);return}texLoader.load(src[k],t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
+      const iw=t.image&&t.image.width,ih=t.image&&t.image.height;if(iw&&ih){const a=iw/ih;let nw=LONG,nh=LONG;if(a>=1)nh=LONG/a;else nw=LONG*a;pm.geometry.dispose();pm.geometry=new THREE.PlaneGeometry(nw,nh);fb.scale.set(nw+.16,nh+.16,.07);eb.scale.set(nw+.24,nh+.24,.02);F.w=nw;F.h=nh}
+      pm.material.map=t;pm.material.color.set(0xffffff);pm.material.needsUpdate=true;F.ok=true},undefined,()=>loadTex(k+1))};
+    loadTex(0);
+    // plaque under frame (with safe font fallback so stylized titles render cleanly)
+    const ar=artistOf(Pc.key==='xr'?'eth':Pc.key,it),lt=canvasTex(512,112,(c,W0,H0)=>{
+      c.fillStyle='#060509';c.fillRect(0,0,W0,H0);c.fillStyle='#FFD400';c.fillRect(0,0,W0,5);c.fillStyle='#7a1022';c.fillRect(0,H0-5,W0,5);
+      c.textAlign='center';c.textBaseline='middle';let fs=38;const fnt='400 '+fs+'px Anton, Impact, "Noto Sans", "DejaVu Sans", sans-serif';
+      c.font=fnt;const T0=String(it[0]).replace(/^[\u201C"]+|[\u201D"]+$/g,'').toUpperCase();const tw=c.measureText(T0).width;
+      if(tw>W0-40){fs=Math.max(16,Math.floor(fs*(W0-40)/tw));c.font='400 '+fs+'px Anton, Impact, "Noto Sans", "DejaVu Sans", sans-serif'}
+      c.fillStyle='#FFD400';c.fillText(T0,W0/2,44);c.font='700 20px "Space Mono", "DejaVu Sans Mono", monospace';c.fillStyle='#e8e0c4';
+      c.fillText((ar?'BY '+ar:'ARTIST NOT LISTED').toUpperCase().slice(0,40),W0/2,84)});
+    const lb=add(new THREE.Mesh(new THREE.PlaneGeometry(1.45,.31),new THREE.MeshBasicMaterial({map:lt,toneMapped:false})));
+    {const p=at(0,-h/2-.3,.085);lb.position.set(p[0],p[1],p[2])}lb.rotation.y=s.ry;
+    // soft warm wash behind each piece (no dynamic lights)
+    const cn=add(new THREE.Mesh(new THREE.PlaneGeometry(Math.max(w,1.6)+.9,LONG+1.2),coneM));{const p=at(0,-.04,.095);cn.position.set(p[0],p[1],p[2])}cn.rotation.y=s.ry;
+    const nrm=new THREE.Vector3(s.nx,0,s.nz),pos=new THREE.Vector3(o.x+s.x+s.nx*.3,y,o.z+s.z+s.nz*.3);
+    H.specials.push({special:'troom-art',mesh:pm,pick:[pm],pos,nrm,d2:1e9,act(){openCard(0,false,{it,key:Pc.key,tag:'THE T ROOM'});const cn2=document.getElementById('cnum');if(cn2)cn2.textContent='THE T ROOM · DISPLAY COPY'},
+      prompt:t=>'<b>'+esc(it[0])+'</b>'+(ar?' · by '+esc(ar):'')+' — '+(t?'tap VIEW':'click or press E'),btn:'VIEW'})});
+  TRM.pcam=new THREE.PerspectiveCamera();TRM.pcam.matrixAutoUpdate=true;
+  console.info('troom: The T Room built at',o.x,o.z,'pieces',n,'of',TRM.pieces.length,'slots',CAPN,DEP+'x'+(HW*2)+'x'+HH,JSON.stringify(cnt))}
+function troomJump(inn){if(!TRM.on)return;troomBuild();const S=TRM.S,D=TRM.D;if(!D)return;
+  if(inn){placeAt(TRM.pX+D.x-1.4,S.z+D.z,Math.PI/2);TRM.inside=true;$('roomtag').textContent='ATRIUM · THE T ROOM'}
+  else{placeAt(TRM.pX+1.8,S.z,-Math.PI/2);TRM.inside=false;lastRoom=-1}TRM.cool=.4}
+function troomCross(inn){const D=TRM.D;if(!D)return;
+  if(inn){troomBuild();P.x+=D.x;P.z+=D.z;TRM.inside=true;$('roomtag').textContent='ATRIUM · THE T ROOM'}
+  else{P.x-=D.x;P.z-=D.z;TRM.inside=false;lastRoom=-1}TRM.cool=.25}
+function troomTick(dt){if(!TRM.on||!world||world.key!=='hub'||UNI.act!=='hub'||!UNI.W.hub)return;const S=TRM.S;
+  if(!TRM.doorBuilt){try{buildTroomDoor(UNI.W.hub)}catch(e){console.warn('troom door',e);TRM.on=false;return}}
+  if(!TRM.built){const d=Math.hypot(P.x-S.x,P.z-S.z);if(d<26||(TRM.idle=(TRM.idle||0)+dt)>7)troomBuild();if(!TRM.built)return}
+  const D=TRM.D;if(!D)return;if(TRM.cool>0)TRM.cool-=dt;
+  const lx=P.x-D.x,lz=P.z-D.z;TRM.inside=Math.abs(lx-(TRM.pX-TRM.DEP/2))<TRM.DEP/2+1.2&&Math.abs(lz-S.z)<TRM.HW+1.2;
+  if(TRM.cool<=0){
+    if(!TRM.inside){if(Math.abs(P.z-S.z)<TRM.hz+.05&&P.x<TRM.pX+TRM.m&&P.x>TRM.pX-1&&(P.vx<-.05||P.x<TRM.pX-TRM.m-.02))troomCross(true)}
+    else{if(Math.abs(lz-S.z)<TRM.hz+.05&&lx>TRM.pX-TRM.m&&lx<TRM.pX+1&&(P.vx>.05||lx>TRM.pX+TRM.m+.02))troomCross(false)}}
+  if(TRM.inside&&$('roomtag').textContent!=='ATRIUM · THE T ROOM')$('roomtag').textContent='ATRIUM · THE T ROOM'}
+const _tf=new THREE.Frustum(),_tm=new THREE.Matrix4(),_ts=new THREE.Sphere();
+function troomPortal(scn,cam){if(!TRM.on||!TRM.built||!world||world.key!=='hub'||UNI.act!=='hub')return;const pane=TRM.inside?TRM.paneIn:TRM.paneHub;if(!pane)return;
+  const S=TRM.S,D=TRM.D,cx=TRM.inside?TRM.pX+D.x:TRM.pX,cz=TRM.inside?S.z+D.z:S.z;const d=Math.hypot(P.x-cx,P.z-cz);if(d>34)return;
+  _tm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);_tf.setFromProjectionMatrix(_tm);_ts.center.set(cx,S.h/2,cz);_ts.radius=3.5;if(!_tf.intersectsSphere(_ts))return;
+  if((TRM.fr++&1)&&TRM.rt)return;
+  renderer.getDrawingBufferSize(_av);const sc=d<12?.5:.35,w=Math.max(128,Math.round(_av.x*sc)),h=Math.max(128,Math.round(_av.y*sc));
+  if(!TRM.rt||TRM.rt.width!==w||TRM.rt.height!==h){if(TRM.rt)TRM.rt.dispose();TRM.rt=new THREE.WebGLRenderTarget(w,h,{type:THREE.UnsignedByteType});TRM.rt.isXRRenderTarget=true;TRM.rt.texture.colorSpace=THREE.SRGBColorSpace}
+  const pc=TRM.pcam;pc.position.copy(cam.position);pc.quaternion.copy(cam.quaternion);pc.position.x+=TRM.inside?-D.x:D.x;pc.position.z+=TRM.inside?-D.z:D.z;pc.near=cam.near;pc.far=cam.far;pc.updateMatrixWorld();pc.projectionMatrix.copy(cam.projectionMatrix);pc.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
+  if(TRM.inside)TRM.clip.set(new THREE.Vector3(1,0,0),-TRM.pX);else TRM.clip.set(new THREE.Vector3(-1,0,0),TRM.pX+D.x);
+  for(const p of TRM.panes)p.visible=false;const cp=renderer.clippingPlanes;renderer.clippingPlanes=[TRM.clip];
+  renderer.setRenderTarget(TRM.rt);renderer.render(scn,pc);renderer.setRenderTarget(null);renderer.clippingPlanes=cp;for(const p of TRM.panes)p.visible=true;
+  const M=troomDoorMat();M.uniforms.tP.value=TRM.rt.texture;M.uniforms.uRes.value.copy(_av);M.uniforms.uT.value=GL_T.value;
+  if(pane.material!==M){if(pane.material&&!pane.material.map)pane.material.dispose();pane.material=M}}
+
 // ---------- loop ----------
 let last=performance.now(),fr=0,lastRoom=-1;
 function roomAt(x,z){let best=-1,bd=1e9;const rs=world.rooms;for(let i=0;i<rs.length;i++){const r=rs[i].rect;const dx=Math.max(Math.abs(x-r.x)-r.w/2,0),dz=Math.max(Math.abs(z-r.z)-r.d/2,0);const d=dx*dx+dz*dz;if(d<bd){bd=d;best=i;if(d===0)break}}return bd<100?best:-1}
@@ -6211,7 +6561,7 @@ setInterval(()=>{const idle=world&&!overlayOpen()&&cardK<0&&$('enter').classList
 }
 window.__ttImm={wake,idle:()=>root.classList.contains('ttidle'),post:ttPost};}
 // (auto-enter moved above: it now runs behind the loading screen, before it fades)
-window.__tt={MCD,mcdJump,isMcDonaldsPiece,mcdCollect,NEON,ARC,arcCross,arcJump,arcPlay,arcClose,arcBuild,FEAT,PEEK,PADS,mktLinks,THREE,PHOTO,FAU,photoSet,photoApply,TST,SKY,skyMode,vaultGo,tstCount,GUIDE,RT,rtMsg,RTX,GFX,GFX_TIER,gfxSet,gfxPulse,gfxRender,PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
+window.__tt={MCD,mcdJump,isMcDonaldsPiece,mcdCollect,TRM,troomJump,troomCross,troomBuild,troomCollect,NEON,ARC,arcCross,arcJump,arcPlay,arcClose,arcBuild,FEAT,PEEK,PADS,mktLinks,THREE,PHOTO,FAU,photoSet,photoApply,TST,SKY,skyMode,vaultGo,tstCount,GUIDE,RT,rtMsg,RTX,GFX,GFX_TIER,gfxSet,gfxPulse,gfxRender,PRIZE,prizeGo,prizeArrive,prizeArrivalUI,NPC,RET,retInside,navPath,uniLocal,UNI,uniOverhead,uniGoto,uniActivate,uniBuildAll,hubPorts,rotY,SCENE0,GAIT,scene,renderer,P,OUT,VP,joy,look,camera,pickAt,collide,S,setMode,gotoRoom,stepRoom,showRooms,showMenu,hideMenu,standBefore,placeAt,roomAt,closeCard,showHint,hideHint,get touchMode(){return touchMode},get hintOn(){return hintOn},get menuOpen(){return menuOpen},get cardK(){return cardK},toOutside,goDoor,get world(){return world},enterGallery,openCard,activate,get loaded(){return world&&world.loaded},get vblocked(){return vBlocked},TOUR,SND,RT,SECRET,tourStart,tourStop,tourPick,standFor,tourNext,tourTogglePause,tourFindPath,tourSegsOK,tourChooser,boxIn,losClear,navFree,tourFree,navPath,todState,nyHour,rtMsg,get cardFull(){return $('card').classList.contains('full')}};
 </script>
 <script src="tag-wall.js?v=3" defer></script><!-- live Tag Wall in the lobby (tt-tagwall API) -->
 </body>
