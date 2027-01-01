@@ -6300,15 +6300,131 @@ function troomBuild(){if(TRM.built||!TRM.on)return;const H=UNI.W.hub;if(!H||!H.g
   const rn=add(new THREE.Mesh(new THREE.PlaneGeometry(DEP-2.4,3.1),new THREE.MeshBasicMaterial({map:rt,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));
   rn.rotation.x=-Math.PI/2;rn.position.set(-DEP/2,.011,0);
 
-  // dark coffered nave ceiling
-  const ct=canvasTex(256,256,(c,w,h)=>{
-    c.fillStyle='#050408';c.fillRect(0,0,w,h);
-    c.strokeStyle='#1b1622';c.lineWidth=8;c.strokeRect(4,4,w-8,h-8);
-    c.strokeStyle='rgba(255,212,0,0.22)';c.lineWidth=2;c.strokeRect(18,18,w-36,h-36);
-  });
-  ct.wrapS=ct.wrapT=THREE.RepeatWrapping;ct.repeat.set(DEP/3.5,HW*2/3.5);
-  const ce=add(new THREE.Mesh(new THREE.PlaneGeometry(DEP,HW*2),new THREE.MeshBasicMaterial({map:ct})));
-  ce.rotation.x=Math.PI/2;ce.position.set(-DEP/2,HH,0);
+  // pointed gothic vault above the existing 5.6 m walls; lower walls and artwork stay unchanged
+  const VPEAK=11.6;TRM.peak=VPEAK;
+  const vaultY=z=>{const t=Math.min(1,Math.abs(z)/HW);return HH+(VPEAK-HH)*(1-.35*t-.65*t*t)};
+  {
+    const ct=canvasTex(256,256,(c,w,h)=>{
+      c.fillStyle='#17111f';c.fillRect(0,0,w,h);
+      for(let y=0;y<256;y+=32)for(let x=-64;x<256;x+=64){
+        const xx=x+((y/32)%2?32:0),v=(x*7+y*3)%5;
+        c.fillStyle=v===0?'#1d1627':'#191322';c.fillRect(xx+1,y+1,62,30);
+        c.strokeStyle='#0c0911';c.lineWidth=2;c.strokeRect(xx,y,64,32);
+      }
+    });
+    ct.wrapS=ct.wrapT=THREE.RepeatWrapping;
+    const SEG=24,BAYS=19,bay=DEP/BAYS;
+    const pos=[],uv=[];
+    const tri=(a,b,c,ta,tb,tc)=>{pos.push(...a,...b,...c);uv.push(...ta,...tb,...tc)};
+    for(let b=0;b<BAYS;b++)for(let i=0;i<SEG;i++){
+      const x0=-b*bay,x1=-(b+1)*bay,z0=-HW+2*HW*i/SEG,z1=-HW+2*HW*(i+1)/SEG;
+      const p00=[x0,vaultY(z0),z0],p01=[x0,vaultY(z1),z1],p10=[x1,vaultY(z0),z0],p11=[x1,vaultY(z1),z1];
+      const t00=[x0/3.5,i/SEG*8],t01=[x0/3.5,(i+1)/SEG*8],t10=[x1/3.5,i/SEG*8],t11=[x1/3.5,(i+1)/SEG*8];
+      tri(p00,p10,p11,t00,t10,t11);tri(p00,p11,p01,t00,t11,t01);
+    }
+    const vg=new THREE.BufferGeometry();vg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));vg.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));vg.computeVertexNormals();
+    const vm=add(new THREE.Mesh(vg,new THREE.MeshBasicMaterial({map:ct,side:THREE.DoubleSide})));vm.name='troom-vault';
+
+    // close both ends of the vault
+    const ep=[...[]],eu=[];
+    for(const x of [0,-DEP])for(let i=0;i<SEG;i++){
+      const z0=-HW+2*HW*i/SEG,z1=-HW+2*HW*(i+1)/SEG;
+      const a=[x,HH,z0],b=[x,vaultY(z0),z0],c=[x,vaultY(z1),z1],d=[x,HH,z1];
+      ep.push(...a,...b,...c,...a,...c,...d);eu.push(z0/3.5,0,z0/3.5,(vaultY(z0)-HH)/3.5,z1/3.5,(vaultY(z1)-HH)/3.5,z0/3.5,0,z1/3.5,(vaultY(z1)-HH)/3.5,z1/3.5,0);
+    }
+    const eg=new THREE.BufferGeometry();eg.setAttribute('position',new THREE.Float32BufferAttribute(ep,3));eg.setAttribute('uv',new THREE.Float32BufferAttribute(eu,2));eg.computeVertexNormals();
+    add(new THREE.Mesh(eg,new THREE.MeshBasicMaterial({map:ct,side:THREE.DoubleSide}))).name='troom-vault-ends';
+
+    // all transverse, diagonal and longitudinal ribs merged into two meshes
+    const unit=new THREE.BoxGeometry(1,1,1).toNonIndexed(),up=unit.attributes.position,un=unit.attributes.normal;
+    const ribP=[[],[]],ribN=[[],[]];
+    const X=new THREE.Vector3(1,0,0),tmp=new THREE.Vector3(),nt=new THREE.Vector3(),mat=new THREE.Matrix4(),quat=new THREE.Quaternion();
+    const beam=(kind,a,b,w,d)=>{
+      const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),dir=B.clone().sub(A),len=dir.length();if(len<1e-5)return;
+      quat.setFromUnitVectors(X,dir.divideScalar(len));mat.compose(A.add(B).multiplyScalar(.5),quat,new THREE.Vector3(len+.025,w,d));
+      for(let k=0;k<up.count;k++){tmp.fromBufferAttribute(up,k).applyMatrix4(mat);ribP[kind].push(tmp.x,tmp.y,tmp.z);nt.fromBufferAttribute(un,k).applyQuaternion(quat);ribN[kind].push(nt.x,nt.y,nt.z)}
+    };
+    for(let b=0;b<=BAYS;b++){
+      const x=Math.min(-.18,Math.max(-DEP+.18,-b*bay));
+      for(let i=0;i<SEG;i++){
+        const z0=-HW+2*HW*i/SEG,z1=-HW+2*HW*(i+1)/SEG;
+        beam(0,[x,vaultY(z0)-.13,z0],[x,vaultY(z1)-.13,z1],.30,.30);
+        beam(1,[x,vaultY(z0)-.29,z0],[x,vaultY(z1)-.29,z1],.045,.045);
+      }
+    }
+    for(let b=0;b<BAYS;b++){
+      const x0=-b*bay,x1=-(b+1)*bay;
+      for(const s of [-1,1])for(let i=0;i<12;i++){
+        const t0=i/12,t1=(i+1)/12;
+        const za=s*HW*(1-t0*2),zb=s*HW*(1-t1*2);
+        beam(0,[x0+(x1-x0)*t0,vaultY(za)-.09,za],[x0+(x1-x0)*t1,vaultY(zb)-.09,zb],.13,.13);
+      }
+      beam(0,[x0,VPEAK-.12,0],[x1,VPEAK-.12,0],.16,.16);
+      beam(1,[x0,VPEAK-.22,0],[x1,VPEAK-.22,0],.04,.04);
+    }
+    for(const s of [-1,1])beam(0,[0,HH+.02,s*(HW-.08)],[-DEP,HH+.02,s*(HW-.08)],.22,.22);
+    ribP.forEach((p,k)=>{const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.Float32BufferAttribute(p,3));rg.setAttribute('normal',new THREE.Float32BufferAttribute(ribN[k],3));rg.computeBoundingSphere();
+      const m=add(new THREE.Mesh(rg,new THREE.MeshBasicMaterial({color:k?0xb99400:0x49385a,side:THREE.DoubleSide})));m.name=k?'troom-vault-gold':'troom-vault-ribs'});
+    unit.dispose();
+
+    // two blocks of dark gothic wooden pews, leaving the entrance, both walkways and the altar area clear
+    const inner=1.95,outer=7.55,PL=outer-inner,pc=(inner+outer)/2;
+    const pewX=[];
+    for(let i=0,x=-7;x>=-75.5;i++,x=-7-i*2.4){if(i===9||i===19)continue;pewX.push(x)}
+    const pp=[],pn=[],col=[];
+    const boxG=new THREE.BoxGeometry(1,1,1).toNonIndexed();
+    const faceShade=(nx,ny,nz)=>ny>.5?1.35:ny<-.5?.55:Math.abs(nx)>.5?1:.8;
+    const addTri=(a,b,c,hex)=>{
+      const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),C=new THREE.Vector3(...c);
+      const N=new THREE.Vector3().subVectors(B,A).cross(new THREE.Vector3().subVectors(C,A)).normalize();
+      const color=new THREE.Color(hex).multiplyScalar(faceShade(N.x,N.y,N.z));
+      for(const v of [a,b,c]){pp.push(...v);pn.push(N.x,N.y,N.z);col.push(color.r,color.g,color.b)}
+    };
+    const part=(x,y,z,sx,sy,sz,hex,rz=0)=>{
+      mat.compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),rz),new THREE.Vector3(sx,sy,sz));
+      const P0=boxG.attributes.position,N0=boxG.attributes.normal;
+      for(let k=0;k<P0.count;k++){
+        tmp.fromBufferAttribute(P0,k).applyMatrix4(mat);nt.fromBufferAttribute(N0,k);
+        const color=new THREE.Color(hex).multiplyScalar(faceShade(nt.x,nt.y,nt.z));
+        pp.push(tmp.x,tmp.y,tmp.z);pn.push(nt.x,nt.y,nt.z);col.push(color.r,color.g,color.b);
+      }
+    };
+    // the backs are toward the entrance (+X), so the seats face the altar (-X)
+    part(0,.46,0,.56,.08,PL,0x6b3e22);
+    part(.04,.425,0,.60,.035,PL,0x3d2113);
+    part(.29,.68,0,.09,.55,PL,0x5a321c,-.10);
+    part(.32,.965,0,.16,.06,PL,0x7a4a28);
+    part(.36,.62,0,.13,.035,PL,0x4a2917);
+    part(-.02,.12,0,.62,.10,PL-.12,0x321b10);
+    for(const z of [-PL/2+.06,0,PL/2-.06]){
+      const end=z!==0;
+      part(.04,.45,z,.84,.90,end?.12:.10,0x4b2a17);
+      if(end){
+        // pointed gothic end panel with a small brass inlay
+        const h=.90,top=1.08,x0=-.38,x1=.46,z0=z-.06,z1=z+.06;
+        const a=[x0,h,z0],b=[x1,h,z0],c=[.04,top,z0],d=[x0,h,z1],e=[x1,h,z1],f=[.04,top,z1];
+        addTri(a,c,b,0x59321c);addTri(d,e,f,0x59321c);
+        addTri(a,d,f,0x3f2314);addTri(a,f,c,0x3f2314);
+        addTri(b,c,f,0x3f2314);addTri(b,f,e,0x3f2314);
+        const out=z<0?z0-.006:z1+.006;
+        addTri([-.16,.57,out],[.04,.31,out],[.24,.57,out],0x9c7820);
+        addTri([-.16,.57,out],[.24,.57,out],[.04,.83,out],0x9c7820);
+      }
+    }
+    // brass-colored line along the upper backrest
+    part(.365,.88,0,.018,.025,PL,0xa98225);
+    const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.Float32BufferAttribute(pp,3));pg.setAttribute('normal',new THREE.Float32BufferAttribute(pn,3));pg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));pg.computeBoundingSphere();boxG.dispose();
+    const pm=new THREE.InstancedMesh(pg,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}),pewX.length*2);
+    let nP=0;TRM.pews=[];
+    for(const x of pewX)for(const s of [-1,1]){
+      mat.makeTranslation(x,0,s*pc);pm.setMatrixAt(nP++,mat);
+      box(x+.04,s*pc,.46,PL/2);
+      TRM.pews.push({x,z:s*pc,inner,outer});
+    }
+    pm.instanceMatrix.needsUpdate=true;pm.computeBoundingSphere();pm.name='troom-pews';add(pm);
+    // reserved open area at the altar for the future centerpiece video
+    TRM.centerpieceArea={x:-DEP,z:0,clearFrom:-76,width:6.6};
+  }
 
   // walls: obsidian chapel stone with gothic blind-arch relief + dark dado + gold rail
   const wt=canvasTex(512,512,(c,w,h)=>{
@@ -6351,11 +6467,7 @@ function troomBuild(){if(TRM.built||!TRM.on)return;const H=UNI.W.hub;if(!H||!H.g
   for(const zz of [-HW+.03,HW-.03]){G2(-DEP/2,.08,zz,DEP,.05,.04);G2(-DEP/2,HH-.10,zz,DEP,.06,.04)}
   G2(-DEP+.03,.08,0,.04,.05,HW*2);G2(-DEP+.03,HH-.10,0,.04,.06,HW*2);
   G2(-.04,S.h/2,hz+.05,.06,S.h,.06);G2(-.04,S.h/2,-hz-.05,.06,S.h,.06);G2(-.04,S.h+.05,0,.06,.06,hz*2+.16);
-  // transverse chapel ceiling beams every 4.5 m
-  for(let x=-4.0;x>-DEP+2.0;x-=4.5){
-    R2(x,HH-.14,0,.22,.24,HW*2-.2);
-    G2(x,HH-.27,0,.04,.03,HW*2-.4);
-  }
+  // the vault ribs above replace the former flat ceiling beams
   const putIM=(mat,arr)=>{if(!arr.length)return;const im=new THREE.InstancedMesh(BG,mat,arr.length),m4=new THREE.Matrix4(),q0=new THREE.Quaternion();
     arr.forEach((a,i)=>{m4.compose(new THREE.Vector3(a[0],a[1],a[2]),q0,new THREE.Vector3(a[3],a[4],a[5]));im.setMatrixAt(i,m4)});im.instanceMatrix.needsUpdate=true;add(im)};
   putIM(goldM,gS);putIM(ribM,rS);
@@ -6364,14 +6476,14 @@ function troomBuild(){if(TRM.built||!TRM.on)return;const H=UNI.W.hub;if(!H||!H.g
   const pendXs=[];for(let x=-4.5;x>-DEP+3.0;x-=6.2)pendXs.push(x);
   const pendZs=[-3.6,3.6];
   const nPend=pendXs.length*pendZs.length;
-  const cordIM=new THREE.InstancedMesh(new THREE.CylinderGeometry(.012,.012,1.15,6),new THREE.MeshBasicMaterial({color:0x1a1720}),nPend);
+  const cordIM=new THREE.InstancedMesh(new THREE.CylinderGeometry(.014,.014,1,6),new THREE.MeshBasicMaterial({color:0x1a1720}),nPend);
   const lanIM=new THREE.InstancedMesh(new THREE.CylinderGeometry(.15,.19,.42,8),new THREE.MeshBasicMaterial({color:0x141118}),nPend);
   const bulbIM=new THREE.InstancedMesh(new THREE.CylinderGeometry(.11,.13,.30,8),new THREE.MeshBasicMaterial({color:0xffe484,toneMapped:false}),nPend);
   const haloM=new THREE.MeshBasicMaterial({map:texGlow(),color:0xFFD400,transparent:true,opacity:.28,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
   const poolM=new THREE.MeshBasicMaterial({map:texGlow(),color:0xffcf6e,transparent:true,opacity:.14,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
   let pi=0;const m4p=new THREE.Matrix4(),q0p=new THREE.Quaternion(),s1=new THREE.Vector3(1,1,1);
   for(const x of pendXs)for(const z of pendZs){
-    m4p.compose(new THREE.Vector3(x,HH-.58,z),q0p,s1);cordIM.setMatrixAt(pi,m4p);
+    {const bottom=HH-1.05,top=vaultY(z)-.1;m4p.compose(new THREE.Vector3(x,(bottom+top)/2,z),q0p,new THREE.Vector3(1,top-bottom,1));cordIM.setMatrixAt(pi,m4p);}
     m4p.compose(new THREE.Vector3(x,HH-1.26,z),q0p,s1);lanIM.setMatrixAt(pi,m4p);
     m4p.compose(new THREE.Vector3(x,HH-1.28,z),q0p,s1);bulbIM.setMatrixAt(pi,m4p);
     pi++;
@@ -6391,14 +6503,99 @@ function troomBuild(){if(TRM.built||!TRM.on)return;const H=UNI.W.hub;if(!H||!H.g
   H.specials.push({special:'troomexit',mesh:pane,pick:[pane],pos:new THREE.Vector3(o.x-.2,S.h/2,o.z),nrm:new THREE.Vector3(-1,0,0),d2:1e9,act:()=>troomJump(false),
     prompt:t=>'<b>BACK TO THE LOBBY</b> · just walk through the door'+(t?' — or tap GO':' — or press E'),btn:'GO'});
 
-  // hero far altar wall (x = -DEP, z = 0): stained-glass glitch lancet window + glowing "THE T ROOM" sign
-  const sgW=3.2,sgH=4.05,fx=-DEP+.07;
+  // far altar wall: stained-glass window and THE T ROOM sign above the freestanding centerpiece
+  const fx=-DEP+.07;
+  const sgH=3.35,sgW=sgH*3.2/4.05,sgY=8.02+sgH/2;
   const sgMesh=add(new THREE.Mesh(new THREE.PlaneGeometry(sgW,sgH),new THREE.MeshBasicMaterial({map:troomStainedGlassTex(768,960),toneMapped:false})));
-  sgMesh.position.set(fx,2.18,0);sgMesh.rotation.y=Math.PI/2;
-  const sgGlow=add(new THREE.Mesh(new THREE.PlaneGeometry(5.6,5.0),new THREE.MeshBasicMaterial({map:texGlow(),color:0xFFD400,transparent:true,opacity:.26,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));
-  sgGlow.position.set(fx+.04,2.35,0);sgGlow.rotation.y=Math.PI/2;
-  const inSign=add(new THREE.Mesh(new THREE.PlaneGeometry(4.6,1.02),new THREE.MeshBasicMaterial({map:troomSignTex(1024,228,''),toneMapped:false})));
-  inSign.position.set(fx+.03,4.85,0);inSign.rotation.y=Math.PI/2;
+  sgMesh.position.set(fx,sgY,0);sgMesh.rotation.y=Math.PI/2;sgMesh.name='troom-stained-glass';
+  const sgGlow=add(new THREE.Mesh(new THREE.PlaneGeometry(4.8,4.8),new THREE.MeshBasicMaterial({map:texGlow(),color:0xFFD400,transparent:true,opacity:.26,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));
+  sgGlow.position.set(fx+.04,sgY,0);sgGlow.rotation.y=Math.PI/2;
+  const inSign=add(new THREE.Mesh(new THREE.PlaneGeometry(3.1,3.1*228/1024),new THREE.MeshBasicMaterial({map:troomSignTex(1024,228,''),toneMapped:false})));
+  inSign.position.set(fx+.03,7.36,0);inSign.rotation.y=Math.PI/2;
+
+  // ---- centerpiece: Coty's own neon cross sign (standalone media, not part of the NFT data)
+  {
+    const base='./',VW=3.9,VH=5.2,bottom=1.32,cy=bottom+VH/2,cx=-DEP+1.0;
+    const dark=new THREE.MeshBasicMaterial({color:0x100c14}),stone=new THREE.MeshBasicMaterial({color:0x241c2b});
+    const gold=new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false}),dimGold=new THREE.MeshBasicMaterial({color:0x9c7c12,toneMapped:false});
+    const slab=(name,mat,x,y,z,sx,sy,sz)=>{const m=add(new THREE.Mesh(BG,mat));m.name=name;m.scale.set(sx,sy,sz);m.position.set(x,y,z);return m};
+    const plane=(w,h,mat,x,y,z=0)=>{const m=add(new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat));m.position.set(x,y,z);m.rotation.y=Math.PI/2;return m};
+
+    // mount the room sign directly above the screen so the foreground screen cannot hide it
+    inSign.position.set(cx-.02,cy+VH/2+.21+.08+1.55*228/1024,0);
+    slab('troom-centerpiece-sign-back',dark,cx-.08,inSign.position.y,0,.08,.77,3.2);
+
+    // stepped altar platform
+    slab('troom-altar-step-1',stone,-DEP+1.35,.10,0,2.7,.20,5.4);
+    slab('troom-altar-step-2',dark,-DEP+1.20,.29,0,2.4,.18,4.9);
+    slab('troom-altar-trim-1',dimGold,-DEP+2.705,.17,0,.025,.035,5.4);
+    slab('troom-altar-trim-2',dimGold,-DEP+2.405,.35,0,.025,.035,4.9);
+    for(const s of [-1,1]){
+      slab('troom-centerpiece-support',stone,cx-.16,.85,s*1.45,.24,1.05,.24);
+      slab('troom-centerpiece-support-trim',dimGold,cx-.035,.85,s*1.45,.02,.85,.035);
+    }
+    box(-DEP+1.35,0,1.35,2.7);
+
+    // soft #FFD400 halo following the rectangular frame; no real-time light
+    const haloTex=canvasTex(512,640,(c,w,h)=>{
+      c.clearRect(0,0,w,h);
+      const x=48,y=48,ww=w-96,hh=h-96;
+      c.shadowColor='#FFD400';
+      for(const [blur,lw,alpha] of [[38,20,.65],[24,12,.8],[10,6,1]]){
+        c.shadowBlur=blur;c.strokeStyle='rgba(255,212,0,'+alpha+')';c.lineWidth=lw;c.strokeRect(x,y,ww,hh);
+      }
+    });
+    const halo=plane(5.0,6.15,new THREE.MeshBasicMaterial({map:haloTex,transparent:true,opacity:.72,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false}),cx-.22,cy);
+    halo.name='troom-centerpiece-halo';
+
+    slab('troom-centerpiece-housing',dark,cx,cy,0,.20,VH+.30,VW+.30);
+    const frame=(hw,hh,t,mat,dx)=>{
+      for(const s of [-1,1]){
+        slab('troom-centerpiece-frame',mat,cx+dx,cy+s*hh,0,.08,t,hw*2+t);
+        slab('troom-centerpiece-frame',mat,cx+dx,cy,s*hw,.08,hh*2+t,t);
+      }
+    };
+    frame(VW/2+.065,VH/2+.065,.075,gold,.13);
+    frame(VW/2+.19,VH/2+.19,.035,dimGold,.08);
+    // small gothic ornaments on the sides of the frame
+    for(const s of [-1,1]){
+      const f=add(new THREE.Mesh(new THREE.OctahedronGeometry(.12,0),gold));
+      f.scale.set(.35,1.8,.65);f.position.set(cx+.12,cy,s*(VW/2+.19));
+    }
+
+    const poster=texLoader.load(base+'hi/troom-therapy-will-find-you.webp');poster.colorSpace=THREE.SRGBColorSpace;poster.anisotropy=4;
+    const mat=new THREE.MeshBasicMaterial({map:poster,toneMapped:false});
+    const scr=plane(VW,VH,mat,cx+.115,cy);scr.name='troom-centerpiece';scr.userData.special=1;
+
+    const plaqueTex=canvasTex(1024,224,(c,w,h)=>{
+      c.fillStyle='#060509';c.fillRect(0,0,w,h);c.fillStyle='#FFD400';c.fillRect(0,0,w,8);c.fillRect(0,h-8,w,8);
+      c.textAlign='center';c.textBaseline='middle';c.fillStyle='#FFD400';c.font='400 86px Anton, Impact, "Noto Sans", "DejaVu Sans", sans-serif';
+      c.fillText('THERAPY WILL FIND YOU',w/2,78);
+      c.fillStyle='#e8e0c4';c.font='700 42px "Space Mono", "DejaVu Sans Mono", monospace';c.fillText('BY MR. TOASTY',w/2,160);
+    });
+    slab('troom-centerpiece-plaque-stand',stone,cx+.65,.72,0,.65,.68,2.9);
+    const plaque=plane(2.8,.56,new THREE.MeshBasicMaterial({map:plaqueTex,toneMapped:false}),cx+.985,.78);
+    plaque.name='troom-centerpiece-plaque';
+
+    // soundless loop; load lazily and stop when the visitor leaves the room and its doorway
+    const vid=document.createElement('video');vid.muted=true;vid.defaultMuted=true;vid.loop=true;vid.playsInline=true;vid.preload='none';vid.crossOrigin='anonymous';
+    vid.setAttribute('muted','');vid.setAttribute('playsinline','');vid.setAttribute('webkit-playsinline','');vid.setAttribute('loop','');
+    vid.style.cssText='position:fixed;left:-4px;top:-4px;width:1px;height:1px;opacity:0;pointer-events:none';
+    document.body.appendChild(vid);
+    let vt=null,lastTry=0;
+    const swap=()=>{if(vid.readyState<2)return;if(!vt){vt=new THREE.VideoTexture(vid);vt.colorSpace=THREE.SRGBColorSpace;vt.minFilter=THREE.LinearFilter;vt.magFilter=THREE.LinearFilter;vt.generateMipmaps=false}
+      if(mat.map!==vt){mat.map=vt;mat.needsUpdate=true}};
+    vid.addEventListener('loadeddata',swap);vid.addEventListener('playing',swap);
+    const wanted=()=>!!(world&&world.key==='hub'&&UNI.act==='hub'&&!document.hidden&&(TRM.inside||Math.hypot(P.x-TRM.S.x,P.z-TRM.S.z)<18));
+    const play=()=>{if(!wanted())return;if(!vid.getAttribute('src')){vid.preload='auto';vid.src=base+'v/troom-therapy-will-find-you.mp4'}
+      lastTry=performance.now();try{const p=vid.play();if(p&&p.then)p.then(swap).catch(()=>{})}catch(_){}};
+    const update=()=>{if(wanted()){if(vid.paused&&performance.now()-lastTry>1200)play()}else if(!vid.paused)vid.pause()};
+    TRM.centerpiece={vid,scr,plaque,mat,play,update,get swapped(){return !!vt&&mat.map===vt},width:VW,height:VH,x:cx,y:cy};
+    TRM.stainedGlass=sgMesh;TRM.innerSign=inSign;
+    for(const ev of ['pointerdown','touchstart','keydown'])addEventListener(ev,()=>{if(wanted()&&vid.paused)play()},{passive:true});
+    H.specials.push({special:'troom-centerpiece',mesh:scr,pick:[scr,plaque],pos:new THREE.Vector3(o.x+cx+.4,cy,o.z),nrm:new THREE.Vector3(1,0,0),d2:1e9,
+      act:()=>play(),prompt:()=>'<b>THERAPY WILL FIND YOU</b> · by Mr. Toasty',btn:'VIEW'});
+  }
 
   // ---- hang the 77 curated religious pieces with plaques & warm candle-gold wash
   const LONG=1.85;
@@ -6440,7 +6637,7 @@ function troomJump(inn){if(!TRM.on)return;troomBuild();const S=TRM.S,D=TRM.D;if(
 function troomCross(inn){const D=TRM.D;if(!D)return;
   if(inn){troomBuild();P.x+=D.x;P.z+=D.z;TRM.inside=true;$('roomtag').textContent='ATRIUM · THE T ROOM'}
   else{P.x-=D.x;P.z-=D.z;TRM.inside=false;lastRoom=-1}TRM.cool=.25}
-function troomTick(dt){if(!TRM.on||!world||world.key!=='hub'||UNI.act!=='hub'||!UNI.W.hub)return;const S=TRM.S;
+function troomTick(dt){if(TRM.centerpiece)TRM.centerpiece.update();if(!TRM.on||!world||world.key!=='hub'||UNI.act!=='hub'||!UNI.W.hub)return;const S=TRM.S;
   if(!TRM.doorBuilt){try{buildTroomDoor(UNI.W.hub)}catch(e){console.warn('troom door',e);TRM.on=false;return}}
   if(!TRM.built){const d=Math.hypot(P.x-S.x,P.z-S.z);if(d<26||(TRM.idle=(TRM.idle||0)+dt)>7)troomBuild();if(!TRM.built)return}
   const D=TRM.D;if(!D)return;if(TRM.cool>0)TRM.cool-=dt;
