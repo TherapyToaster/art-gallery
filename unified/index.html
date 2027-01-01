@@ -5894,10 +5894,10 @@ function buildMcdDoor(W){if(!MCD.on||MCD.doorBuilt||!W||W.key!=='hub')return;MCD
     const halo=add(new THREE.Mesh(new THREE.TubeGeometry(curve,160,R+.055,10,false),new THREE.MeshBasicMaterial({color:0xFFD400,transparent:true,opacity:.28,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));
     tube.raycast=()=>{};halo.raycast=()=>{};
     MCD.gate={x:gx,z:zc,half:A,peak:TOP,radius:R,tube,halo}}
-  // Golden Arches outline + neon header above the doorway
-  const ar=add(new THREE.Mesh(new THREE.PlaneGeometry(2.3,1.44),new THREE.MeshBasicMaterial({map:mcdArchesTex(),transparent:true,toneMapped:false,depthWrite:false})));ar.position.set(px+S.nx*.06,S.h+.98,pz);ar.rotation.y=ry;
-  const hd=add(new THREE.Mesh(new THREE.PlaneGeometry(4.4,.8),new THREE.MeshBasicMaterial({map:mcdSignTex(110,.84),transparent:true,toneMapped:false,depthWrite:false})));hd.position.set(px+S.nx*.06,S.h+2.12,pz);hd.rotation.y=ry;hd.userData.special=1;
-  const glow=add(new THREE.Mesh(new THREE.PlaneGeometry(5.6,3.4),new THREE.MeshBasicMaterial({map:texGlow(),color:0xDA291C,transparent:true,opacity:.32,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));glow.position.set(px+S.nx*.04,S.h+1.4,pz);glow.rotation.y=ry;
+  // neon header words directly above the doorway arch, Golden Arches outline above the words
+  const ar=add(new THREE.Mesh(new THREE.PlaneGeometry(2.3,1.44),new THREE.MeshBasicMaterial({map:mcdArchesTex(),transparent:true,toneMapped:false,depthWrite:false})));ar.position.set(px+S.nx*.06,S.h+2.30,pz);ar.rotation.y=ry;
+  const hd=add(new THREE.Mesh(new THREE.PlaneGeometry(3.45,.627),new THREE.MeshBasicMaterial({map:mcdSignTex(110,.84),transparent:true,toneMapped:false,depthWrite:false})));hd.position.set(px+S.nx*.06,S.h+1.02,pz);hd.rotation.y=ry;hd.userData.special=1;
+  const glow=add(new THREE.Mesh(new THREE.PlaneGeometry(5.6,3.4),new THREE.MeshBasicMaterial({map:texGlow(),color:0xDA291C,transparent:true,opacity:.32,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));glow.position.set(px+S.nx*.04,S.h+1.6,pz);glow.rotation.y=ry;
   // red / yellow floor marker in front of the door
   const ft=canvasTex(256,64,(c,w,h)=>{for(let i=0;i<8;i++){c.fillStyle=i%2?'#DA291C':'#FFD400';c.fillRect(i*w/8,0,w/8+1,h)}});
   const dm=add(new THREE.Mesh(new THREE.PlaneGeometry(S.w,.42),new THREE.MeshBasicMaterial({map:ft,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})));dm.rotation.x=-Math.PI/2;dm.rotation.z=Math.PI/2;dm.position.set(px+S.nx*1.0,.013,pz);
