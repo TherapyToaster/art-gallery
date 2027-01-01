@@ -5875,6 +5875,21 @@ function buildMcdDoor(W){if(!MCD.on||MCD.doorBuilt||!W||W.key!=='hub')return;MCD
   const bm=add(new THREE.InstancedMesh(new THREE.SphereGeometry(.042,8,6),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,fog:false}),all.length)),m4=new THREE.Matrix4(),cc=new THREE.Color();
   all.forEach((q,i)=>{m4.makeTranslation(px+S.nx*.3,q[0],pz+q[1]);bm.setMatrixAt(i,m4);cc.set(i%2?0xFFD400:0xDA291C);bm.setColorAt(i,cc)});bm.instanceMatrix.needsUpdate=true;if(bm.instanceColor)bm.instanceColor.needsUpdate=true;
   MCD.hubBulbs=bm;MCD.hubNb=all.length;
+  // Golden Arches gateway (Dec 31, Coty asked for golden arches you walk through to get into that room): a big free-standing
+  // double-arch (M) of glowing #FFD400 tubes in front of the atrium doorway. Outer legs stand outside the opening, the middle valley sits
+  // above the neon header, so the doorway and the sign stay clear. 2 draw calls (tubes + additive glow), no lights, no collision.
+  {const gx=px+S.nx*1.35,zc=pz,A=3.3,PK=7.7,VY=6.55,pts=[];
+    const bez=(p0,p1,p2,p3,k)=>{for(let i=1;i<=k;i++){const t=i/k,u=1-t;pts.push([u*u*u*p0[0]+3*u*u*t*p1[0]+3*u*t*t*p2[0]+t*t*t*p3[0],u*u*u*p0[1]+3*u*u*t*p1[1]+3*u*t*t*p2[1]+t*t*t*p3[1]])}};
+    pts.push([-A,0]);pts.push([-A,PK*.62]);
+    bez([-A,PK*.62],[-A,PK*1.02],[-A*.5,PK*1.02],[-A*.5,PK],14);
+    bez([-A*.5,PK],[-A*.5,PK*.93],[0,VY+(PK-VY)*.25],[0,VY],14);
+    bez([0,VY],[0,VY+(PK-VY)*.25],[A*.5,PK*.93],[A*.5,PK],14);
+    bez([A*.5,PK],[A*.5,PK*1.02],[A,PK*1.02],[A,PK*.62],14);
+    pts.push([A,0]);
+    const curve=new THREE.CatmullRomCurve3(pts.map(q=>new THREE.Vector3(gx,q[1],zc+q[0])),false,'centripetal');
+    const tube=add(new THREE.Mesh(new THREE.TubeGeometry(curve,220,.11,8,false),new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false})));
+    const halo=add(new THREE.Mesh(new THREE.TubeGeometry(curve,160,.26,6,false),new THREE.MeshBasicMaterial({color:0xFFD400,transparent:true,opacity:.16,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));
+    MCD.gate={x:gx,z:zc,half:A,peak:PK,valley:VY,tube,halo}}
   // Golden Arches outline + neon header above the doorway
   const ar=add(new THREE.Mesh(new THREE.PlaneGeometry(2.3,1.44),new THREE.MeshBasicMaterial({map:mcdArchesTex(),transparent:true,toneMapped:false,depthWrite:false})));ar.position.set(px+S.nx*.06,S.h+.98,pz);ar.rotation.y=ry;
   const hd=add(new THREE.Mesh(new THREE.PlaneGeometry(4.4,.8),new THREE.MeshBasicMaterial({map:mcdSignTex(110,.84),transparent:true,toneMapped:false,depthWrite:false})));hd.position.set(px+S.nx*.06,S.h+2.12,pz);hd.rotation.y=ry;hd.userData.special=1;
@@ -6006,19 +6021,117 @@ function mcdBuild(){if(MCD.built||!MCD.on)return;const H=UNI.W.hub;if(!H||!H.grp
     const bl=add(new THREE.Mesh(new THREE.SphereGeometry(.08,10,8),bulbM));bl.position.set(x,HH-.86,0);
     const inner=add(new THREE.Mesh(new THREE.CircleGeometry(.44,20),bulbM));inner.rotation.x=Math.PI/2;inner.position.set(x,HH-.915,0);
     const pl=add(new THREE.Mesh(new THREE.PlaneGeometry(4.2,4.2),new THREE.MeshBasicMaterial({map:texPool(),color:0xffd9a0,transparent:true,opacity:.3,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));pl.rotation.x=-Math.PI/2;pl.position.set(x,.016,0)}
-  // ---------- low-profile red-vinyl + chrome diner benches down the centre spine (never block the paintings)
-  const vinylM=new THREE.MeshBasicMaterial({color:0xa8161a}),vinylHiM=new THREE.MeshBasicMaterial({color:0xc8232a}),underM=new THREE.MeshBasicMaterial({map:texPool(),color:0xFFD400,transparent:true,opacity:.45,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
+  // ---------- 50s diner in the middle of the room (Dec 31, Coty: "make the Golden arches have booths in the middle like a 50s dinner
+  // with neon and stuff. put cybertruck napkin holders on the tables"). Replaces the two centre benches. 4 booths a side flank a 3.2 m
+  // centre aisle; ~6.5 m stays open along each long wall. Everything is instanced / merged: 10 draw calls, no lights, no shadows.
+  if(BIG){try{
+  const BX=[12.0,17.2,22.4,27.6],BZ=2.75,BL=2.1;           // booth centres (x), |z| of booth centre, bench length along z
+  const RED=0xc8202a,REDK=0x7a1016,CHR=0xd6dade,CHRD=0x8d939a,BLK=0x141416,WHT=0xf2f2ee,STL=0xb9c0c6;
+  const buckets=new Map(),m4=new THREE.Matrix4(),qq=new THREE.Quaternion(),ee=new THREE.Euler(),vv=new THREE.Vector3(),ss=new THREE.Vector3(),col=new THREE.Color();
+  const put=(key,geo,x,y,z,sx,sy,sz,c,rx,ry,rz)=>{let b=buckets.get(key);if(!b){b={geo,list:[]};buckets.set(key,b)}
+    ee.set(rx||0,ry||0,rz||0);qq.setFromEuler(ee);m4.compose(vv.set(x,y,z),qq,ss.set(sx,sy,sz));b.list.push([m4.clone(),c])};
+  const BXv=(x,y,z,sx,sy,sz,c,ry)=>put('box',BG,x,y,z,sx,sy,sz,c,0,ry,0);
+  const CYL=new THREE.CylinderGeometry(1,1,1,10),SPR=new THREE.SphereGeometry(1,10,7);
+  const cyl=(x,y,z,r,h,c,r2)=>put('cyl',CYL,x,y,z,r,h,r2==null?r:r2,c);
+  // merge bucket into one mesh (vertex colours), so mixed shapes share a draw call
+  const merged=(keys,mat)=>{const parts=[];for(const k of keys){const b=buckets.get(k);if(!b)continue;for(const [mm,c] of b.list){const gg=b.geo.clone().applyMatrix4(mm);const n=gg.attributes.position.count,arr=new Float32Array(n*3);col.set(c);for(let i=0;i<n;i++){arr[i*3]=col.r;arr[i*3+1]=col.g;arr[i*3+2]=col.b}gg.setAttribute('color',new THREE.BufferAttribute(arr,3));for(const a of Object.keys(gg.attributes))if(a!=='position'&&a!=='normal'&&a!=='color')gg.deleteAttribute(a);parts.push(gg.index?gg.toNonIndexed():gg)}}
+    let np=0;for(const p of parts)np+=p.attributes.position.count;const P=new Float32Array(np*3),N=new Float32Array(np*3),C=new Float32Array(np*3);let o=0;
+    for(const p of parts){P.set(p.attributes.position.array,o*3);N.set(p.attributes.normal.array,o*3);C.set(p.attributes.color.array,o*3);o+=p.attributes.position.count}
+    const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(P,3));G.setAttribute('normal',new THREE.BufferAttribute(N,3));G.setAttribute('color',new THREE.BufferAttribute(C,3));return add(new THREE.Mesh(G,mat))};
+  const inst=(key,mat)=>{const b=buckets.get(key);if(!b)return null;const im=add(new THREE.InstancedMesh(b.geo,mat,b.list.length));b.list.forEach(([mm,c],i)=>{im.setMatrixAt(i,mm);im.setColorAt(i,col.set(c))});im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;im.frustumCulled=false;return im};
+  // --- checkerboard floor patch under the diner (black + white), chrome-yellow border
+  const chk=canvasTex(256,256,(c,w,h)=>{const t=w/4;for(let i=0;i<4;i++)for(let j=0;j<4;j++){c.fillStyle=(i+j)%2?'#e9e9e6':'#0b0b0c';c.fillRect(i*t,j*t,t,t)}});
+  chk.wrapS=chk.wrapT=THREE.RepeatWrapping;const fx0=8.6,fx1=31.0,fz=4.9;chk.repeat.set((fx1-fx0)/1.2,fz*2/1.2);chk.anisotropy=4;
+  const fp=add(new THREE.Mesh(new THREE.PlaneGeometry(fx1-fx0,fz*2),new THREE.MeshBasicMaterial({map:chk})));fp.rotation.x=-Math.PI/2;fp.position.set((fx0+fx1)/2,.009,0);
+  for(const sg of [-1,1])BXv((fx0+fx1)/2,.012,sg*(fz+.04),fx1-fx0+.16,.006,.08,0xFFD400);
+  for(const xx of [fx0-.04,fx1+.04])BXv(xx,.012,0,.08,.006,fz*2+.16,0xFFD400);
+  // --- booths: two red-vinyl benches facing each other across a table, along x; bench length along z
+  const seatY=.46,backH=1.22,TWx=1.5,TDz=1.0,THy=.75;
+  const booth=(cx,sg)=>{const cz=sg*BZ;   // rotated: benches run along x, the open ends face the centre aisle and the side walkway
+    for(const sz of [-1,1]){const bz=cz+sz*(TWx/2+.27);
+      BXv(cx,.15,bz,BL,.3,.56,BLK);                                            // kick base
+      BXv(cx,seatY-.07,bz,BL,.14,.54,RED);                                     // seat cushion
+      BXv(cx,seatY+.006,bz,BL-.1,.014,.46,0xd8303a);
+      const kz=cz+sz*(TWx/2+.56);                                             // backrest
+      BXv(cx,(backH+.3)/2,kz,BL,backH-.3,.14,RED);
+      BXv(cx,backH-.02,kz,BL+.02,.09,.17,0xd8303a);                            // rounded top roll
+      for(let k=-2;k<=2;k++)BXv(cx+k*.4,.84,kz-sz*.075,.025,.62,.012,REDK);    // vertical tufting seams
+      BXv(cx,.62,kz-sz*.076,BL-.06,.03,.012,WHT);                              // white piping stripe
+      BXv(cx,seatY-.16,bz,BL+.02,.03,.57,CHR);                                 // chrome band under seat
+      BXv(cx,backH-.2,kz+sz*.075,BL+.02,.035,.012,CHR);                        // chrome strip on back
+    }
+    // table: speckled formica top with chrome edge, centre pedestal
+    BXv(cx,THy-.025,cz,TDz,.05,TWx,0xf3efe2);
+    BXv(cx,THy-.06,cz,TDz+.04,.025,TWx+.04,CHR);
+    cyl(cx,(THy-.07)/2,cz,.07,THy-.07,CHR);cyl(cx,.025,cz,.34,.05,CHRD);
+    box(cx,cz,BL/2+.04,TWx/2+.56+.1);
+  };
+  // --- Cybertruck napkin holder: low-poly stainless wedge (side profile extruded), napkins standing in the vault bed
+  const truckGeo=(()=>{const P=[[-.20,0],[-.20,.05],[-.17,.055],[.03,.185],[.20,.012],[.195,0]],hw=.062,n=P.length,pos=[];
+    const tri=(a,b,c)=>{pos.push(...a,...b,...c)};
+    const L=P.map(p=>[p[0],p[1],-hw]),R=P.map(p=>[p[0],p[1],hw]);
+    for(let i=1;i<n-1;i++){tri(L[0],L[i+1],L[i]);tri(R[0],R[i],R[i+1])}
+    for(let i=0;i<n;i++){const j=(i+1)%n;tri(L[i],L[j],R[j]);tri(L[i],R[j],R[i])}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();return g})();
+  const props=(cx,cz,k)=>{const ty=THy;
+    put('truck',truckGeo,cx,ty,cz,1.55,1.55,1.55,STL,0,Math.PI/2+(k%2?.15:-.15),0);
+    for(const sx of [-1,1])for(const sz of [-1,1])BXv(cx+sx*.1,ty+.043,cz+sz*.155,.018,.078,.078,0x1a1a1c);   // wheels
+    BXv(cx,ty+.15,cz+.17,.10,.10,.10,WHT);BXv(cx,ty+.225,cz+.17,.075,.07,.105,0xffffff);                   // napkins
+    for(const sx of [-1,1])BXv(cx+sx*.1,ty+.16,cz-.02,.008,.07,.2,0x2a2f36);
+    // ketchup + mustard
+    cyl(cx+.42,ty+.09,cz-.26,.036,.18,0xc4121a);cyl(cx+.42,ty+.19,cz-.26,.014,.03,0xf0f0f0);
+    cyl(cx+.42,ty+.085,cz-.14,.034,.17,0xf2c21a);cyl(cx+.42,ty+.18,cz-.14,.013,.03,0xd52218);
+    // salt + pepper
+    cyl(cx-.44,ty+.045,cz+.25,.024,.09,0xf6f6f6);cyl(cx-.44,ty+.045,cz+.33,.024,.09,0x1c1c1e);
+    if(k%3===0){ // milkshake: glass, shake, whipped cream, cherry, straw
+      cyl(cx-.42,ty+.08,cz-.25,.04,.16,0xf4d7e6,0.05);put('sph',SPR,cx-.42,ty+.175,cz-.25,.05,.035,.05,0xfffaf0);put('sph',SPR,cx-.42,ty+.21,cz-.25,.014,.014,.014,0xd0121a);
+      BXv(cx-.405,ty+.25,cz-.25,.012,.16,.012,0xff4fa3,0);
+    }else if(k%3===1){ // mini tabletop jukebox
+      BXv(cx-.42,ty+.11,cz-.25,.2,.22,.1,0x1b1b1f);put('cyl',CYL,cx-.42,ty+.22,cz-.25,.1,.1,.1,0x1b1b1f,Math.PI/2,0,0);
+      BXv(cx-.42,ty+.12,cz-.197,.15,.12,.006,0xfff1b0);BXv(cx-.42,ty+.225,cz-.2,.17,.018,.008,0xff3fd0);BXv(cx-.42,ty+.03,cz-.197,.18,.02,.008,0x19f2f2);
+    }else{ // sundae dish
+      cyl(cx-.42,ty+.03,cz-.25,.05,.06,0xdfe8ee);put('sph',SPR,cx-.42,ty+.1,cz-.25,.065,.05,.065,0xf7efe0);put('sph',SPR,cx-.42,ty+.15,cz-.25,.014,.014,.014,0xd0121a)}
+  };
+  let kk=0;for(const sg of [-1,1])for(const cx of BX){booth(cx,sg);props(cx,sg*BZ,kk++)}
+  // --- neon tubes along the booth back tops (pink outer row, teal inner row) + glow
+  const neonB=[],glowB=[];
+  for(const sg of [-1,1])for(const cx of BX)for(const sx of [-1,1]){const kx=cx+sx*(TWx/2+.56);const kz2=sg*BZ+sx*(TWx/2+.56);neonB.push([cx,backH+.06,kz2,BL,sx*sg<0]);}
+  {const tb=new THREE.BoxGeometry(1,1,1);const im=add(new THREE.InstancedMesh(tb,new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}),neonB.length));
+    neonB.forEach((t,i)=>{m4.compose(vv.set(t[0],t[1],t[2]),qq.identity(),ss.set(t[3]+.04,.035,.035));im.setMatrixAt(i,m4);im.setColorAt(i,col.set(t[4]?0xff4fd8:0x2ff3f3))});im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;
+    const gl=add(new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:texGlow(),color:0xffffff,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false}),neonB.length));
+    neonB.forEach((t,i)=>{ee.set(-Math.PI/2,0,0);qq.setFromEuler(ee);m4.compose(vv.set(t[0],backH+.05,t[2]),qq,ss.set(t[3]+.6,.7,1));gl.setMatrixAt(i,m4);gl.setColorAt(i,col.set(t[4]?0xff4fd8:0x2ff3f3))});gl.instanceMatrix.needsUpdate=true;if(gl.instanceColor)gl.instanceColor.needsUpdate=true;}
+  // --- overhead neon signs hung across the aisle: "DINER" (pink) and "OPEN 24 HRS" (teal), readable from both ends
+  const sign=(cx,txt,c,hex,w)=>{const t=mcdNeonTex(txt,hex,1024,256,150);
+    const bd=new THREE.MeshBasicMaterial({color:0x08080a});BXv(cx,3.25,0,.05,1.0,w+.2,0x08080a);
+    for(const s of [-1,1]){const p=add(new THREE.Mesh(new THREE.PlaneGeometry(w,w*.25),new THREE.MeshBasicMaterial({map:t,transparent:true,toneMapped:false,depthWrite:false})));p.position.set(cx+s*.03,3.25,0);p.rotation.y=s*Math.PI/2;
+      const gg=add(new THREE.Mesh(new THREE.PlaneGeometry(w*1.25,w*.5),new THREE.MeshBasicMaterial({map:texGlow(),color:c,transparent:true,opacity:.35,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));gg.position.set(cx+s*.035,3.25,0);gg.rotation.y=s*Math.PI/2}
+    for(const sz of [-1,1]){BXv(cx,3.75+(HH-3.75)/2,sz*w*.38,.02,HH-3.75,.02,CHR)}};
+  sign(14.6,'DINER','#ff4fd8','#ff4fd8',2.4);sign(25.0,'OPEN 24 HRS','#2ff3f3','#2ff3f3',3.4);
+  // --- floor jukebox at the far end of the diner, beside the aisle (classic arch top, neon trim)
+  {const jx=32.6,jz=2.75;
+    BXv(jx,.62,jz,.62,1.24,.95,0x1a1416);put('cyl',CYL,jx,1.24,jz,.31,.62,.95,0x1a1416,Math.PI/2,0,0);
+    BXv(jx-.32,.95,jz,.02,.62,.66,0xffd27a);BXv(jx-.325,1.3,jz,.02,.05,.7,0xff3fd0);BXv(jx-.325,.12,jz,.02,.04,.86,0x2ff3f3);
+    for(const sz of [-1,1])BXv(jx-.325,.66,jz+sz*.42,.02,1.1,.035,0xFFD400);
+    BXv(jx-.325,.5,jz,.015,.3,.5,0x3a0d10);box(jx,jz,.36,.52)}
+  // --- counter with chrome stools on the other side of the aisle, far end
+  {const cx0=32.6,cz0=-3.05;
+    BXv(cx0,.52,cz0,3.2,1.04,.78,0xb0181e);BXv(cx0,1.07,cz0,3.34,.06,.92,0xf3efe2);BXv(cx0,.98,cz0,3.24,.05,.82,CHR);BXv(cx0,.12,cz0,3.22,.08,.8,BLK);
+    BXv(cx0-.0,.62,cz0+.395,3.0,.035,.012,0x2ff3f3);
+    for(const sx of [-1.05,0,1.05]){const sz=cz0+.95;cyl(cx0+sx,.32,sz,.04,.64,CHR);cyl(cx0+sx,.03,sz,.24,.05,CHRD);cyl(cx0+sx,.66,sz,.2,.08,RED);cyl(cx0+sx,.64,sz,.215,.03,CHR)}
+    box(cx0,cz0,1.7,.46);box(cx0,cz0+.95,1.6,.24)}
+  // build meshes
+  const vc=new THREE.MeshBasicMaterial({vertexColors:true});
+  merged(['box','cyl','sph'],vc);
+  inst('truck',new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
+  MCD.diner={booths:BX.length*2,x:BX,z:BZ};
+  MCD.benchX=[];
+  }catch(e){console.warn('mcd diner',e)}}
+  else{const vinylM=new THREE.MeshBasicMaterial({color:0xa8161a}),vinylHiM=new THREE.MeshBasicMaterial({color:0xc8232a}),underM=new THREE.MeshBasicMaterial({map:texPool(),color:0xFFD400,transparent:true,opacity:.45,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
   const bench=(cx,len)=>{const W=.66,seatY=.46;
     const seat=add(new THREE.Mesh(BG,vinylM));seat.scale.set(W,.14,len);seat.position.set(cx,seatY-.07,0);
-    const top=add(new THREE.Mesh(BG,vinylHiM));top.scale.set(W-.08,.025,len-.08);top.position.set(cx,seatY+.005,0);
-    for(const sx of [-1,1]){const pipe=add(new THREE.Mesh(BG,new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false})));pipe.scale.set(.03,.035,len+.01);pipe.position.set(cx+sx*(W/2-.01),seatY-.03,0)}
-    const trim=add(new THREE.Mesh(BG,chromeM));trim.scale.set(W+.02,.035,len+.02);trim.position.set(cx,seatY-.15,0);
-    for(const sx of [-1,1])for(const sz of [-1,1]){const lg=add(new THREE.Mesh(new THREE.CylinderGeometry(.035,.03,seatY-.16,8),chromeM));lg.position.set(cx+sx*(W/2-.12),(seatY-.16)/2,sz*(len/2-.25))}
-    for(const sx of [-1,1]){const br=add(new THREE.Mesh(BG,chromeM));br.scale.set(.04,.04,len-.46);br.position.set(cx+sx*(W/2-.12),.1,0)}
-    const ug=add(new THREE.Mesh(new THREE.PlaneGeometry(W+1.0,len+.9),underM));ug.rotation.x=-Math.PI/2;ug.position.set(cx,.018,0);
     box(cx,0,W/2+.06,len/2+.06)};
   const bL=BIG?3.2:3.0;for(const f of (BIG?[.3,.68]:[.36,.68]))bench(DEP*f,bL);
-  MCD.benchX=(BIG?[.3,.68]:[.36,.68]).map(f=>DEP*f);
+  MCD.benchX=(BIG?[.3,.68]:[.36,.68]).map(f=>DEP*f);}
   // ---------- centerpiece: Coty's looping neon sign video ("MR. ToaStY / THERAPY TOASTER / THERAPY WILL FIND YOU"), 1.8 x 2.4 m portrait
   {const base=location.pathname.includes('/unified/')?'../media/':'./media/';
   const VW=1.8,VH=2.4,vy=1.62,fx=DEP-.05,nb=new THREE.MeshBasicMaterial({color:0x0a0709});
