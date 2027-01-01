@@ -1242,7 +1242,50 @@ function atriumBuild(W,L,th){const lo=!QHI,hi=GFX.tier==='high',H=th.H,grp=W.grp
    for(const [k,txt,i] of boards){const t=fTextTex(1024,160,(g,W0,H0)=>{g.fillStyle='#050505';g.fillRect(0,0,W0,H0);g.strokeStyle='#FFD400';g.lineWidth=8;g.strokeRect(4,4,W0-8,H0-8);fNeonText(g,txt.toUpperCase(),W0/2,H0/2+4,78)});
      const b=add(new THREE.Mesh(new THREE.PlaneGeometry(1.9,.3),new THREE.MeshBasicMaterial({map:t,toneMapped:false,side:THREE.DoubleSide})));b.position.set(SPX,2.35-i*.38,SPZ);
      const tx={eth:[0,15],tez:[17,-2],sol:[-17,-8],xr:[10.5,-15]}[k];b.rotation.y=Math.atan2(tx[0]-SPX,tx[1]-SPZ)+Math.PI/2;b.position.x+=Math.cos(b.rotation.y)*.0;}}
+  // Dec 31 evening (Coty): "Butter Sold Here" neon (Anonymous Nobody, Base) hung in the lobby atrium, on the entrance-facing face of the
+  // east wall's open south stretch (between the bust and the corner planter), on your right just inside the street door. It stays in its regular room too.
+  try{butterLobby(W,A,add)}catch(e){console.warn('butter lobby',e)}
   W.atrium=A;return A}
+
+// ---------- lobby neon: "Butter Sold Here" (display copy; the piece also hangs in its normal room) ----------
+const BUTTER={stem:'bas-0xd796a15662f8862cdb16ab31cd682f568ebff776-2770',x:16.8,z:-11.3,ry:-Math.PI/2,size:1.9,y:2.55,mesh:null,video:null,built:false};
+function butterFind(){for(const key of ['eth','tez','sol','xr']){const D=DATA[key];if(!D||!D.items)continue;for(const it of D.items){if(String(it[6]||'').indexOf(BUTTER.stem)>=0)return {it,key}}}return null}
+function butterLobby(W,A,add){if(BUTTER.built)return;const F=butterFind();if(!F){console.warn('butter lobby: piece not in gallery data');return}BUTTER.built=true;
+  const it=F.it,S=BUTTER.size; // east wall, south stretch, facing west into the atrium
+  const BG=new THREE.BoxGeometry(1,1,1);
+  const frameM=new THREE.MeshStandardMaterial({color:0x0c0c0c,roughness:.35,metalness:.6}),edgeM=new THREE.MeshBasicMaterial({color:0xFFD400,toneMapped:false});
+  // soft yellow glow on the pillar behind the frame
+  const glow=add(new THREE.Mesh(new THREE.PlaneGeometry(S+1.5,S+1.5),new THREE.MeshBasicMaterial({map:texGlow(),color:0xFFD400,transparent:true,opacity:.38,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})));
+  glow.position.set(BUTTER.x-.012,BUTTER.y,BUTTER.z);glow.rotation.y=BUTTER.ry;
+  const eb=add(new THREE.Mesh(BG,edgeM));eb.scale.set(S+.24,S+.24,.02);eb.rotation.y=BUTTER.ry;eb.position.set(BUTTER.x-.03,BUTTER.y,BUTTER.z);
+  const fb=add(new THREE.Mesh(BG,frameM));fb.scale.set(S+.16,S+.16,.07);fb.rotation.y=BUTTER.ry;fb.position.set(BUTTER.x-.055,BUTTER.y,BUTTER.z);
+  const pm=add(new THREE.Mesh(new THREE.PlaneGeometry(S,S),new THREE.MeshBasicMaterial({color:0x050505,toneMapped:false})));pm.position.set(BUTTER.x-.10,BUTTER.y,BUTTER.z);pm.rotation.y=BUTTER.ry;pm.name='butter-lobby';pm.userData.special=1;
+  BUTTER.mesh=pm;
+  const base=(DATA._meta&&DATA._meta.assetBase)||'';
+  const hi=it[6]||(base+'hi/'+BUTTER.stem+'.webp');
+  texLoader.load(hi,t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;if(!BUTTER.videoOn){pm.material.map=t;pm.material.color.set(0xffffff);pm.material.needsUpdate=true}},undefined,()=>{});
+  // animated neon: the MP4 loop made from the original 2-frame GIF
+  const src=it[11]||(base+'v/'+BUTTER.stem+'.mp4');
+  const vid=document.createElement('video');vid.muted=true;vid.defaultMuted=true;vid.loop=true;vid.playsInline=true;vid.preload='auto';vid.crossOrigin='anonymous';vid.disablePictureInPicture=true;
+  vid.setAttribute('muted','');vid.setAttribute('playsinline','');vid.setAttribute('webkit-playsinline','');
+  vid.style.cssText='position:fixed;left:-4px;top:-4px;width:1px;height:1px;opacity:0;pointer-events:none';
+  try{(typeof vHostEl==='function'?vHostEl():document.body).appendChild(vid)}catch(_){document.body.appendChild(vid)}
+  vid.src=src;BUTTER.video=vid;
+  const swap=()=>{if(BUTTER.videoOn||vid.readyState<2)return;BUTTER.videoOn=true;const vt=new THREE.VideoTexture(vid);vt.colorSpace=THREE.SRGBColorSpace;vt.minFilter=THREE.LinearFilter;vt.magFilter=THREE.LinearFilter;vt.generateMipmaps=false;pm.material.map=vt;pm.material.color.set(0xffffff);pm.material.needsUpdate=true};
+  vid.addEventListener('loadeddata',swap);vid.addEventListener('playing',swap);
+  const play=()=>{const pr=vid.play();if(pr&&pr.catch)pr.catch(()=>{})};
+  play();const kick=()=>{if(vid.paused)play()};
+  addEventListener('pointerdown',kick,{passive:true});addEventListener('touchstart',kick,{passive:true});addEventListener('keydown',kick);
+  vid.addEventListener('pause',()=>{if(!document.hidden)setTimeout(()=>{if(vid.paused&&!document.hidden)play()},400)});
+  // plaque: title + artist
+  const ar=artistOf(F.key==='xr'?'eth':F.key,it)||'Anonymous Nobody';
+  const lt=canvasTex(512,112,(c,W0,H0)=>{c.fillStyle='#050505';c.fillRect(0,0,W0,H0);c.fillStyle='#FFD400';c.fillRect(0,0,W0,5);c.fillRect(0,H0-5,W0,5);
+    c.textAlign='center';c.textBaseline='middle';c.font='400 40px Anton, Impact, sans-serif';c.fillStyle='#FFD400';c.fillText(String(it[0]).toUpperCase(),W0/2,44);
+    c.font='700 20px "Space Mono",monospace';c.fillStyle='#e8e0c4';c.fillText(('BY '+ar).toUpperCase().slice(0,40),W0/2,84)});
+  const lb=add(new THREE.Mesh(new THREE.PlaneGeometry(1.9,.42),new THREE.MeshBasicMaterial({map:lt,toneMapped:false})));lb.position.set(BUTTER.x-.10,BUTTER.y-S/2-.32,BUTTER.z);lb.rotation.y=BUTTER.ry;
+  W.specials=W.specials||[];W.specials.push({special:'butter-lobby',mesh:pm,pick:[pm],pos:new THREE.Vector3(BUTTER.x-.6,BUTTER.y,BUTTER.z),nrm:new THREE.Vector3(-1,0,0),d2:1e9,
+    act(){openCard(0,false,{it,key:F.key,tag:'LOBBY ATRIUM'})},prompt:t=>'<b>'+esc(it[0])+'</b> · by '+esc(ar)+' — '+(t?'tap VIEW':'click or press E'),btn:'VIEW'});
+  console.info('butter: lobby neon hung on the atrium east wall at',BUTTER.x,BUTTER.z)}
 function atriumCube(A,now){const C=A.cube;if(!C)return;const F=fFeatured();if(!F.length)return;
   if(!C.loading&&now>C.next){C.loading=true;C.idx=(C.idx+1)%F.length;const f=F[C.idx],it=DATA[f.k].items[f.i];
     C.loader.load(it[5],t=>{t.colorSpace=THREE.NoColorSpace;t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;const U=C.U;if(U.tA.value!==C.blank&&U.tA.value!==U.tB.value)U.tA.value.dispose();U.tA.value=U.tB.value;U.tB.value=t;U.uM.value=0;C.tr=0.001;C.loading=false;C.next=now+(QHI?7000:10000);
