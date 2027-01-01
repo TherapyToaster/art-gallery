@@ -3354,10 +3354,27 @@ function hubBoardTex(kind){
 }
 // ---------------------------------------------------------------- building, posing, switching wings
 function uniBuildWing(k){if(UNI.W[k])return UNI.W[k];const keep=world;const W=buildWorld(k);world=keep;UNI.W[k]=W;W.tb=tightBounds(W.L);UNI.place[k]=placeFor(k,W.L);
-  W.grp.visible=false;W.hemi.visible=W.dl.visible=false;for(const sp of W.spots||[])sp.visible=false;W.boxesOwn=W.boxes.slice();
+  W.grp.visible=false;W.hemi.visible=W.dl.visible=true;W.hemi.intensity=0;W.dl.intensity=0;for(const sp of W.spots||[]){sp.visible=true;sp.intensity=0}W.boxesOwn=W.boxes.slice();
   if(UNI.act){uniPose();uniBoxes(UNI.act);todApply(UNI.W[UNI.act],true)}return W}
 function uniPose(){const B=UNI.place[UNI.act];for(const q of UNI_KEYS){const V=UNI.W[q];if(!V)continue;const C=UNI.place[q],[px,pz]=rotY(-B.a,C.x-B.x,C.z-B.z);
-  V.grp.position.set(px,0,pz);V.grp.rotation.y=C.a-B.a;V.grp.updateMatrixWorld(true)}}
+  V.grp.position.set(px,0,pz);V.grp.rotation.y=C.a-B.a;V.grp.updateMatrixWorld(true);uniLiftLights(V)}}
+// 2026-12-31 perf: wing lights used to live inside the wing group, so hiding a wing (uniCull) or the lobby also dropped its lights from the
+// renderer's light count. Every change of that count recompiled the lit shader programs (seconds of stall on each room/lobby crossing).
+// Keep the lights on the scene root, following the wing's placement, so the light count never changes and the look stays the same.
+const _ulP=new THREE.Vector3(),_ulQ=new THREE.Quaternion(),_ulS=new THREE.Vector3(),_ulM=new THREE.Matrix4();
+function uniLiftLights(V){if(!V||!V.hemi)return;
+  if(!V._ll){V._ll=[V.hemi,V.dl,...(V.spots||[]).flatMap(sp=>[sp,sp.target])].filter(Boolean).map(o=>({o,p:o.position.clone(),q:o.quaternion.clone(),moved:false}));V._lwq=new THREE.Quaternion()}
+  // recover each light's current local placement (day/night moves the sun, picture spots follow the paintings) before re-placing it
+  for(const e of V._ll){if(e.o.parent===SCENE0&&e.moved){e.p.copy(e.o.position).applyMatrix4(_ulM.copy(V._lwm).invert());e.q.copy(V._lwq).invert().multiply(e.o.quaternion)}}
+  V.grp.matrixWorld.decompose(_ulP,_ulQ,_ulS);
+  for(const e of V._ll){if(e.o.parent!==SCENE0)SCENE0.add(e.o);
+    e.o.position.copy(e.p).applyMatrix4(V.grp.matrixWorld);e.o.quaternion.copy(_ulQ).multiply(e.q);e.o.updateMatrixWorld(true);e.moved=true}
+  V._lwm=(V._lwm||new THREE.Matrix4()).copy(V.grp.matrixWorld);V._lwq.copy(_ulQ)}
+// point lights that live inside a wing group (the secret vault lamp) would also leave the light count when that wing is culled: lift them the same way
+const _plL=[];
+function perfLiftPoints(){SCENE0.traverse(o=>{if(o.isPointLight&&o.parent!==SCENE0&&!_plL.some(e=>e.o===o))_plL.push({o,host:o.parent})});
+  for(const e of _plL){if(e.o.parent===SCENE0)continue;e.host.updateWorldMatrix(true,false);e.host.getWorldPosition(e.o.position);SCENE0.add(e.o);e.o.updateMatrixWorld(true)}}
+function perfPointSync(){for(const e of _plL){let v=true,q=e.host;while(q){if(!q.visible){v=false;break}q=q.parent}if(e.base===undefined)e.base=e.o.intensity;e.o.intensity=v?e.base:0;e.host.getWorldPosition(e.o.position)}}
 function uniBoxes(k){const W=UNI.W[k],B=UNI.place[k],tb=W.tb,ex=[],mb=[],mr=[];
   for(const q of UNI_KEYS){const V=UNI.W[q];if(!V||q===k)continue;const C=UNI.place[q],da=C.a-B.a,[ox,oz]=rotY(-B.a,C.x-B.x,C.z-B.z);
     for(const b of V.boxesOwn){const [x,z]=rotY(da,b.cx,b.cz);const nb={cx:x+ox,cz:z+oz,hx:b.hx,hz:b.hz,a:(b.a||0)+da,r:b.r,secret:b.secret};
@@ -3373,7 +3390,7 @@ function uniActivate(k,carry){
     const [vx,vz]=rotY(A.a-B.a,P.vx,P.vz);P.x=lx;P.z=lz;P.vx=vx;P.vz=vz;P.yaw+=A.a-B.a}
   if(prev&&UNI.W[prev])vReleaseAll();
   UNI.act=k;const W=UNI.W[k];uniPose();
-  for(const q of UNI_KEYS){const V=UNI.W[q];if(!V)continue;const on=q===k;if(V.hemi.userData.baseI===undefined)V.hemi.userData.baseI=V.hemi.intensity;V.hemi.visible=on||(k==='hub'&&V.grp.visible);V.hemi.intensity=on?V.hemi.userData.baseI:V.hemi.userData.baseI*0.85;V.dl.visible=on;for(const sp of V.spots||[])sp.visible=on;if(on)V.grp.visible=true}
+  for(const q of UNI_KEYS){const V=UNI.W[q];if(!V)continue;const on=q===k;if(V.hemi.userData.baseI===undefined)V.hemi.userData.baseI=V.hemi.intensity;V.hemi.visible=true;V.hemi.intensity=(on||(k==='hub'&&V.grp.visible))?(on?V.hemi.userData.baseI:V.hemi.userData.baseI*0.85):0;if(V.dl.userData.onI===undefined||on&&V.dl.intensity>0)V.dl.userData.onI=V.dl.intensity;V.dl.visible=true;V.dl.intensity=on?(V.dl.userData.onI||V.dl.intensity):0;for(const sp of V.spots||[]){sp.visible=true;if(!on)sp.intensity=0}if(on)V.grp.visible=true}
   if(!UNI.body)UNI.body=buildBody();W.grp.add(UNI.body);for(const q of UNI_KEYS)if(UNI.W[q])UNI.W[q].body=UNI.body;
   uniBoxes(k);world=W;
   const th=W.th,f0=SCENE0.fog?SCENE0.fog.color.clone():new THREE.Color(th.fog[0]),b0=SCENE0.background&&SCENE0.background.isColor?SCENE0.background.clone():new THREE.Color(th.bg);
@@ -3396,7 +3413,7 @@ function uniCull(){if(UNI.over)return;const k=UNI.act,B=UNI.place[k],hp=hubPorts
   const seen=(pk)=>{const p=hp[pk],[lx,lz]=rotY(-B.a,p.x-B.x,p.z-B.z),d=Math.hypot(lx-P.x,lz-P.z);_sph.center.set(lx,2.6,lz);_sph.radius=Math.max(3.6,p.w*0.75);return d<5||(d<80&&_fr.intersectsSphere(_sph))};
   let hubVis=true;if(k!=='hub'){hubVis=seen(k);if(UNI.W.hub)UNI.W.hub.grp.visible=hubVis}
   const over=UNI.calls>UNI.cap;
-  for(const q of UNI_KEYS){if(q==='hub')continue;const V=UNI.W[q];if(!V||q===k)continue;const vis=hubVis&&seen(q)&&!(over&&k!=='hub');V.grp.visible=vis;if(V.hemi){if(V.hemi.userData.baseI===undefined)V.hemi.userData.baseI=V.hemi.intensity;V.hemi.visible=(k==='hub'&&vis);V.hemi.intensity=V.hemi.userData.baseI*0.85}}}
+  for(const q of UNI_KEYS){if(q==='hub')continue;const V=UNI.W[q];if(!V||q===k)continue;const vis=hubVis&&seen(q)&&!(over&&k!=='hub');V.grp.visible=vis;if(V.hemi){if(V.hemi.userData.baseI===undefined)V.hemi.userData.baseI=V.hemi.intensity;V.hemi.visible=true;V.hemi.intensity=(k==='hub'&&vis)?V.hemi.userData.baseI*0.85:0}}}
 function uniNeighbours(){for(const q of UNI_KEYS){const V=UNI.W[q];if(!V||q===UNI.act||!V.grp.visible)continue;const [lx,lz,ly]=uniLocal(q);
   updateStatues(V,lx,lz,ly);updateTextures(V,lx,lz,true)}}
 function uniTick(dt){if(!UNI.act)return;try{arcTick(dt)}catch(e){if(!arcTick.err){arcTick.err=1;console.warn('arc',e)}}try{mcdTick(dt)}catch(e){if(!mcdTick.err){mcdTick.err=1;console.warn('mcd',e)}}try{troomTick(dt)}catch(e){if(!troomTick.err){troomTick.err=1;console.warn('troom',e)}}uniCheck();try{retTick(dt)}catch(e){}try{npcTick(dt)}catch(e){if(!npcTick.err){npcTick.err=1;console.warn('npc',e)}}try{prizeTick(dt)}catch(e){if(!prizeTick.err){prizeTick.err=1;console.warn('prize',e)}}const F=UNI.fogA;if(F&&F.t<1){F.t=Math.min(1,F.t+dt/0.7);SCENE0.fog.color.copy(F.f0).lerp(F.f1,F.t);SCENE0.background.copy(F.b0).lerp(F.b1,F.t)}
@@ -4290,8 +4307,9 @@ const LOAD_R=18, UNLOAD_R=30, MAXLOADED=isTouch?110:180, CONC=isTouch?4:6;
 function updateTextures(W0,px,pz,nb){
   if(W0){const W=W0;for(const p of W.pieces){const dx=p.pos.x-px,dz=p.pos.z-pz;p.d2n=dx*dx+dz*dz;p.mesh.visible=p.d2n<34*34}
     if(W.loading<2){let best=null;for(const p of W.pieces){if(p.state===0&&p.d2n<(LOAD_R+6)*(LOAD_R+6)&&(!best||p.d2n<best.d2n))best=p}if(best)loadTex(best,W)}return}
-  const ps=world.pieces;
-  for(const p of ps){const dx=p.pos.x-P.x,dz=p.pos.z-P.z;p.d2=dx*dx+dz*dz;p.mesh.visible=p.d2<34*34}
+  const ps=world.pieces;let tx=P.x,tz=P.z;
+  if(world.key==='hub'){const pk=TRM.inside&&TRM.D?TRM:MCD.inside&&MCD.D?MCD:(typeof ARC!=='undefined'&&ARC.inside&&ARC.D?ARC:null);if(pk){tx-=pk.D.x;tz-=pk.D.z}}
+  for(const p of ps){const dx=p.pos.x-tx,dz=p.pos.z-tz;p.d2=dx*dx+dz*dz;p.mesh.visible=p.d2<34*34}
   if(world.exit){const dx=world.exit.pos.x-P.x,dz=world.exit.pos.z-P.z;world.exit.d2=dx*dx+dz*dz}
   updateVideos(performance.now());
   updateMcdVideos(performance.now());
@@ -4373,7 +4391,10 @@ function updateVideos(now){
   if(!document.hidden&&cardK<0&&!vBlocked){
     const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),R2=VRAD*VRAD;
     camera.updateMatrixWorld();vMat.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);vFr.setFromProjectionMatrix(vMat);
+    let pocketDeep=false;if(W.key==='hub'){const pk=(typeof TRM!=='undefined'&&TRM.inside&&TRM.D)?TRM:(MCD.inside&&MCD.D)?MCD:((typeof ARC!=='undefined'&&ARC.inside&&ARC.D)?ARC:null);
+      if(pk){const dd=Math.hypot(P.x-(pk.pX+pk.D.x),P.z-((pk.S?pk.S.z:(UNI.W.hub.L.prize||{z:0}).z)+pk.D.z));pk._deep=dd>(pk._deep?7:9);pocketDeep=pk._deep}}
     for(const p of W.pieces){
+      if(pocketDeep)continue;
       if(!p.vsrc||p.vfail||p.d2>R2)continue; // clips don't wait for the still poster to load
       if(p.vretry&&now<p.vretry&&!p.ve)continue;
       const dx=p.pos.x-P.x,dz=p.pos.z-P.z,d=Math.sqrt(p.d2)||1e-3;
@@ -4441,7 +4462,18 @@ function mcdVStart(e,p){
 }
 function updateMcdVideos(now){
   if(now-mcdVLast<150)return;mcdVLast=now;
-  const _fr=(MCD.inside&&MCD.built)?MCD.frames:(typeof TRM!=='undefined'&&TRM.inside&&TRM.built)?TRM.frames:null;
+  // perf: play the clips of the room you're in; near a doorway (with hysteresis) also the nearest clip of the room on the other side
+  let _fr=null,_lim=MCD_MAXV;
+  if(world&&world.key==='hub'&&UNI.act==='hub'){
+    const near=(R,on,off)=>{const D=R.D;if(!D)return false;const ix=R.inside?R.pX+D.x:R.pX,iz=R.inside?(R.S.z+D.z):R.S.z;const d=Math.hypot(P.x-ix,P.z-iz);R._dv=d<(R._dv?off:on);return R._dv};
+    if(MCD.inside&&MCD.built)_fr=MCD.frames;
+    else if(typeof TRM!=='undefined'&&TRM.inside&&TRM.built)_fr=TRM.frames;
+    else if(typeof ARC!=='undefined'&&ARC.inside&&ARC.built)_fr=null;
+    else{
+      if(MCD.built&&near(MCD,7,9)){_fr=MCD.frames;_lim=2}
+      else if(typeof TRM!=='undefined'&&TRM.built&&near(TRM,7,9)){_fr=TRM.frames;_lim=2}
+    }
+  }
   if(!MCD.built&&!(typeof TRM!=='undefined'&&TRM.built))return;
   const want=[];
   if(_fr&&world&&!document.hidden&&cardK<0&&!vBlocked){
@@ -4451,7 +4483,7 @@ function updateMcdVideos(now){
       F.mesh.getWorldPosition(mcdWP);
       const dx=mcdWP.x-P.x,dz=mcdWP.z-P.z;want.push([dx*dx+dz*dz,F]);
     }
-    want.sort((a,b)=>a[0]-b[0]);want.length=Math.min(want.length,MCD_MAXV);
+    want.sort((a,b)=>a[0]-b[0]);want.length=Math.min(want.length,_lim);
   }
   const set=new Set(want.map(w=>w[1]));
   for(const e of MCDVP){
@@ -5295,7 +5327,7 @@ let _pfA=0,_pfN=0;
 function perfGovern(dt){if(SHOT)return;_pfA+=dt;_pfN++;if(_pfA<2.5)return;const avg=_pfA/_pfN;_pfA=0;_pfN=0;try{gfxGovern(avg)}catch(e){}
   if(avg>1/38&&PR_CUR>0.8){PR_CUR=Math.max(0.8,PR_CUR-0.15);renderer.setPixelRatio(PR_CUR);resize()}
   else if(avg<1/55&&PR_CUR<PR_MAX){PR_CUR=Math.min(PR_MAX,PR_CUR+0.1);renderer.setPixelRatio(PR_CUR);resize()}
-  if(avg>1/30&&world&&world.spots&&world.spots.length&&PR_CUR<=0.8){for(const sp of world.spots)if(sp.parent)sp.parent.remove(sp,sp.target);world.spots.length=0}}
+  if(avg>1/30&&world&&world.spots&&world.spots.length&&PR_CUR<=0.8){for(const sp of world.spots){sp.intensity=0;sp.userData.p=null;sp.userData.want=null}world.spotsOff=true;world.spots.length=0}} // perf: dim instead of removing, so the light count (and every lit shader) stays the same
 // ======================= extras: zoom view, sound, guided tour, live visitors, secret room, day / night =======================
 const LS={get(k,d){try{const v=localStorage.getItem('tt3d.'+k);return v===null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem('tt3d.'+k,v)}catch(e){}}};
 function solMint(it){const mm=/sol-([1-9A-HJ-NP-Za-km-z]{32,44})\./.exec(it[5]||'')||/item-details\/([1-9A-HJ-NP-Za-km-z]{32,44})/.exec(it[4]||'');return mm?mm[1]:''}
@@ -6817,7 +6849,7 @@ function tick(now){
   if((fr++&3)===0){updateFocus();drawMap();uniCull();uniNeighbours();
     const r=SECRET.inside?-2:roomAt(P.x,P.z);if(r!==lastRoom&&(r>=0||r===-2)){lastRoom=r;$('roomtag').textContent=r===-2?'ROOM ?? / ?? · ▒ NO SIGNAL ▒':`${WING_SHORT[world.key]} · ROOM ${String(r+1).padStart(2,'0')} / ${world.rooms.length} · ${world.rooms[r].label}`}}
   if((world.key==='sol'||world.key==='hub')&&Math.random()<0.004)world.glow.color.set(Math.random()<.5?'#ff2bd6':'#19f2f2');else if(Math.random()<0.08)world.glow.color.set(world.glowBase);
-  if(UNI.over){UNI.over(dt);UNI.calls=renderer.info.render.calls;UNI.tris=renderer.info.render.triangles;}else gfxRender(scene,camera,dt);
+  if(UNI.over){UNI.over(dt);UNI.calls=renderer.info.render.calls;UNI.tris=renderer.info.render.triangles;}else{try{perfLiftPoints();perfPointSync()}catch(e){}gfxRender(scene,camera,dt);try{perfWarmTick()}catch(e){if(!perfWarmTick.err){perfWarmTick.err=1;console.warn('warm',e)}}}
 }
 requestAnimationFrame(tick);
 loadProgress(22,'Starting the renderer…');
@@ -6839,6 +6871,73 @@ function bgBuildWings(){
   const next=['hub','eth','tez','sol','xr'].find(q=>!UNI.W[q]);if(!next)return;
   try{uniBuildWing(next)}catch(e){console.warn('wing',e)}
   setTimeout(bgBuildWings,120)}
+
+// ---- perf (2026-12-31): pre-compile every shader variant the rooms can need, behind the loading screen / enter card ----
+// Variants differ by render target (post-processing target = no tone mapping, canvas and doorway portal views = tone mapping),
+// by the portal's clipping plane, by video textures, and by objects that only get drawn once a pocket room is built or a wing comes into view.
+const PERF_WARM={done:false,busy:false,vids:null,rt:null,tries:0};
+function perfWarmWanted(){return !PERF_WARM.done&&!PERF_WARM.busy&&UNI.W.hub&&(!world||!$('enter').classList.contains('hide'))}
+async function perfWarmAll(){
+  if(!perfWarmWanted())return;PERF_WARM.busy=true;const t0=performance.now();
+  const tm=renderer.toneMapping,ex=renderer.toneMappingExposure;
+  const vis=UNI_KEYS.map(q=>{const V=UNI.W[q];return V?[V.grp.visible]:null});
+  const rt0=renderer.getRenderTarget(),cp0=renderer.clippingPlanes;
+  const swaps=[];
+  try{
+    for(const q of UNI_KEYS)if(!UNI.W[q])uniBuildWing(q);
+    try{if(typeof arcBuild==='function')arcBuild()}catch(e){console.warn('warm arc',e)}
+    try{if(MCD.on){if(!MCD.doorBuilt)buildMcdDoor(UNI.W.hub);mcdBuild()}}catch(e){console.warn('warm mcd',e)}
+    try{if(TRM.on){if(!TRM.doorBuilt)buildTroomDoor(UNI.W.hub);troomBuild()}}catch(e){console.warn('warm troom',e)}
+    for(const q of UNI_KEYS){const V=UNI.W[q];if(V)V.grp.visible=true}
+    try{perfLiftPoints()}catch(e){}
+    // video-texture variants: temporarily show a video texture on every painting / screen that can play a clip
+    if(!PERF_WARM.vids){const v=document.createElement('video');v.muted=true;v.playsInline=true;const vt=new THREE.VideoTexture(v);vt.colorSpace=THREE.SRGBColorSpace;vt.minFilter=THREE.LinearFilter;vt.magFilter=THREE.LinearFilter;vt.generateMipmaps=false;PERF_WARM.vids=vt}
+    const vmats=new Set();
+    const addV=m=>{if(m&&m.isMeshBasicMaterial&&!vmats.has(m))vmats.add(m)};
+    for(const q of UNI_KEYS){const V=UNI.W[q];if(!V)continue;for(const p of V.pieces)if(p.vsrc)addV(p.mesh.material)}
+    for(const F of [...(MCD.frames||[]),...(TRM.frames||[])])if(F.vsrc)addV(F.mesh.material);
+    if(BUTTER.mesh)addV(BUTTER.mesh.material);
+    if(TRM.centerpiece&&TRM.centerpiece.mat)addV(TRM.centerpiece.mat);
+    if(MCD.neonMat)addV(MCD.neonMat);
+    for(const m of vmats){swaps.push([m,m.map]);m.map=PERF_WARM.vids}
+    if(!PERF_WARM.rt){PERF_WARM.rt=new THREE.WebGLRenderTarget(4,4);PERF_WARM.rt.isXRRenderTarget=true;PERF_WARM.rt.texture.colorSpace=THREE.SRGBColorSpace}
+    const plane=new THREE.Plane(new THREE.Vector3(1,0,0),0);
+    const passes=[];
+    
+    passes.push([null,[]]);                      // straight to canvas
+    passes.push([PERF_WARM.rt,[plane]]);         // doorway portal view (tone mapped + one clipping plane)
+    
+    for(const m of vmats)m.map=swaps.find(x=>x[0]===m)[1];
+    await renderer.compileAsync(SCENE0,camera);await lYield();
+    // renderer.compile ignores the clipping planes, and a render skips anything outside the view, so draw every object once
+    // with frustum culling off: plain, then with one clipping plane (the doorway portal views), for normal and video materials
+    const fc=[];SCENE0.traverse(o=>{if(o.frustumCulled){fc.push(o);o.frustumCulled=false}});
+    const shadow0=renderer.shadowMap.autoUpdate;
+    try{
+      renderer.shadowMap.autoUpdate=false;
+      for(const vid of [false,true]){
+        for(const m of vmats)m.map=vid?PERF_WARM.vids:swaps.find(x=>x[0]===m)[1];
+        renderer.clippingPlanes=cp0;renderer.setRenderTarget(null);renderer.render(SCENE0,camera);await lYield();
+        renderer.clippingPlanes=[plane];renderer.setRenderTarget(PERF_WARM.rt);renderer.render(SCENE0,camera);await lYield();
+        renderer.clippingPlanes=[plane];renderer.setRenderTarget(null);renderer.render(SCENE0,camera);await lYield();
+      }
+    }finally{for(const o of fc)o.frustumCulled=true;renderer.shadowMap.autoUpdate=shadow0}
+    // upload textures that are already decoded
+    const seen=new Set();
+    SCENE0.traverse(o=>{const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms){for(const k in m){const t=m[k];if(t&&t.isTexture&&t.image&&!seen.has(t)){seen.add(t);try{renderer.initTexture(t)}catch(_){}}}}});
+    PERF_WARM.done=true;
+    console.info('perf: warmed',renderer.info.programs.length,'shader programs in',Math.round(performance.now()-t0),'ms');
+  }catch(e){console.warn('perf warm',e);if(++PERF_WARM.tries>2)PERF_WARM.done=true}
+  finally{
+    for(const [m,mp] of swaps)m.map=mp;
+    renderer.clippingPlanes=cp0;renderer.setRenderTarget(rt0);
+    UNI_KEYS.forEach((q,i)=>{const V=UNI.W[q];if(V&&vis[i])V.grp.visible=vis[i][0]});
+    renderer.toneMapping=tm;renderer.toneMappingExposure=ex;
+    PERF_WARM.busy=false;
+  }
+}
+function perfWarmTick(){if(perfWarmWanted()&&!LP.hold){perfWarmTick.n=(perfWarmTick.n||0)+1;if(perfWarmTick.n>3)perfWarmAll()}}
+
 async function prebuildAll(){
   const tm=renderer.toneMapping,ex=renderer.toneMappingExposure;
   try{
@@ -6864,7 +6963,7 @@ async function prebuildAll(){
       }catch(e){console.warn('warmup',e)}
       // back to the street view state (nothing disposed: the built wings stay cached for enterGallery)
       world=null;UNI.act=null;
-      for(const q of UNI_KEYS){const V=UNI.W[q];if(!V)continue;V.grp.visible=false;V.hemi.visible=false;V.dl.visible=false;for(const sp of V.spots||[])sp.visible=false}
+      for(const q of UNI_KEYS){const V=UNI.W[q];if(!V)continue;V.grp.visible=false;V.hemi.visible=V.dl.visible=true;V.hemi.intensity=0;V.dl.intensity=0;for(const sp of V.spots||[]){sp.visible=true;sp.intensity=0}}
       SCENE0.fog=null;SCENE0.background=null;UNI.fogA=null;
       renderer.toneMapping=tm;renderer.toneMappingExposure=ex;
       $('hud').classList.add('hide');$('lobby').classList.remove('hide');$('enter').classList.add('hide');
@@ -6878,6 +6977,8 @@ LP.hold=false;
 loadProgress(94,'Lighting the entrance…');
 await lFrame();await lFrame(); // first exterior frames (their shader programs link here, still behind the loading screen)
 const m0=qs.get('m');if(m0&&GAL[m0])enterGallery(m0);else if(qs.get('from')==='prize')enterGallery('hub');else if(qs.has('enter'))enterGallery('hub');
+await lFrame();await lFrame();
+try{await perfWarmAll()}catch(e){console.warn('perf warm',e)} // perf: after auto-enter, while the loading screen still covers the view
 await lFrame();await lFrame();
 loadProgress(100,'Welcome');
 LP.done=true;{const b=$('lbar');if(b)b.style.width='100%';const pc=$('lpct');if(pc)pc.textContent='100%'}
